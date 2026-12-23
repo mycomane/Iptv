@@ -1,0 +1,48 @@
+# Lecteur IPTV personnel
+
+Lecteur Xtream Codes en Flutter, avec mpv (media_kit), pour iPhone et Android TV.
+L'appli est livrée vide : aucun fournisseur, aucune liste.
+
+## Où on en est
+
+- [x] **Étape 1 : lecture d'un flux** — profil, catégories, chaînes en direct,
+      lecteur à la manette, réserve et reconnexion.
+- [ ] Étape 2 : catalogue en cache (SQLite) et recherche
+- [ ] Étape 3 : favoris
+- [ ] Étape 4 : bascule de qualité, journal de diagnostic
+- [ ] Ensuite : séries et films, accueil, synchro de la reprise, bouton Canadien
+
+## Comment la réserve fonctionne
+
+mpv ne parle pas au fournisseur : il lit un petit relais local
+(`lib/playback/live_relay.dart`), qui rouvre le vrai flux chaque fois qu'il coupe
+et continue d'écrire à la suite. mpv garde donc sa réserve.
+
+- L'option `reconnect` de mpv/FFmpeg ne suffit pas : elle espace ses essais
+  (0, 1, 3, 7, 15 s…) et abandonne après 4 s avec `reconnect_delay_max=5`.
+- Un direct arrive à la vitesse où il est diffusé; la réserve ne grossit pas
+  d'elle-même. On lit à 0,95× jusqu'à la cible (`reserve_policy.dart`), soit
+  environ 3 s gagnées par minute.
+- Au retour d'une coupure, un serveur renvoie souvent des secondes déjà reçues.
+  `ts_splicer.dart` les jette en se fiant à l'horloge du flux : l'image ne recule
+  pas. Si le serveur n'a pas assez de rattrapage, le bout manquant est perdu et
+  la réserve rapetisse d'autant.
+
+## Développer
+
+```sh
+flutter pub get
+flutter analyze
+flutter test                      # ffmpeg et libmpv pour les tests de lecture
+flutter build apk --release --target-platform android-arm,android-arm64
+```
+
+Faux serveur Xtream, avec pannes sur commande :
+
+```sh
+dart run tool/fake_xtream_server.dart flux.ts 162500 8080   # demo / secret
+curl 'http://localhost:8080/_control?mode=close&seconds=34'
+```
+
+Une adresse de flux contient le mot de passe : elle ne va ni à l'écran, ni dans
+un journal, ni dans un message d'erreur.
