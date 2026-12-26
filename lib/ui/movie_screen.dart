@@ -67,6 +67,7 @@ class _MovieScreenState extends State<MovieScreen> {
   Widget build(BuildContext context) {
     final texts = Theme.of(context).textTheme;
     final movie = widget.movie;
+    final wide = MediaQuery.sizeOf(context).width >= 600;
     final facts = [
       ?movie.year,
       ?_details?.genre,
@@ -75,22 +76,24 @@ class _MovieScreenState extends State<MovieScreen> {
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 32, 32),
+          padding: EdgeInsets.fromLTRB(8, 16, wide ? 32 : 8, 32),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const BackButton(),
-              SizedBox(
-                width: MediaQuery.sizeOf(context).width * 0.22,
-                child: AspectRatio(
-                  aspectRatio: 2 / 3,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: PosterImage(movie.poster, title: movie.name),
+              // Sur l'iPhone, la place va au texte.
+              if (wide)
+                SizedBox(
+                  width: MediaQuery.sizeOf(context).width * 0.22,
+                  child: AspectRatio(
+                    aspectRatio: 2 / 3,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: PosterImage(movie.poster, title: movie.name),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
+              if (wide) const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
