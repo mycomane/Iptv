@@ -1,44 +1,84 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../favorites/favorites.dart';
 import '../xtream/client.dart';
 import '../xtream/models.dart';
 import 'focus_tile.dart';
 import 'player_screen.dart';
 
-/// Ligne d'une chaîne; un clic lance la lecture.
+void playChannel(
+  BuildContext context,
+  LiveChannel channel,
+  XtreamClient client,
+  Favorites favorites,
+) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) => PlayerScreen(
+      channel: channel,
+      source: client.liveStreamUri(channel),
+      favorites: favorites,
+    ),
+  ),
+);
+
+/// Ligne d'une chaîne : un clic la joue, un appui long l'ajoute aux favoris ou
+/// l'en retire.
 class ChannelTile extends StatelessWidget {
   const ChannelTile({
     super.key,
     required this.channel,
     required this.client,
+    required this.favorites,
     this.category,
+    this.onPicked,
     this.autofocus = false,
   });
 
   final LiveChannel channel;
   final XtreamClient client;
+  final Favorites favorites;
   final String? category;
+
+  /// Pour choisir la chaîne au lieu de la jouer.
+  final VoidCallback? onPicked;
   final bool autofocus;
 
-  @override
-  Widget build(BuildContext context) => FocusTile(
-    label: channel.name,
-    subtitle: category,
-    autofocus: autofocus,
-    leading: _Logo(channel.logo),
-    onPressed: () => Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PlayerScreen(
-          title: channel.name,
-          source: client.liveStreamUri(channel),
+  Future<void> _toggle(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final added = await favorites.toggle(channel);
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            added
+                ? '${channel.name} ajoutée aux favoris.'
+                : '${channel.name} retirée des favoris.',
+          ),
         ),
-      ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: favorites,
+    builder: (context, _) => FocusTile(
+      label: channel.name,
+      subtitle: category,
+      autofocus: autofocus,
+      leading: ChannelLogo(channel.logo),
+      trailing: favorites.contains(channel) ? const Icon(Icons.star) : null,
+      onPressed:
+          onPicked ?? () => playChannel(context, channel, client, favorites),
+      onLongPress: onPicked != null ? null : () => unawaited(_toggle(context)),
     ),
   );
 }
 
-class _Logo extends StatelessWidget {
-  const _Logo(this.url);
+class ChannelLogo extends StatelessWidget {
+  const ChannelLogo(this.url, {super.key});
 
   final String? url;
 

@@ -45,6 +45,26 @@ class Catalog {
     ];
   }
 
+  Future<List<FoundChannel>> byStreamId(int id) =>
+      _matching((c) => c.streamId.equals(id));
+
+  Future<List<FoundChannel>> byEpgChannelId(String id) =>
+      _matching((c) => c.epgChannelId.equals(id));
+
+  Future<List<FoundChannel>> byBaseName(String name) =>
+      _matching((c) => c.baseName.equals(name));
+
+  Future<List<FoundChannel>> _matching(
+    Expression<bool> Function(Channels) where,
+  ) async => [
+    for (final row
+        in await _db.matchingChannels((channels, _) => where(channels)).get())
+      (channel: _channel(row.channels), category: row.categoryName),
+  ];
+
+  Future<String?> categoryName(String? id) async =>
+      id == null ? null : _db.categoryName(id).getSingleOrNull();
+
   /// Remplace toute la copie d'un coup : les écrans voient l'ancienne liste ou
   /// la nouvelle, jamais un mélange.
   Future<void> replace(

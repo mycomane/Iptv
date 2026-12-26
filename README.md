@@ -9,7 +9,8 @@ L'appli est livrée vide : aucun fournisseur, aucune liste.
       lecteur à la manette, réserve et reconnexion.
 - [x] **Étape 2 : catalogue en cache et recherche** — chaînes en direct dans
       SQLite, mise à jour en arrière-plan, recherche plein texte.
-- [ ] Étape 3 : favoris
+- [x] **Étape 3 : favoris** — appui long sur OK, ordre au choix, rattachement
+      automatique quand le fournisseur change.
 - [ ] Étape 4 : bascule de qualité, journal de diagnostic
 - [ ] Ensuite : séries et films, accueil, synchro de la reprise, bouton Canadien
 
@@ -37,7 +38,18 @@ demande. Si le serveur ne répond pas ou envoie une liste vide, l'ancienne reste
 `ChannelName` retire pays et qualité du nom : « FR| TF1 4K » et « TF1 HD » ont le
 même `base_name`, ce qui servira à la bascule de qualité et aux favoris.
 
-Après un changement dans `tables.drift` : `dart run build_runner build`.
+## Les favoris
+
+Ils vivent dans leur propre base (`lib/favorites/`), que l'appli ne vide jamais.
+Un changement de schéma y demande une vraie migration.
+
+Après chaque mise à jour de la liste, `Favorites.relink` retrouve chaque chaîne :
+même numéro **et** même nom, puis même identifiant de guide, puis même nom dans le
+même pays. Le numéro seul ne suffit que chez le même fournisseur : ailleurs, il
+désigne une autre chaîne. Un favori introuvable reste dans la liste, à rattacher à
+la main.
+
+Après un changement dans un `tables.drift` : `dart run build_runner build`.
 
 ## Développer
 

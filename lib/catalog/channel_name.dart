@@ -1,12 +1,14 @@
 /// Ce qu'on tire du nom d'une chaîne, écrit différemment par chaque fournisseur
 /// (« FR| TF1 4K », « TF1 ᵁᴴᴰ », « [FR] TF1 FHD »).
 class ChannelName {
-  const ChannelName._(this.words, this.base, this.quality);
+  const ChannelName._(this.words, this.country, this.base, this.quality);
 
   factory ChannelName.parse(String name) {
     final text = _plain(name);
     final words = _split(text);
-    final kept = _split(text.replaceFirst(_country, ''));
+    final prefix = _country.firstMatch(text)?[0];
+    final country = prefix == null ? null : _split(prefix).first;
+    final kept = _split(text.substring(prefix?.length ?? 0));
     var quality = 0;
     final base = <String>[];
     for (final word in kept) {
@@ -18,6 +20,7 @@ class ChannelName {
     }
     return ChannelName._(
       words,
+      country,
       (base.isEmpty ? kept : base).join(' '),
       quality,
     );
@@ -26,11 +29,21 @@ class ChannelName {
   /// Tous les mots du nom, en minuscules et sans accents.
   final List<String> words;
 
+  /// Préfixe de pays (« fr », « ca »), s'il y en a un.
+  final String? country;
+
   /// Nom sans pays ni qualité.
   final String base;
 
   /// De 0 (inconnue ou SD) à 4 (4K).
   final int quality;
+
+  /// Faux seulement si les deux noms disent des pays différents. « fra » et
+  /// « fr » sont le même.
+  bool fitsCountry(ChannelName other) {
+    final (a, b) = (country, other.country);
+    return a == null || b == null || a.startsWith(b) || b.startsWith(a);
+  }
 
   static const _qualities = {
     '8k': 4,

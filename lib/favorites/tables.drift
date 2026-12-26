@@ -1,0 +1,23 @@
+-- Données de l'usager : contrairement au catalogue, rien ici ne peut être
+-- reconstruit. Tout changement de schéma demande une migration.
+
+CREATE TABLE favorite_entries (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  user_profile_id INTEGER NOT NULL DEFAULT 1,
+  kind TEXT NOT NULL DEFAULT 'live',
+  rank INTEGER NOT NULL,
+  -- Serveur auquel appartient stream_id. NULL : chaîne à rattacher.
+  source TEXT,
+  stream_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  epg_channel_id TEXT,
+  category TEXT,
+  logo TEXT
+) AS FavoriteRow;
+
+favoritesOf:
+  SELECT * FROM favorite_entries
+  WHERE user_profile_id = :user AND kind = 'live'
+  ORDER BY rank, id;
+
+lastRank: SELECT MAX(rank) FROM favorite_entries WHERE user_profile_id = :user;

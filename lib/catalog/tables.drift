@@ -54,5 +54,15 @@ searchChannels:
     channels.base_name, channels.quality DESC, channels.position
   LIMIT :max;
 
+matchingChannels:
+  SELECT channels.**, categories.name AS category_name
+  FROM channels
+  LEFT JOIN categories ON categories.id = channels.category_id
+  WHERE $where
+  GROUP BY channels.position
+  ORDER BY channels.position;
+
+categoryName: SELECT name FROM categories WHERE id = :id LIMIT 1;
+
 lastRefresh: SELECT finished_at FROM refreshes WHERE id = 1;
 channelCount: SELECT COUNT(*) FROM channels;

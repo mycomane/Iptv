@@ -3,6 +3,7 @@ import 'package:media_kit/media_kit.dart';
 
 import 'catalog/catalog.dart';
 import 'catalog/database.dart';
+import 'favorites/library_database.dart';
 import 'profile/profile_store.dart';
 import 'ui/live_screen.dart';
 import 'ui/profile_screen.dart';
@@ -24,6 +25,7 @@ Future<void> main() async {
     IptvApp(
       store: store,
       catalog: Catalog(CatalogDatabase.onDevice()),
+      library: LibraryDatabase.onDevice(),
       initialProfile: profile,
     ),
   );
@@ -34,12 +36,14 @@ class IptvApp extends StatefulWidget {
     super.key,
     required this.store,
     required this.catalog,
+    required this.library,
     this.initialProfile,
     this.createClient = XtreamClient.new,
   });
 
   final ProfileStore store;
   final Catalog catalog;
+  final LibraryDatabase library;
   final XtreamProfile? initialProfile;
   final XtreamClient Function(XtreamProfile) createClient;
 
@@ -90,6 +94,7 @@ class _IptvAppState extends State<IptvApp> {
               key: ObjectKey(profile),
               client: widget.createClient(profile),
               catalog: widget.catalog,
+              library: widget.library,
               onEditProfile: () => setState(() => _editing = true),
             ),
     );

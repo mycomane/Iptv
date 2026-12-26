@@ -1,27 +1,33 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../catalog/catalog.dart';
 import '../catalog/catalog_sync.dart';
+import '../favorites/favorites.dart';
+import '../favorites/library_database.dart';
 import '../xtream/client.dart';
 import '../xtream/models.dart';
 import 'channel_tile.dart';
+import 'favorites_list.dart';
 import 'focus_tile.dart';
 import 'search_screen.dart';
 
-/// Catégories et chaînes en direct : côte à côte sur la télé, l'une après
-/// l'autre sur l'iPhone. Tout vient de la copie locale.
+/// Favoris, catégories et chaînes en direct : côte à côte sur la télé, l'un
+/// après l'autre sur l'iPhone. Tout vient de l'appareil, jamais du serveur.
 class LiveScreen extends StatefulWidget {
   const LiveScreen({
     super.key,
     required this.client,
     required this.catalog,
+    required this.library,
     required this.onEditProfile,
   });
 
   final XtreamClient client;
   final Catalog catalog;
+  final LibraryDatabase library;
   final VoidCallback onEditProfile;
 
   @override
@@ -31,22 +37,42 @@ class LiveScreen extends StatefulWidget {
 class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
   static const _wide = 700.0;
 
-  late final _sync = CatalogSync(widget.catalog, widget.client);
+  late final _favorites = Favorites(
+    widget.library,
+    widget.catalog,
+    widget.client.profile.server,
+  );
+  late final _sync = CatalogSync(widget.catalog, widget.client, _favorites);
   late final _categories = widget.catalog.categories();
   LiveCategory? _selected;
+  bool _showFavorites = false;
+
+  final _favoritesFocus = FocusNode(debugLabel: 'favoris');
+
+  /// Ligne ouverte dans la colonne de gauche.
+  FocusNode? _openedFocus;
   Stream<List<LiveChannel>>? _channels;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _favorites.addListener(_onFavoritesRead);
     unawaited(_sync.refreshIfOld());
+  }
+
+  /// L'appli s'ouvre sur les favoris, s'il y en a.
+  void _onFavoritesRead() {
+    _favorites.removeListener(_onFavoritesRead);
+    if (_favorites.items.isNotEmpty && _selected == null) _openFavorites();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _sync.dispose();
+    _favorites.dispose();
+    _favoritesFocus.dispose();
     widget.client.close();
     super.dispose();
   }
@@ -63,22 +89,48 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
 
   void _select(LiveCategory? category) => setState(() {
     _selected = category;
+    _openedFocus = FocusManager.instance.primaryFocus;
+    _showFavorites = false;
     _channels = category == null ? null : widget.catalog.channels(category);
   });
 
+  void _openFavorites() {
+    _select(null);
+    setState(() {
+      _showFavorites = true;
+      _openedFocus = _favoritesFocus;
+    });
+  }
+
+  /// Flèche gauche : on revient à la catégorie ouverte, pas à celle qui se
+  /// trouve en face de la chaîne.
+  KeyEventResult _backToCategory(FocusNode node, KeyEvent event) {
+    final opened = _openedFocus;
+    if (event is KeyUpEvent ||
+        event.logicalKey != LogicalKeyboardKey.arrowLeft ||
+        opened?.context == null) {
+      return KeyEventResult.ignored;
+    }
+    opened!.requestFocus();
+    return KeyEventResult.handled;
+  }
+
   void _search() => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) =>
-          SearchScreen(catalog: widget.catalog, client: widget.client),
+      builder: (_) => SearchScreen(
+        catalog: widget.catalog,
+        client: widget.client,
+        favorites: _favorites,
+      ),
     ),
   );
 
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= _wide;
-    final selected = _selected;
+    final opened = _selected != null || _showFavorites;
     return PopScope(
-      canPop: selected == null,
+      canPop: !opened || (wide && _showFavorites),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _select(null);
       },
@@ -91,17 +143,22 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
                     children: [
                       SizedBox(width: 340, child: _categoryPane()),
                       Expanded(
-                        child: selected == null
-                            ? const Center(
-                                child: Text('Choisis une catégorie.'),
+                        child: opened
+                            ? Focus(
+                                canRequestFocus: false,
+                                skipTraversal: true,
+                                onKeyEvent: _backToCategory,
+                                child: _openedPane(),
                               )
-                            : _channelPane(selected),
+                            : const Center(
+                                child: Text('Choisis une catégorie.'),
+                              ),
                       ),
                     ],
                   )
-                : selected == null
-                ? _categoryPane()
-                : _channelPane(selected, onBack: () => _select(null)),
+                : opened
+                ? _openedPane(onBack: () => _select(null))
+                : _categoryPane(),
           ),
         ),
       ),
@@ -118,21 +175,49 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
         _action(Icons.refresh, 'Mettre la liste à jour', _sync.refresh),
         _action(Icons.settings, 'Modifier le profil', widget.onEditProfile),
       ],
-      body: _sync.hasCatalog
-          ? _list(
-              _categories,
-              (category, first) => FocusTile(
-                label: category.name,
-                autofocus: first,
-                selected: category.id == _selected?.id,
-                onPressed: () => _select(category),
-              ),
-            )
-          : _firstLoad(),
+      body: Column(
+        children: [
+          FocusTile(
+            label: 'Favoris',
+            leading: const Icon(Icons.star),
+            selected: _showFavorites,
+            focusNode: _favoritesFocus,
+            onPressed: _openFavorites,
+          ),
+          Expanded(
+            child: _sync.hasCatalog
+                ? _list(
+                    _categories,
+                    (category, first) => FocusTile(
+                      label: category.name,
+                      autofocus: first && !_showFavorites,
+                      selected: category.id == _selected?.id,
+                      onPressed: () => _select(category),
+                    ),
+                  )
+                : _firstLoad(),
+          ),
+        ],
+      ),
     ),
   );
 
-  Widget _channelPane(LiveCategory category, {VoidCallback? onBack}) => _Pane(
+  Widget _openedPane({VoidCallback? onBack}) => switch (_selected) {
+    final category? => _channelPane(category, onBack),
+    null => _Pane(
+      key: const ValueKey('favoris'),
+      title: 'Favoris',
+      leading: onBack == null ? null : BackButton(onPressed: onBack),
+      body: FavoritesList(
+        favorites: _favorites,
+        catalog: widget.catalog,
+        client: widget.client,
+        autofocus: true,
+      ),
+    ),
+  };
+
+  Widget _channelPane(LiveCategory category, VoidCallback? onBack) => _Pane(
     key: ValueKey(category.id),
     title: category.name,
     leading: onBack == null ? null : BackButton(onPressed: onBack),
@@ -141,6 +226,7 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
       (channel, first) => ChannelTile(
         channel: channel,
         client: widget.client,
+        favorites: _favorites,
         autofocus: first,
       ),
     ),

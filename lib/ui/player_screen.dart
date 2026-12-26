@@ -5,15 +5,23 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../favorites/favorites.dart';
 import '../playback/device_memory.dart';
 import '../playback/live_relay.dart';
 import '../playback/live_session.dart';
 import '../playback/reserve_policy.dart';
+import '../xtream/models.dart';
 
 class PlayerScreen extends StatefulWidget {
-  const PlayerScreen({super.key, required this.title, required this.source});
+  const PlayerScreen({
+    super.key,
+    required this.channel,
+    required this.source,
+    required this.favorites,
+  });
 
-  final String title;
+  final LiveChannel channel;
+  final Favorites favorites;
 
   /// Contient les identifiants : ne jamais l'afficher.
   final Uri source;
@@ -256,7 +264,10 @@ class _PlayerScreenState extends State<PlayerScreen>
       mainAxisSize: MainAxisSize.min,
       spacing: 12,
       children: [
-        Text(widget.title, style: Theme.of(context).textTheme.headlineSmall),
+        Text(
+          widget.channel.name,
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
         Row(
           spacing: 12,
           children: [
@@ -280,6 +291,15 @@ class _PlayerScreenState extends State<PlayerScreen>
               _paused ? 'Reprendre' : 'Pause',
               _togglePause,
               focusNode: _pauseFocus,
+            ),
+            ListenableBuilder(
+              listenable: widget.favorites,
+              builder: (_, _) => _button(
+                widget.favorites.contains(widget.channel)
+                    ? '★ Favori'
+                    : '☆ Ajouter aux favoris',
+                () => unawaited(widget.favorites.toggle(widget.channel)),
+              ),
             ),
             _button(
               _details ? 'Masquer les détails' : 'Détails',

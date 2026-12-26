@@ -1,8 +1,6 @@
-import 'dart:io';
-
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
-import 'package:path_provider/path_provider.dart';
+
+import '../storage.dart';
 
 part 'database.g.dart';
 
@@ -10,16 +8,8 @@ part 'database.g.dart';
 class CatalogDatabase extends _$CatalogDatabase {
   CatalogDatabase(super.e);
 
-  /// Base sur l'appareil, lue et écrite hors du fil de l'interface.
-  factory CatalogDatabase.onDevice() => CatalogDatabase(
-    LazyDatabase(() async {
-      final folder = await getApplicationSupportDirectory();
-      return NativeDatabase.createInBackground(
-        File('${folder.path}/catalog.sqlite'),
-        setup: (db) => db.execute('PRAGMA journal_mode = WAL'),
-      );
-    }),
-  );
+  factory CatalogDatabase.onDevice() =>
+      CatalogDatabase(openOnDevice('catalog'));
 
   @override
   int get schemaVersion => 1;

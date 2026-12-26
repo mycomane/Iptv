@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iptv/catalog/catalog.dart';
 import 'package:iptv/catalog/database.dart';
+import 'package:iptv/favorites/library_database.dart';
 import 'package:iptv/main.dart';
 import 'package:iptv/profile/profile_store.dart';
 import 'package:iptv/ui/live_screen.dart';
@@ -66,18 +67,20 @@ String? _focusedText(WidgetTester tester) {
 
 void main() {
   late Catalog catalog;
+  late LibraryDatabase library;
   setUp(() {
     _FakeClient.offline = false;
-    catalog = Catalog(
-      CatalogDatabase(
-        DatabaseConnection(
-          NativeDatabase.memory(),
-          closeStreamsSynchronously: true,
-        ),
-      ),
+    DatabaseConnection memory() => DatabaseConnection(
+      NativeDatabase.memory(),
+      closeStreamsSynchronously: true,
     );
+    catalog = Catalog(CatalogDatabase(memory()));
+    library = LibraryDatabase(memory());
   });
-  tearDown(() => catalog.close());
+  tearDown(() async {
+    await catalog.close();
+    await library.close();
+  });
 
   Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
     await tester.sendKeyEvent(key);
@@ -96,7 +99,12 @@ void main() {
     tvScreen(tester);
     final store = _MemoryStore();
     await tester.pumpWidget(
-      IptvApp(store: store, catalog: catalog, createClient: _FakeClient.new),
+      IptvApp(
+        store: store,
+        catalog: catalog,
+        library: library,
+        createClient: _FakeClient.new,
+      ),
     );
     final fields = find.byType(TextField);
     await tester.showKeyboard(fields.at(0));
@@ -145,6 +153,7 @@ void main() {
       IptvApp(
         store: _MemoryStore(),
         catalog: catalog,
+        library: library,
         initialProfile: profile,
         createClient: _FakeClient.new,
       ),
@@ -171,6 +180,7 @@ void main() {
       IptvApp(
         store: _MemoryStore(),
         catalog: catalog,
+        library: library,
         initialProfile: profile,
         createClient: _FakeClient.new,
       ),
@@ -193,6 +203,7 @@ void main() {
       IptvApp(
         store: _MemoryStore(),
         catalog: catalog,
+        library: library,
         initialProfile: profile,
         createClient: _FakeClient.new,
       ),
@@ -225,6 +236,7 @@ void main() {
       IptvApp(
         store: _MemoryStore(),
         catalog: catalog,
+        library: library,
         initialProfile: profile,
         createClient: _FakeClient.new,
       ),
@@ -232,5 +244,60 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Ancienne liste. Serveur injoignable.'), findsOneWidget);
     expect(_focusedText(tester), 'Films');
+  });
+
+  testWidgets('favoris : appui long, ordre, ouverture directe', (tester) async {
+    tvScreen(tester);
+    Future<void> open() async {
+      await tester.pumpWidget(
+        IptvApp(
+          key: UniqueKey(),
+          store: _MemoryStore(),
+          catalog: catalog,
+          library: library,
+          initialProfile: profile,
+          createClient: _FakeClient.new,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> hold(LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(key);
+      for (var i = 0; i < 5; i++) {
+        await tester.sendKeyRepeatEvent(key);
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.sendKeyUpEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    await open();
+    await press(tester, LogicalKeyboardKey.select);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(_focusedText(tester), 'Sports A');
+    await hold(LogicalKeyboardKey.select);
+    expect(find.text('Sports A ajoutée aux favoris.'), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    await hold(LogicalKeyboardKey.select);
+    expect(find.byIcon(Icons.star), findsNWidgets(3));
+
+    await open();
+    expect(find.text('Sports B'), findsOneWidget);
+    expect(_focusedText(tester), 'Sports A');
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    await hold(LogicalKeyboardKey.select);
+    expect(_focusedText(tester), 'Mettre en premier');
+    await press(tester, LogicalKeyboardKey.select);
+    double top(String name) => tester.getTopLeft(find.text(name)).dy;
+    expect(top('Sports B'), lessThan(top('Sports A')));
+    expect(_focusedText(tester), 'Sports B');
+
+    await hold(LogicalKeyboardKey.select);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(_focusedText(tester), 'Retirer des favoris');
+    await press(tester, LogicalKeyboardKey.select);
+    expect(find.text('Sports B'), findsNothing);
   });
 }

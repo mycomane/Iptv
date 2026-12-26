@@ -1172,6 +1172,40 @@ abstract class _$CatalogDatabase extends GeneratedDatabase {
     );
   }
 
+  Selectable<MatchingChannelsResult> matchingChannels(
+    MatchingChannels$where where,
+  ) {
+    var $arrayStartIndex = 1;
+    final generatedwhere = $write(
+      where(this.channels, this.categories),
+      hasMultipleTables: true,
+      startIndex: $arrayStartIndex,
+    );
+    $arrayStartIndex += generatedwhere.amountOfVariables;
+    return customSelect(
+      'SELECT"channels"."position" AS "nested_0.position", "channels"."stream_id" AS "nested_0.stream_id", "channels"."name" AS "nested_0.name", "channels"."base_name" AS "nested_0.base_name", "channels"."quality" AS "nested_0.quality", "channels"."category_id" AS "nested_0.category_id", "channels"."logo" AS "nested_0.logo", "channels"."epg_channel_id" AS "nested_0.epg_channel_id", categories.name AS category_name FROM channels LEFT JOIN categories ON categories.id = channels.category_id WHERE ${generatedwhere.sql} GROUP BY channels.position ORDER BY channels.position',
+      variables: [...generatedwhere.introducedVariables],
+      readsFrom: {
+        this.categories,
+        this.channels,
+        ...generatedwhere.watchedTables,
+      },
+    ).asyncMap(
+      (QueryRow row) async => MatchingChannelsResult(
+        channels: await this.channels.mapFromRow(row, tablePrefix: 'nested_0'),
+        categoryName: row.readNullable<String>('category_name'),
+      ),
+    );
+  }
+
+  Selectable<String> categoryName(String id) {
+    return customSelect(
+      'SELECT name FROM categories WHERE id = ?1 LIMIT 1',
+      variables: [Variable<String>(id)],
+      readsFrom: {this.categories},
+    ).map((QueryRow row) => row.read<String>('name'));
+  }
+
   Selectable<int> lastRefresh() {
     return customSelect(
       'SELECT finished_at FROM refreshes WHERE id = 1',
@@ -1886,3 +1920,14 @@ class SearchChannelsResult {
   final String? categoryName;
   SearchChannelsResult({required this.channels, this.categoryName});
 }
+
+class MatchingChannelsResult {
+  final ChannelRow channels;
+  final String? categoryName;
+  MatchingChannelsResult({required this.channels, this.categoryName});
+}
+
+typedef MatchingChannels$where = Expression<bool> Function(
+  Channels channels,
+  Categories categories,
+);
