@@ -13,7 +13,8 @@ L'appli est livrée vide : aucun fournisseur, aucune liste.
       automatique quand le fournisseur change.
 - [x] **Étape 4 : bascule de qualité** quand la connexion faiblit, et journal des
       gels
-- [ ] Ensuite : séries et films, accueil, synchro de la reprise, bouton Canadien
+- [x] **Étape 5 : films et séries**, avec reprise et épisode suivant
+- [ ] Ensuite : accueil, synchro de la reprise, bouton Canadien
 
 ## Comment la réserve fonctionne
 
@@ -50,6 +51,19 @@ longtemps après chaque échec.
 
 `channelVersions` regroupe les versions par nom, pays et mots de la catégorie.
 Le journal (`lib/playback/journal.dart`) garde les 300 derniers événements.
+
+## Les films et les séries
+
+Les listes pèsent des dizaines de Mo : elles se chargent à la première ouverture
+de la section, puis au plus une fois par jour. `VodCatalog` écrit la nouvelle à
+côté de l'ancienne, par lots, pour ne jamais bloquer les écrans.
+
+`FileRelay` relaie le fichier : mpv peut y sauter où il veut, et après une
+coupure la suite est redemandée à l'octet près. Un saut ferme l'ancienne
+connexion avant d'ouvrir la nouvelle.
+
+`Watching` retient la position par nom de titre, saison et épisode, dans la base
+de l'usager. Elle survit donc à un changement de fournisseur.
 
 ## Les favoris
 

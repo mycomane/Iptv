@@ -3,26 +3,16 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'relay.dart';
 import 'ts_splicer.dart';
 
-enum RelayStatus {
-  connecting,
-  streaming,
-
-  /// Coupure réseau ou flux interrompu; un nouvel essai suit.
-  interrupted,
-
-  /// Le serveur répond, mais refuse le flux; un nouvel essai suit.
-  refused,
-}
-
-/// Petit serveur local entre le fournisseur et mpv.
+/// Relaie une chaîne en direct.
 ///
 /// mpv lit un flux continu sur l'appareil; quand le vrai flux coupe, le relais
 /// le rouvre et continue d'écrire à la suite. mpv ne voit jamais de fin, donc
 /// il garde sa réserve et la lecture se poursuit. Le relais ferme toujours
 /// l'ancienne connexion avant d'en ouvrir une autre.
-class LiveRelay {
+class LiveRelay implements Relay {
   LiveRelay._(this._server, this._source, this.onStatus);
 
   static const _connectTimeout = Duration(seconds: 8);
@@ -32,6 +22,8 @@ class LiveRelay {
 
   final HttpServer _server;
   final Uri _source;
+
+  @override
   void Function(RelayStatus status, int? httpCode) onStatus;
 
   // Les autres applis de l'appareil voient aussi 127.0.0.1.
@@ -55,12 +47,13 @@ class LiveRelay {
   final _playerArrived = Completer<void>();
   TsSplicer _splicer = TsSplicer();
 
-  /// Octets reçus du fournisseur depuis le début.
+  @override
   int receivedBytes = 0;
 
-  /// Nombre de fois où le flux a été rouvert.
+  @override
   int reconnections = 0;
 
+  @override
   Uri get uri => Uri.parse('http://127.0.0.1:${_server.port}/$_token.ts');
 
   /// Durée reçue depuis le début, en secondes.
@@ -69,9 +62,11 @@ class LiveRelay {
   /// L'avance permise est atteinte : on ne reçoit plus.
   bool get aheadIsFull => _ahead != null && _aheadBytes >= _maxAhead;
 
+  static void _ignore(RelayStatus status, int? httpCode) {}
+
   static Future<LiveRelay> start(
     Uri source, {
-    required void Function(RelayStatus status, int? httpCode) onStatus,
+    void Function(RelayStatus status, int? httpCode) onStatus = _ignore,
   }) async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final relay = LiveRelay._(server, source, onStatus);
@@ -86,13 +81,13 @@ class LiveRelay {
     _startPump();
   }
 
-  /// Libère la connexion au fournisseur, mais laisse mpv finir sa réserve.
+  @override
   void stopReceiving() {
     _generation++;
     _client?.close(force: true);
   }
 
-  /// Coupe tout, tout de suite.
+  @override
   Future<void> close() async {
     _closed = true;
     _ahead = null;

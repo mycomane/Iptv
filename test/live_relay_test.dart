@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iptv/playback/live_relay.dart';
+import 'package:iptv/playback/relay.dart';
 
 import '../tool/fake_xtream_server.dart';
 

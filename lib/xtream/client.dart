@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../vod/models.dart';
 import 'models.dart';
 
 /// Erreur à montrer telle quelle. Le message ne contient jamais l'adresse de
@@ -25,7 +26,7 @@ class XtreamClient {
   static const _timeout = Duration(seconds: 20);
 
   /// La liste complète pèse plusieurs Mo, et la connexion peut faiblir.
-  static const _listTimeout = Duration(minutes: 3);
+  static const _listTimeout = Duration(minutes: 5);
 
   final XtreamProfile profile;
   final http.Client _http;
@@ -52,6 +53,42 @@ class XtreamClient {
   /// Toutes les chaînes, toutes catégories confondues.
   Future<List<LiveChannel>> liveChannels() =>
       _list({'action': 'get_live_streams'}, LiveChannel.fromJson);
+
+  Future<List<LiveCategory>> titleCategories(TitleKind kind) => _list({
+    'action': kind == TitleKind.movie
+        ? 'get_vod_categories'
+        : 'get_series_categories',
+  }, LiveCategory.fromJson);
+
+  /// Tous les films, ou toutes les séries.
+  Future<List<VodTitle>> titles(TitleKind kind) => kind == TitleKind.movie
+      ? _list({'action': 'get_vod_streams'}, VodTitle.movie)
+      : _list({'action': 'get_series'}, VodTitle.series);
+
+  Future<MovieDetails> movieDetails(int id) async => MovieDetails.fromJson(
+    _decode(await _call({'action': 'get_vod_info', 'vod_id': '$id'}, _timeout)),
+  );
+
+  /// Fiche telle que reçue, à lire avec [SeriesDetails.fromJson].
+  Future<Object?> seriesSheet(int id) async => _decode(
+    await _call({'action': 'get_series_info', 'series_id': '$id'}, _timeout),
+  );
+
+  /// Contient les identifiants : ne jamais l'afficher ni la journaliser.
+  Uri movieUri(VodTitle movie) => _uri([
+    'movie',
+    profile.username,
+    profile.password,
+    '${movie.id}.${movie.extension ?? 'mp4'}',
+  ]);
+
+  /// Contient les identifiants : ne jamais l'afficher ni la journaliser.
+  Uri episodeUri(Episode episode) => _uri([
+    'series',
+    profile.username,
+    profile.password,
+    '${episode.id}.${episode.extension ?? 'mp4'}',
+  ]);
 
   /// Contient les identifiants : ne jamais l'afficher ni la journaliser.
   Uri liveStreamUri(LiveChannel channel) => _uri([

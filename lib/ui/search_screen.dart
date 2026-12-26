@@ -8,9 +8,9 @@ import '../favorites/favorites.dart';
 import '../xtream/client.dart';
 import 'channel_tile.dart';
 
-/// Recherche de chaînes dans la copie locale, au fil de la frappe.
-class SearchScreen extends StatefulWidget {
-  const SearchScreen({
+/// Recherche de chaînes dans la copie locale.
+class ChannelSearchScreen extends StatelessWidget {
+  const ChannelSearchScreen({
     super.key,
     required this.catalog,
     required this.client,
@@ -27,13 +27,52 @@ class SearchScreen extends StatefulWidget {
   final String? replacing;
 
   @override
-  State<SearchScreen> createState() => _SearchScreenState();
+  Widget build(BuildContext context) => SearchScreen(
+    hint: 'Chercher une chaîne',
+    example: 'Écris le début d’un nom : « rds », « tf1 »…',
+    initial: replacing,
+    search: catalog.search,
+    results: (found) => ListView.builder(
+      itemCount: found.length,
+      itemBuilder: (context, i) => ChannelTile(
+        channel: found[i].channel,
+        category: found[i].category,
+        client: client,
+        catalog: catalog,
+        favorites: favorites,
+        onPicked: replacing == null
+            ? null
+            : () => Navigator.of(context).pop(found[i].channel),
+      ),
+    ),
+  );
 }
 
-class _SearchScreenState extends State<SearchScreen> {
-  late final _text = TextEditingController(text: widget.replacing);
+/// Champ de recherche et ses résultats, au fil de la frappe.
+class SearchScreen<T> extends StatefulWidget {
+  const SearchScreen({
+    super.key,
+    required this.hint,
+    required this.example,
+    required this.search,
+    required this.results,
+    this.initial,
+  });
+
+  final String hint;
+  final String example;
+  final Future<List<T>> Function(String text) search;
+  final Widget Function(List<T> found) results;
+  final String? initial;
+
+  @override
+  State<SearchScreen<T>> createState() => _SearchScreenState<T>();
+}
+
+class _SearchScreenState<T> extends State<SearchScreen<T>> {
+  late final _text = TextEditingController(text: widget.initial);
   final _field = FocusNode();
-  List<FoundChannel> _found = const [];
+  List<T> _found = [];
 
   /// Texte des résultats affichés.
   String _searched = '';
@@ -41,7 +80,7 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.replacing case final name?) unawaited(_search(name));
+    if (widget.initial case final name?) unawaited(_search(name));
   }
 
   @override
@@ -52,7 +91,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _search(String text) async {
-    final found = await widget.catalog.search(text);
+    final found = await widget.search(text);
     // Une recherche plus récente est partie entre-temps.
     if (!mounted || text != _text.text) return;
     setState(() {
@@ -93,10 +132,10 @@ class _SearchScreenState extends State<SearchScreen> {
                         onEditingComplete: () => _found.isEmpty
                             ? _field.unfocus()
                             : _field.nextFocus(),
-                        decoration: const InputDecoration(
-                          hintText: 'Chercher une chaîne',
-                          prefixIcon: Icon(Icons.search),
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          hintText: widget.hint,
+                          prefixIcon: const Icon(Icons.search),
+                          border: const OutlineInputBorder(),
                         ),
                       ),
                     ),
@@ -109,24 +148,13 @@ class _SearchScreenState extends State<SearchScreen> {
                   ? Center(
                       child: Text(
                         _searched.isEmpty
-                            ? 'Écris le début d’un nom : « rds », « tf1 »…'
-                            : 'Aucune chaîne pour « $_searched ».',
+                            ? widget.example
+                            : 'Rien pour « $_searched ».',
                       ),
                     )
-                  : ListView.builder(
+                  : KeyedSubtree(
                       key: ValueKey(_searched),
-                      itemCount: _found.length,
-                      itemBuilder: (_, i) => ChannelTile(
-                        channel: _found[i].channel,
-                        category: _found[i].category,
-                        client: widget.client,
-                        catalog: widget.catalog,
-                        favorites: widget.favorites,
-                        onPicked: widget.replacing == null
-                            ? null
-                            : () =>
-                                  Navigator.of(context).pop(_found[i].channel),
-                      ),
+                      child: widget.results(_found),
                     ),
             ),
           ],

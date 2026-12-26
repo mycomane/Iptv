@@ -8,6 +8,8 @@ import 'package:iptv/favorites/library_database.dart';
 import 'package:iptv/main.dart';
 import 'package:iptv/profile/profile_store.dart';
 import 'package:iptv/ui/live_screen.dart';
+import 'package:iptv/vod/models.dart';
+import 'package:iptv/vod/watching.dart';
 import 'package:iptv/xtream/client.dart';
 import 'package:iptv/xtream/models.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,6 +53,35 @@ class _FakeClient extends XtreamClient {
   }
 
   static bool offline = false;
+
+  @override
+  Future<List<LiveCategory>> titleCategories(TitleKind kind) async => const [
+    LiveCategory(id: '5', name: 'Drames'),
+    LiveCategory(id: '6', name: 'Comédies'),
+  ];
+
+  @override
+  Future<List<VodTitle>> titles(TitleKind kind) async => [
+    for (var i = 0; i < 40; i++)
+      VodTitle(
+        kind: kind,
+        id: i,
+        name: 'Titre $i',
+        categoryId: i < 30 ? '5' : '6',
+        added: 100 - i,
+      ),
+  ];
+
+  @override
+  Future<Object?> seriesSheet(int id) async => {
+    'episodes': {
+      for (final season in ['1', '2'])
+        season: [
+          for (var i = 1; i < 4; i++)
+            {'id': i, 'episode_num': i, 'title': 'Épisode $season-$i'},
+        ],
+    },
+  };
 }
 
 String? _focusedText(WidgetTester tester) {
@@ -219,7 +250,7 @@ void main() {
     expect(_focusedText(tester), 'Nouvelles A');
     await tester.enterText(find.byType(TextField), 'xyz');
     await tester.pumpAndSettle();
-    expect(find.text('Aucune chaîne pour « xyz ».'), findsOneWidget);
+    expect(find.text('Rien pour « xyz ».'), findsOneWidget);
   });
 
   testWidgets('serveur en panne : la copie locale reste utilisable', (
@@ -299,5 +330,68 @@ void main() {
     expect(_focusedText(tester), 'Retirer des favoris');
     await press(tester, LogicalKeyboardKey.select);
     expect(find.text('Sports B'), findsNothing);
+  });
+
+  testWidgets('séries : catégorie, affiche, saison, épisode, retour', (
+    tester,
+  ) async {
+    tvScreen(tester);
+    // Un épisode déjà commencé.
+    await Watching(library, catalog.vod, profile.server).save(
+      VodItem(
+        const VodTitle(kind: TitleKind.series, id: 1, name: 'Titre 1'),
+        const Episode(id: 2, season: 1, number: 2),
+      ),
+      const Duration(minutes: 10),
+      const Duration(minutes: 40),
+    );
+    await tester.pumpWidget(
+      IptvApp(
+        store: _MemoryStore(),
+        catalog: catalog,
+        library: library,
+        initialProfile: profile,
+        createClient: _FakeClient.new,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(_focusedText(tester), 'Séries');
+    await press(tester, LogicalKeyboardKey.select);
+    expect(find.text('S1 É2 · Reste 30 min'), findsOneWidget);
+    expect(_focusedText(tester), 'Titre 1');
+
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    expect(_focusedText(tester), 'Continuer à regarder');
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    await press(tester, LogicalKeyboardKey.select);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(_focusedText(tester), 'Titre 0');
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(_focusedText(tester), 'Titre 4');
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    expect(_focusedText(tester), 'Titre 4');
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    expect(_focusedText(tester), 'Drames');
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(_focusedText(tester), 'Titre 1');
+
+    await press(tester, LogicalKeyboardKey.select);
+    expect(_focusedText(tester), 'Continuer : S1 É2');
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    await press(tester, LogicalKeyboardKey.select);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(find.text('Reste 30 min'), findsOneWidget);
+    expect(_focusedText(tester), startsWith('2. '));
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Titre 4'), findsWidgets);
   });
 }

@@ -10,6 +10,7 @@ import '../xtream/client.dart';
 import '../xtream/models.dart';
 import 'channel_tile.dart';
 import 'focus_tile.dart';
+import 'pressable.dart';
 import 'search_screen.dart';
 
 /// Les favoris, dans l'ordre choisi. Un clic joue la chaîne; un appui long ouvre
@@ -80,7 +81,7 @@ class FavoritesList extends StatelessWidget {
   Future<void> _pick(BuildContext context, Favorite favorite) async {
     final channel = await Navigator.of(context).push(
       MaterialPageRoute<LiveChannel>(
-        builder: (_) => SearchScreen(
+        builder: (_) => ChannelSearchScreen(
           catalog: catalog,
           client: client,
           favorites: favorites,

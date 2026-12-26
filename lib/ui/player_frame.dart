@@ -1,0 +1,368 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:media_kit_video/media_kit_video.dart';
+
+import '../playback/playback_session.dart';
+import '../playback/relay.dart';
+
+typedef PlayerAction = ({String label, VoidCallback onPressed});
+
+/// Cadre commun au direct et aux films : l'image, l'état de la connexion, et un
+/// bandeau qui se cache tout seul.
+class PlayerFrame extends StatefulWidget {
+  const PlayerFrame({
+    super.key,
+    required this.session,
+    required this.subject,
+    required this.failed,
+    required this.paused,
+    required this.onTogglePause,
+    required this.info,
+    required this.actions,
+    required this.output,
+    required this.onToggleOutput,
+    this.counters = const {},
+    this.notice,
+    this.onSeek,
+  });
+
+  final PlaybackSession? session;
+
+  /// « La chaîne », « Le film » : sujet des messages d'erreur.
+  final String subject;
+  final bool failed;
+  final bool paused;
+  final VoidCallback onTogglePause;
+
+  /// Haut du bandeau : titre, réserve ou position.
+  final Widget Function(PlaybackSession session) info;
+
+  /// Boutons entre « Pause » et « Détails ».
+  final List<PlayerAction> actions;
+  final VideoOutput output;
+  final VoidCallback onToggleOutput;
+
+  /// Lignes ajoutées aux détails.
+  final Map<String, String> counters;
+  final String? notice;
+
+  /// Reçoit -1 ou 1 quand on recule ou avance à la manette. Nul en direct.
+  final void Function(int direction)? onSeek;
+
+  @override
+  State<PlayerFrame> createState() => _PlayerFrameState();
+}
+
+class _PlayerFrameState extends State<PlayerFrame> {
+  static const _bannerDuration = Duration(seconds: 5);
+
+  final _screenFocus = FocusNode(debugLabel: 'lecteur');
+  final _pauseFocus = FocusNode(debugLabel: 'pause');
+  bool _banner = false;
+  bool _details = false;
+  Timer? _hideTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showBanner();
+    });
+  }
+
+  /// Un nouveau flux redessine les boutons : la manette doit garder prise.
+  @override
+  void didUpdateWidget(PlayerFrame old) {
+    super.didUpdateWidget(old);
+    if (identical(old.session, widget.session)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      final focused = FocusManager.instance.primaryFocus;
+      if (focused is FocusScopeNode || !_screenFocus.hasFocus) {
+        _screenFocus.requestFocus();
+      }
+      if (_banner && widget.session != null && _screenFocus.hasPrimaryFocus) {
+        _pauseFocus.requestFocus();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _hideTimer?.cancel();
+    _pauseFocus.dispose();
+    _screenFocus.dispose();
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+    super.dispose();
+  }
+
+  void _showBanner({bool focusButtons = true}) {
+    _hideTimer?.cancel();
+    _hideTimer = Timer(_bannerDuration, () {
+      if (_details || widget.paused) return;
+      _screenFocus.requestFocus();
+      setState(() => _banner = false);
+    });
+    final wasHidden = !_banner;
+    if (wasHidden) setState(() => _banner = true);
+    if (focusButtons && (wasHidden || _screenFocus.hasPrimaryFocus)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pauseFocus.requestFocus();
+      });
+    }
+  }
+
+  void _seek(int direction) {
+    widget.onSeek!(direction);
+    _showBanner(focusButtons: false);
+  }
+
+  /// Bandeau caché : gauche et droite reculent et avancent dans un film; toute
+  /// autre touche montre le bandeau, sans rien déclencher.
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.goBack || key == LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    if (key == LogicalKeyboardKey.mediaPlayPause ||
+        key == LogicalKeyboardKey.mediaPlay && widget.paused ||
+        key == LogicalKeyboardKey.mediaPause && !widget.paused) {
+      if (event is KeyDownEvent) widget.onTogglePause();
+      _showBanner();
+      return KeyEventResult.handled;
+    }
+    if (widget.onSeek != null) {
+      final onScreen = _screenFocus.hasPrimaryFocus;
+      if (key == LogicalKeyboardKey.mediaRewind ||
+          onScreen && key == LogicalKeyboardKey.arrowLeft) {
+        _seek(-1);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.mediaFastForward ||
+          onScreen && key == LogicalKeyboardKey.arrowRight) {
+        _seek(1);
+        return KeyEventResult.handled;
+      }
+    }
+    final inButtons = _banner && !_screenFocus.hasPrimaryFocus;
+    _showBanner();
+    return inButtons ? KeyEventResult.ignored : KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = widget.session;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Focus(
+        focusNode: _screenFocus,
+        autofocus: true,
+        onKeyEvent: _onKey,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _showBanner,
+          child: session == null
+              ? const SizedBox.expand()
+              : Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ExcludeFocus(
+                      child: Video(
+                        key: ObjectKey(session),
+                        controller: session.video,
+                        controls: null,
+                        // L'écran ferme et rouvre lui-même le flux.
+                        pauseUponEnteringBackgroundMode: false,
+                      ),
+                    ),
+                    ListenableBuilder(
+                      listenable: session,
+                      builder: (context, _) => SafeArea(
+                        child: Stack(
+                          children: [
+                            if (_status(session) case final status?)
+                              Center(child: _StatusCard(status)),
+                            if (widget.notice case final notice?)
+                              Align(
+                                alignment: Alignment.topLeft,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: _StatusCard(notice),
+                                ),
+                              ),
+                            if (_details)
+                              Align(
+                                alignment: Alignment.topRight,
+                                child: _Details(session, widget.counters),
+                              ),
+                            if (_banner)
+                              Align(
+                                alignment: Alignment.bottomCenter,
+                                child: _buildBanner(session),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
+  String? _status(PlaybackSession session) {
+    if (widget.failed) return 'Le lecteur n’a pas pu démarrer.';
+    if (!session.waiting) return null;
+    return switch (session.relayStatus) {
+      RelayStatus.refused
+          when session.httpCode == 401 || session.httpCode == 403 =>
+        'Le serveur refuse la connexion (erreur ${session.httpCode}).\n'
+            'Ton abonnement est peut-être déjà utilisé sur un autre appareil. '
+            'Nouvel essai…',
+      RelayStatus.refused =>
+        '${widget.subject} ne répond pas (erreur ${session.httpCode}). Nouvel essai…',
+      RelayStatus.interrupted => 'Connexion coupée. Nouvel essai…',
+      RelayStatus.connecting => 'Connexion…',
+      // Un film se charge d'un coup : le compte des secondes ne dirait rien.
+      RelayStatus.streaming when widget.onSeek != null => 'Un instant…',
+      RelayStatus.streaming =>
+        'Mise en réserve : ${session.stats.reserve.round()} s',
+    };
+  }
+
+  Widget _buildBanner(PlaybackSession session) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.fromLTRB(32, 40, 32, 24),
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Colors.transparent, Color(0xE6000000)],
+      ),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      spacing: 12,
+      children: [
+        widget.info(session),
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            _button(
+              widget.paused ? 'Reprendre' : 'Pause',
+              widget.onTogglePause,
+              focusNode: _pauseFocus,
+            ),
+            for (final action in widget.actions)
+              _button(action.label, action.onPressed),
+            _button(
+              _details ? 'Masquer les détails' : 'Détails',
+              () => setState(() => _details = !_details),
+            ),
+            if (Theme.of(context).platform == TargetPlatform.android)
+              _button('Image : ${widget.output.label}', widget.onToggleOutput),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  Widget _button(
+    String label,
+    VoidCallback onPressed, {
+    FocusNode? focusNode,
+  }) => FilledButton.tonal(
+    focusNode: focusNode,
+    style: ButtonStyle(
+      side: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.focused)
+            ? const BorderSide(color: Colors.white, width: 3)
+            : null,
+      ),
+    ),
+    onPressed: () {
+      onPressed();
+      _showBanner();
+    },
+    child: Text(label),
+  );
+}
+
+class _StatusCard extends StatelessWidget {
+  const _StatusCard(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(maxWidth: 520),
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(
+      color: Colors.black87,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.titleMedium,
+    ),
+  );
+}
+
+class _Details extends StatelessWidget {
+  const _Details(this.session, this.counters);
+
+  final PlaybackSession session;
+  final Map<String, String> counters;
+
+  @override
+  Widget build(BuildContext context) {
+    final stats = session.stats;
+    final rows = {
+      'Image': stats.size,
+      'Format': stats.codec,
+      'Décodeur': switch (stats.decoder) {
+        'no' => 'processeur (lent)',
+        '' => '',
+        final chip => 'puce ($chip)',
+      },
+      'Affichage': '${session.output.label} (${stats.display})',
+      'Images perdues': '${stats.droppedFrames}',
+      'Débit reçu': '${stats.receivedMbps.toStringAsFixed(1)} Mb/s',
+      'Débit vidéo': '${stats.streamMbps.toStringAsFixed(1)} Mb/s',
+      'Réserve': '${stats.reserve.toStringAsFixed(1)} s',
+      'Réserve max.': '${session.maxBytes ~/ (1024 * 1024)} Mo',
+      'Vitesse': '${stats.speed}×',
+      'Reconnexions': '${session.reconnections}',
+      ...counters,
+    };
+    return Container(
+      margin: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
+      width: 360,
+      color: Colors.black87,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final MapEntry(:key, :value) in rows.entries)
+            Row(
+              children: [
+                Expanded(child: Text(key)),
+                Text(value.isEmpty ? '–' : value),
+              ],
+            ),
+          if (session.decoderMessage case final message?)
+            Text(message, maxLines: 3, overflow: TextOverflow.ellipsis),
+        ],
+      ),
+    );
+  }
+}

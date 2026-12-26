@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../vod/vod_catalog.dart';
 import '../xtream/models.dart';
 import 'channel_name.dart';
 import 'database.dart';
@@ -14,6 +15,8 @@ class Catalog {
   static const _maxResults = 200;
 
   final CatalogDatabase _db;
+
+  late final vod = VodCatalog(_db);
 
   Stream<List<LiveCategory>> categories() => _db.usedCategories().watch().map(
     (rows) => [for (final r in rows) LiveCategory(id: r.id, name: r.name)],
@@ -115,7 +118,18 @@ class Catalog {
   });
 
   /// À appeler quand l'abonnement change.
-  Future<void> clear() => _db.transaction(_empty);
+  Future<void> clear() => _db.transaction(() async {
+    await _empty();
+    for (final table in <TableInfo<Table, Object?>>[
+      _db.titleLoads,
+      _db.titleCategories,
+      _db.titles,
+      _db.titleSearch,
+      _db.seriesSheets,
+    ]) {
+      await _db.delete(table).go();
+    }
+  });
 
   Future<void> close() => _db.close();
 

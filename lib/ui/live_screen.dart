@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../catalog/catalog.dart';
@@ -8,13 +7,18 @@ import '../catalog/catalog_sync.dart';
 import '../favorites/favorites.dart';
 import '../favorites/library_database.dart';
 import '../playback/journal.dart';
+import '../vod/models.dart';
+import '../vod/vod_sync.dart';
+import '../vod/watching.dart';
 import '../xtream/client.dart';
 import '../xtream/models.dart';
 import 'channel_tile.dart';
 import 'favorites_list.dart';
 import 'focus_tile.dart';
 import 'journal_screen.dart';
+import 'panes.dart';
 import 'search_screen.dart';
+import 'vod_screen.dart';
 
 /// Favoris, catégories et chaînes en direct : côte à côte sur la télé, l'un
 /// après l'autre sur l'iPhone. Tout vient de l'appareil, jamais du serveur.
@@ -37,14 +41,27 @@ class LiveScreen extends StatefulWidget {
 }
 
 class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
-  static const _wide = 700.0;
-
   late final _favorites = Favorites(
     widget.library,
     widget.catalog,
     widget.client.profile.server,
   );
   late final _sync = CatalogSync(widget.catalog, widget.client, _favorites);
+  late final _movies = VodSync(
+    TitleKind.movie,
+    widget.catalog.vod,
+    widget.client,
+  );
+  late final _series = VodSync(
+    TitleKind.series,
+    widget.catalog.vod,
+    widget.client,
+  );
+  late final _watching = Watching(
+    widget.library,
+    widget.catalog.vod,
+    widget.client.profile.server,
+  );
   late final _categories = widget.catalog.categories();
   LiveCategory? _selected;
   bool _showFavorites = false;
@@ -73,6 +90,8 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _sync.dispose();
+    _movies.dispose();
+    _series.dispose();
     _favorites.dispose();
     _favoritesFocus.dispose();
     widget.client.close();
@@ -104,18 +123,16 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
     });
   }
 
-  /// Flèche gauche : on revient à la catégorie ouverte, pas à celle qui se
-  /// trouve en face de la chaîne.
-  KeyEventResult _backToCategory(FocusNode node, KeyEvent event) {
-    final opened = _openedFocus;
-    if (event is KeyUpEvent ||
-        event.logicalKey != LogicalKeyboardKey.arrowLeft ||
-        opened?.context == null) {
-      return KeyEventResult.ignored;
-    }
-    opened!.requestFocus();
-    return KeyEventResult.handled;
-  }
+  void _openTitles(VodSync sync) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => VodScreen(
+        sync: sync,
+        client: widget.client,
+        catalog: widget.catalog.vod,
+        watching: _watching,
+      ),
+    ),
+  );
 
   void _openJournal() => Navigator.of(context).push(
     MaterialPageRoute<void>(
@@ -125,7 +142,7 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
 
   void _search() => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => SearchScreen(
+      builder: (_) => ChannelSearchScreen(
         catalog: widget.catalog,
         client: widget.client,
         favorites: _favorites,
@@ -135,54 +152,39 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= _wide;
     final opened = _selected != null || _showFavorites;
-    return PopScope(
-      canPop: !opened || (wide && _showFavorites),
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _select(null);
-      },
-      child: Scaffold(
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: wide
-                ? Row(
-                    children: [
-                      SizedBox(width: 340, child: _categoryPane()),
-                      Expanded(
-                        child: opened
-                            ? Focus(
-                                canRequestFocus: false,
-                                skipTraversal: true,
-                                onKeyEvent: _backToCategory,
-                                child: _openedPane(),
-                              )
-                            : const Center(
-                                child: Text('Choisis une catégorie.'),
-                              ),
-                      ),
-                    ],
-                  )
-                : opened
-                ? _openedPane(onBack: () => _select(null))
-                : _categoryPane(),
-          ),
-        ),
-      ),
+    return SplitView(
+      left: _categoryPane(),
+      right: opened
+          ? (onBack) => BackToOpened(
+              opened: _openedFocus,
+              child: _openedPane(onBack: onBack),
+            )
+          : null,
+      placeholder: 'Choisis une catégorie.',
+      leaveFromRight: _showFavorites,
+      onClose: () => _select(null),
     );
   }
 
   Widget _categoryPane() => ListenableBuilder(
     listenable: _sync,
-    builder: (context, _) => _Pane(
+    builder: (context, _) => Pane(
       title: 'En direct',
       status: _status(),
       actions: [
-        _action(Icons.search, 'Chercher', _search),
-        _action(Icons.refresh, 'Mettre la liste à jour', _sync.refresh),
-        _action(Icons.monitor_heart_outlined, 'Journal des gels', _openJournal),
-        _action(Icons.settings, 'Modifier le profil', widget.onEditProfile),
+        HeaderAction(Icons.search, 'Chercher', _search),
+        HeaderAction(Icons.refresh, 'Mettre la liste à jour', _sync.refresh),
+        HeaderAction(
+          Icons.monitor_heart_outlined,
+          'Journal des gels',
+          _openJournal,
+        ),
+        HeaderAction(
+          Icons.settings,
+          'Modifier le profil',
+          widget.onEditProfile,
+        ),
       ],
       body: Column(
         children: [
@@ -192,6 +194,16 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
             selected: _showFavorites,
             focusNode: _favoritesFocus,
             onPressed: _openFavorites,
+          ),
+          FocusTile(
+            label: 'Séries',
+            leading: const Icon(Icons.video_library),
+            onPressed: () => _openTitles(_series),
+          ),
+          FocusTile(
+            label: 'Films',
+            leading: const Icon(Icons.movie),
+            onPressed: () => _openTitles(_movies),
           ),
           Expanded(
             child: _sync.hasCatalog
@@ -204,7 +216,15 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
                       onPressed: () => _select(category),
                     ),
                   )
-                : _firstLoad(),
+                : _sync.ready
+                ? FirstLoad(
+                    message:
+                        'Je copie la liste des chaînes sur cet appareil. '
+                        'C’est long seulement la première fois.',
+                    error: _sync.error,
+                    onRetry: _sync.refresh,
+                  )
+                : const SizedBox.shrink(),
           ),
         ],
       ),
@@ -213,7 +233,7 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
 
   Widget _openedPane({VoidCallback? onBack}) => switch (_selected) {
     final category? => _channelPane(category, onBack),
-    null => _Pane(
+    null => Pane(
       key: const ValueKey('favoris'),
       title: 'Favoris',
       leading: onBack == null ? null : BackButton(onPressed: onBack),
@@ -226,7 +246,7 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
     ),
   };
 
-  Widget _channelPane(LiveCategory category, VoidCallback? onBack) => _Pane(
+  Widget _channelPane(LiveCategory category, VoidCallback? onBack) => Pane(
     key: ValueKey(category.id),
     title: category.name,
     leading: onBack == null ? null : BackButton(onPressed: onBack),
@@ -257,125 +277,11 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
     },
   );
 
-  /// Rien à montrer encore : première ouverture, ou premier essai manqué.
-  Widget _firstLoad() {
-    final error = _sync.error;
-    if (!_sync.ready) return const SizedBox.shrink();
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 16,
-          children: [
-            if (error == null) const CircularProgressIndicator(),
-            Text(
-              error ??
-                  'Je copie la liste des chaînes sur cet appareil. '
-                      'C’est long seulement la première fois.',
-              textAlign: TextAlign.center,
-            ),
-            if (error != null)
-              FilledButton(
-                autofocus: true,
-                onPressed: _sync.refresh,
-                child: const Text('Réessayer'),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
   String? _status() {
     final last = _sync.refreshedAt;
     if (last == null) return null;
     if (_sync.refreshing) return 'Mise à jour de la liste…';
     if (_sync.error case final error?) return 'Ancienne liste. $error';
-    return '${_grouped(_sync.channelCount)} chaînes · ${_age(last)}';
-  }
-
-  /// « 20 002 », avec une espace insécable.
-  static String _grouped(int count) =>
-      '$count'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => '\u00A0');
-
-  static String _age(DateTime last) {
-    final age = DateTime.now().difference(last);
-    return switch (age) {
-      _ when age.inMinutes < 1 => 'à jour',
-      _ when age.inHours < 1 => 'il y a ${age.inMinutes} min',
-      _ when age.inDays < 1 => 'il y a ${age.inHours} h',
-      _ => 'il y a ${age.inDays} j',
-    };
-  }
-
-  Widget _action(IconData icon, String label, VoidCallback onPressed) =>
-      IconButton(
-        tooltip: label,
-        onPressed: onPressed,
-        icon: Icon(icon),
-        style: ButtonStyle(
-          side: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.focused)
-                ? BorderSide(
-                    color: Theme.of(context).colorScheme.onSurface,
-                    width: 3,
-                  )
-                : null,
-          ),
-        ),
-      );
-}
-
-class _Pane extends StatelessWidget {
-  const _Pane({
-    super.key,
-    required this.title,
-    required this.body,
-    this.status,
-    this.leading,
-    this.actions = const [],
-  });
-
-  final String title;
-  final Widget body;
-  final String? status;
-  final Widget? leading;
-  final List<Widget> actions;
-
-  @override
-  Widget build(BuildContext context) {
-    final texts = Theme.of(context).textTheme;
-    return FocusTraversalGroup(
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
-            child: Row(
-              children: [
-                ?leading,
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: texts.headlineSmall,
-                      ),
-                      if (status case final status?)
-                        Text(status, maxLines: 2, style: texts.bodySmall),
-                    ],
-                  ),
-                ),
-                ...actions,
-              ],
-            ),
-          ),
-          Expanded(child: body),
-        ],
-      ),
-    );
+    return '${grouped(_sync.channelCount)} chaînes · ${ageOf(last)}';
   }
 }

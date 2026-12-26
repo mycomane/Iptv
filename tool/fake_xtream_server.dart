@@ -1,7 +1,7 @@
 // Faux serveur Xtream Codes pour le développement et les tests.
 //
 //   dart run tool/fake_xtream_server.dart <fichier.ts> <débit en octets/s> \
-//     [port] [chaînes en plus]
+//     [port] [chaînes en plus] [film.mkv] [titres en plus]
 //
 // Les flux /live avancent à la vitesse réelle, comme un vrai direct : un client
 // qui se reconnecte reprend au présent et perd ce qui a passé entre-temps.
@@ -35,6 +35,15 @@ class FakeXtreamServer {
 
   /// Chaînes que le serveur refuse.
   final Set<int> dead = {};
+
+  /// Fichier servi pour tous les films et épisodes.
+  Uint8List? file;
+
+  /// Octets par seconde des fichiers; 0 : aussi vite que possible.
+  int fileRate = 0;
+
+  /// Titres ajoutés pour imiter un gros fournisseur.
+  int extraTitles = 0;
 
   int openLive = 0;
   int peakLive = 0;
@@ -92,9 +101,83 @@ class FakeXtreamServer {
       }
       return _live(response, id ?? 0);
     }
+    if (uri.path.startsWith('/movie/$username/$password/') ||
+        uri.path.startsWith('/series/$username/$password/')) {
+      return _file(request);
+    }
     response.statusCode = HttpStatus.notFound;
     return response.close();
   }
+
+  /// Un film : une seule connexion à la fois, et on peut demander la suite.
+  Future<void> _file(HttpRequest request) async {
+    final response = request.response;
+    final bytes = file!;
+    if (_currentOutage == 'refuse' || openLive >= maxConnections) {
+      response.statusCode = HttpStatus.forbidden;
+      return response.close();
+    }
+    final range = request.headers.value(HttpHeaders.rangeHeader);
+    final from = int.parse(
+      RegExp(r'bytes=(\d+)-').firstMatch(range ?? '')?[1] ?? '0',
+    );
+    final socket = await response.detachSocket(writeHeaders: false);
+    if (_currentOutage == 'close') return socket.destroy();
+    openLive++;
+    if (openLive > peakLive) peakLive = openLive;
+    var gone = false;
+    socket.listen(
+      (_) {},
+      onDone: () => gone = true,
+      onError: (_) => gone = true,
+    );
+    unawaited(socket.done.catchError((_) {}).whenComplete(() => gone = true));
+    try {
+      socket.write(
+        'HTTP/1.1 206 Partial Content\r\nContent-Type: video/x-matroska\r\n'
+        'Content-Range: bytes $from-${bytes.length - 1}/${bytes.length}\r\n'
+        'Content-Length: ${bytes.length - from}\r\nConnection: close\r\n\r\n',
+      );
+      final step = fileRate == 0 ? 256 * 1024 : fileRate ~/ 10;
+      for (var at = from; at < bytes.length && !gone;) {
+        if (_currentOutage == 'close') break;
+        if (_currentOutage != 'stall') {
+          final end = at + step < bytes.length ? at + step : bytes.length;
+          socket.add(Uint8List.sublistView(bytes, at, end));
+          at = end;
+          await socket.flush();
+        }
+        if (fileRate > 0 || _currentOutage == 'stall') {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+      }
+      if (!gone) await socket.close();
+    } on Object {
+      // Client parti.
+    } finally {
+      openLive--;
+      socket.destroy();
+    }
+  }
+
+  Map<String, Object?> _movie(int i) => {
+    'stream_id': 5000 + i,
+    'name': 'FR - Film numéro $i',
+    'category_id': '${10 + i % 5}',
+    'container_extension': 'mkv',
+    'stream_icon': i.isEven ? 'http://127.0.0.1:$port/poster.png' : '',
+    'added': '${1700000000 + i}',
+    'year': '${1990 + i % 35}',
+  };
+
+  Map<String, Object?> _series(int i) => {
+    'series_id': '${7000 + i}',
+    'name': 'Série numéro $i',
+    'category_id': 20 + i % 5,
+    'cover': null,
+    'last_modified': '${1700000000 + i}',
+    'releaseDate': '2019-03-02',
+  };
 
   Future<void> _api(Uri uri, HttpResponse response) {
     final q = uri.queryParameters;
@@ -135,6 +218,39 @@ class FakeXtreamServer {
             'category_id': '2',
           },
       ],
+      'get_vod_categories' || 'get_series_categories' => [
+        for (var i = 10; i < 25; i++)
+          {'category_id': '$i', 'category_name': 'Catégorie $i'},
+      ],
+      'get_vod_streams' => [
+        for (var i = 0; i < 40 + extraTitles; i++) _movie(i),
+      ],
+      'get_series' => [for (var i = 0; i < 40 + extraTitles; i++) _series(i)],
+      'get_vod_info' => {
+        'info': {
+          'plot':
+              'Un résumé assez long pour remplir deux ou trois lignes. ' * 4,
+          'genre': 'Drame',
+          'duration_secs': 5400,
+        },
+      },
+      'get_series_info' => {
+        'info': {'plot': 'Des gens vivent des choses.'},
+        'episodes': {
+          for (var s = 1; s <= 2; s++)
+            '$s': [
+              for (var e = 1; e <= 3; e++)
+                {
+                  'id': '${9000 + s * 10 + e}',
+                  'episode_num': '$e',
+                  'season': s,
+                  'title': 'Le titre $e',
+                  'container_extension': 'mkv',
+                  'info': {'duration_secs': 2520},
+                },
+            ],
+        },
+      },
       _ => {
         'user_info': {
           'auth': 1,
@@ -215,6 +331,8 @@ Future<void> main(List<String> args) async {
     port: args.length > 2 ? int.parse(args[2]) : 8080,
   );
   if (args.length > 3) server.extraChannels = int.parse(args[3]);
+  if (args.length > 4) server.file = await File(args[4]).readAsBytes();
+  if (args.length > 5) server.extraTitles = int.parse(args[5]);
   stdout.writeln(
     'http://localhost:${server.port}  '
     '${FakeXtreamServer.username} / ${FakeXtreamServer.password}',

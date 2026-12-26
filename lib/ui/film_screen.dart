@@ -1,0 +1,348 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:media_kit/media_kit.dart';
+
+import '../playback/device_memory.dart';
+import '../playback/film_player.dart';
+import '../playback/journal.dart';
+import '../playback/playback_session.dart';
+import '../playback/reserve_policy.dart';
+import '../vod/models.dart';
+import '../vod/vod_catalog.dart';
+import '../vod/watching.dart';
+import '../xtream/client.dart';
+import 'focus_tile.dart';
+import 'player_frame.dart';
+
+/// Lecture d'un film ou d'un épisode. Reprend où on était, retient la position,
+/// et enchaîne sur l'épisode suivant.
+class FilmScreen extends StatefulWidget {
+  const FilmScreen({
+    super.key,
+    required this.item,
+    required this.client,
+    required this.catalog,
+    required this.watching,
+    this.fromStart = false,
+  });
+
+  final VodItem item;
+  final XtreamClient client;
+  final VodCatalog catalog;
+  final Watching watching;
+  final bool fromStart;
+
+  @override
+  State<FilmScreen> createState() => _FilmScreenState();
+}
+
+class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
+  static const _saveEvery = Duration(seconds: 10);
+  static const _noticeDuration = Duration(seconds: 5);
+  static const _back = Duration(seconds: -10);
+  static const _forward = Duration(seconds: 30);
+
+  late final _player = FilmPlayer(
+    output: defaultTargetPlatform == TargetPlatform.android
+        ? VideoOutput.direct
+        : VideoOutput.standard,
+    onEvent: (message) => Journal.instance.add(_item.label, message),
+    onFinished: _onFinished,
+  );
+  late VodItem _item = widget.item;
+  SeriesDetails? _series;
+  Timer? _saveTimer;
+  Timer? _noticeTimer;
+  String? _notice;
+  StreamSubscription<Tracks>? _tracks;
+  PlaybackSession? _tracked;
+
+  /// Langues choisies, gardées d'un épisode à l'autre.
+  String? _audio;
+  String? _subtitle;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _player.addListener(_onPlayer);
+    _saveTimer = Timer.periodic(_saveEvery, (_) => _save());
+    unawaited(_open(widget.item, fromStart: widget.fromStart));
+    if (widget.item.episode != null) unawaited(_loadSeries());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _saveTimer?.cancel();
+    _noticeTimer?.cancel();
+    unawaited(_tracks?.cancel());
+    _save();
+    _player.dispose();
+    super.dispose();
+  }
+
+  /// En arrière-plan, on libère la connexion, comme pour le direct.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      _save();
+      _player.close();
+    }
+    if (state == AppLifecycleState.resumed && _player.session == null) {
+      unawaited(_player.reopen());
+    }
+  }
+
+  Future<void> _loadSeries() async {
+    final sheet = await widget.catalog.seriesSheet(widget.item.title.id);
+    if (mounted) setState(() => _series = sheet);
+  }
+
+  Future<void> _open(VodItem item, {bool fromStart = false}) async {
+    final last = fromStart ? null : await widget.watching.last(item);
+    final maxBytes = ReservePolicy.maxBytes(await availableMemory());
+    if (!mounted) return;
+    setState(() => _item = item);
+    final startAt = last?.resumeAt ?? Duration.zero;
+    if (startAt > Duration.zero) {
+      _show('Reprise à ${clock(startAt)}');
+    }
+    final uri = switch (item.episode) {
+      final episode? => widget.client.episodeUri(episode),
+      null => widget.client.movieUri(item.title),
+    };
+    await _player.open(uri, startAt, maxBytes);
+  }
+
+  void _onPlayer() {
+    if (!mounted) return;
+    setState(() {});
+    final session = _player.session;
+    if (session == null || identical(session, _tracked)) return;
+    _tracked = session;
+    unawaited(_tracks?.cancel());
+    _tracks = session.player.stream.tracks.listen(
+      (tracks) => _applyLanguages(session.player, tracks),
+    );
+  }
+
+  void _applyLanguages(Player player, Tracks tracks) {
+    if (_audio case final wanted?) {
+      final track = tracks.audio.where((t) => t.language == wanted).firstOrNull;
+      if (track != null) unawaited(player.setAudioTrack(track));
+    }
+    if (_subtitle case final wanted?) {
+      final track = wanted.isEmpty
+          ? SubtitleTrack.no()
+          : tracks.subtitle.where((t) => t.language == wanted).firstOrNull;
+      if (track != null) unawaited(player.setSubtitleTrack(track));
+    }
+  }
+
+  void _save() {
+    // Avant que l'image parte, la position ne veut rien dire.
+    if (!_player.started || _player.duration == Duration.zero) return;
+    unawaited(widget.watching.save(_item, _player.position, _player.duration));
+  }
+
+  Episode? get _nextEpisode => switch (_item.episode) {
+    final e? => _series?.after(e.season, e.number),
+    null => null,
+  };
+
+  void _onFinished() {
+    final duration = _player.duration;
+    unawaited(widget.watching.save(_item, duration, duration));
+    if (_nextEpisode case final next?) {
+      _playEpisode(next);
+    } else {
+      // Rien ne doit réenregistrer l'ancienne position en sortant.
+      _player.close();
+      Navigator.of(context).pop();
+    }
+  }
+
+  void _playEpisode(Episode episode) {
+    _player.close();
+    _show('Épisode suivant : ${episode.label}');
+    unawaited(_open(VodItem(_item.title, episode)));
+  }
+
+  void _show(String notice) {
+    _noticeTimer?.cancel();
+    _noticeTimer = Timer(_noticeDuration, () => setState(() => _notice = null));
+    setState(() => _notice = notice);
+  }
+
+  Future<void> _chooseAudio(Player player) async {
+    final tracks = _real(player.state.tracks.audio, (t) => t.id);
+    final chosen = await _choose('Audio', [
+      for (final t in tracks)
+        (
+          _trackName(t.id, t.title, t.language),
+          t,
+          t == player.state.track.audio,
+        ),
+    ]);
+    if (chosen == null) return;
+    _audio = chosen.language;
+    await player.setAudioTrack(chosen);
+  }
+
+  Future<void> _chooseSubtitle(Player player) async {
+    final tracks = _real(player.state.tracks.subtitle, (t) => t.id);
+    final current = player.state.track.subtitle;
+    final chosen = await _choose('Sous-titres', [
+      ('Aucun', SubtitleTrack.no(), !tracks.contains(current)),
+      for (final t in tracks)
+        (_trackName(t.id, t.title, t.language), t, t == current),
+    ]);
+    if (chosen == null) return;
+    _subtitle = chosen.id == 'no' ? '' : chosen.language;
+    await player.setSubtitleTrack(chosen);
+  }
+
+  Future<T?> _choose<T>(String title, List<(String, T, bool)> options) {
+    final anySelected = options.any((o) => o.$3);
+    return showDialog<T>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(title),
+        children: [
+          for (final (i, (label, value, selected)) in options.indexed)
+            FocusTile(
+              label: label,
+              selected: selected,
+              autofocus: selected || (!anySelected && i == 0),
+              onPressed: () => Navigator.of(context).pop(value),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Sans les choix « auto » et « no » que media_kit ajoute en tête.
+  static List<T> _real<T>(List<T> tracks, String Function(T) id) => [
+    for (final t in tracks)
+      if (id(t) != 'auto' && id(t) != 'no') t,
+  ];
+
+  static const _languages = {
+    'fr': 'Français', 'fre': 'Français', 'fra': 'Français', //
+    'en': 'Anglais', 'eng': 'Anglais',
+    'es': 'Espagnol', 'spa': 'Espagnol',
+    'de': 'Allemand', 'ger': 'Allemand', 'deu': 'Allemand',
+    'it': 'Italien', 'ita': 'Italien',
+    'pt': 'Portugais', 'por': 'Portugais',
+    'ar': 'Arabe', 'ara': 'Arabe',
+    'ja': 'Japonais', 'jpn': 'Japonais',
+  };
+
+  static String _trackName(String id, String? title, String? language) {
+    final name = _languages[language] ?? language;
+    return switch ((name, title)) {
+      (final name?, final title?) => '$name ($title)',
+      (final name?, null) => name,
+      (null, final title?) => title,
+      _ => 'Piste $id',
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final player = _player.session?.player;
+    final next = _nextEpisode;
+    return PlayerFrame(
+      session: _player.session,
+      subject: _item.episode == null ? 'Le film' : 'L’épisode',
+      failed: _player.failed,
+      paused: _player.paused,
+      onTogglePause: () {
+        _player.togglePause();
+        _save();
+      },
+      notice: _notice,
+      output: _player.output,
+      onToggleOutput: _player.toggleOutput,
+      onSeek: (direction) => _player.seekBy(direction < 0 ? _back : _forward),
+      counters: {'Gels': '${_player.freezes}'},
+      actions: [
+        (label: '−10 s', onPressed: () => _player.seekBy(_back)),
+        (label: '+30 s', onPressed: () => _player.seekBy(_forward)),
+        if (next != null)
+          (
+            label: 'Épisode suivant',
+            onPressed: () {
+              _save();
+              _playEpisode(next);
+            },
+          ),
+        if (player != null) ...[
+          if (_real(player.state.tracks.audio, (t) => t.id).length > 1)
+            (label: 'Audio', onPressed: () => unawaited(_chooseAudio(player))),
+          if (_real(player.state.tracks.subtitle, (t) => t.id).isNotEmpty)
+            (
+              label: 'Sous-titres',
+              onPressed: () => unawaited(_chooseSubtitle(player)),
+            ),
+        ],
+      ],
+      info: _info,
+    );
+  }
+
+  Widget _info(PlaybackSession session) {
+    final texts = Theme.of(context).textTheme;
+    final total = _player.duration.inMilliseconds;
+    final at = _player.position.inMilliseconds;
+    final ahead = at + session.stats.reserve * 1000;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(_item.label, style: texts.headlineSmall),
+        if (_item.episode?.title case final title?)
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        const SizedBox(height: 8),
+        Row(
+          spacing: 12,
+          children: [
+            Text(clock(_player.position)),
+            Expanded(
+              // Au doigt seulement : à la manette, il retiendrait le focus.
+              child: ExcludeFocus(
+                child: Slider(
+                  value: total == 0 ? 0 : (at / total).clamp(0, 1),
+                  secondaryTrackValue: total == 0
+                      ? 0
+                      : (ahead / total).clamp(0, 1),
+                  onChanged: total == 0
+                      ? null
+                      : (v) => _player.seekTo(_player.duration * v),
+                ),
+              ),
+            ),
+            Text(clock(_player.duration)),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// « 1:02:03 » ou « 42:10 ».
+String clock(Duration d) {
+  String two(int n) => '$n'.padLeft(2, '0');
+  final minutes = d.inMinutes.remainder(60);
+  final seconds = two(d.inSeconds.remainder(60));
+  return d.inHours > 0
+      ? '${d.inHours}:${two(minutes)}:$seconds'
+      : '$minutes:$seconds';
+}
+
+/// « 1 h 42 » ou « 38 min ».
+String spoken(Duration d) => d.inHours > 0
+    ? '${d.inHours} h ${'${d.inMinutes.remainder(60)}'.padLeft(2, '0')}'
+    : '${d.inMinutes} min';

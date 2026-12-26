@@ -13,6 +13,8 @@ import 'xtream/models.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
+  // Les affiches ne doivent pas manger la mémoire de la réserve.
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 48 * 1024 * 1024;
   const store = ProfileStore();
   XtreamProfile? profile;
   try {

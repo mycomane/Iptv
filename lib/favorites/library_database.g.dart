@@ -3,6 +3,1067 @@
 part of 'library_database.dart';
 
 // ignore_for_file: type=lint
+class ProgressEntries extends Table
+    with TableInfo<ProgressEntries, ProgressRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  ProgressEntries(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _userProfileIdMeta = const VerificationMeta(
+    'userProfileId',
+  );
+  late final GeneratedColumn<int> userProfileId = GeneratedColumn<int>(
+    'user_profile_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 1',
+    defaultValue: const CustomExpression('1'),
+  );
+  static const VerificationMeta _contentKeyMeta = const VerificationMeta(
+    'contentKey',
+  );
+  late final GeneratedColumn<String> contentKey = GeneratedColumn<String>(
+    'content_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _groupKeyMeta = const VerificationMeta(
+    'groupKey',
+  );
+  late final GeneratedColumn<String> groupKey = GeneratedColumn<String>(
+    'group_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _durationMeta = const VerificationMeta(
+    'duration',
+  );
+  late final GeneratedColumn<int> duration = GeneratedColumn<int>(
+    'duration',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _finishedMeta = const VerificationMeta(
+    'finished',
+  );
+  late final GeneratedColumn<bool> finished = GeneratedColumn<bool>(
+    'finished',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _listedMeta = const VerificationMeta('listed');
+  late final GeneratedColumn<bool> listed = GeneratedColumn<bool>(
+    'listed',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT TRUE',
+    defaultValue: const CustomExpression('TRUE'),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _titleIdMeta = const VerificationMeta(
+    'titleId',
+  );
+  late final GeneratedColumn<int> titleId = GeneratedColumn<int>(
+    'title_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _titleNameMeta = const VerificationMeta(
+    'titleName',
+  );
+  late final GeneratedColumn<String> titleName = GeneratedColumn<String>(
+    'title_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _posterMeta = const VerificationMeta('poster');
+  late final GeneratedColumn<String> poster = GeneratedColumn<String>(
+    'poster',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _yearMeta = const VerificationMeta('year');
+  late final GeneratedColumn<String> year = GeneratedColumn<String>(
+    'year',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _extensionMeta = const VerificationMeta(
+    'extension',
+  );
+  late final GeneratedColumn<String> extension = GeneratedColumn<String>(
+    'extension',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _episodeIdMeta = const VerificationMeta(
+    'episodeId',
+  );
+  late final GeneratedColumn<int> episodeId = GeneratedColumn<int>(
+    'episode_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _seasonMeta = const VerificationMeta('season');
+  late final GeneratedColumn<int> season = GeneratedColumn<int>(
+    'season',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _episodeMeta = const VerificationMeta(
+    'episode',
+  );
+  late final GeneratedColumn<int> episode = GeneratedColumn<int>(
+    'episode',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _episodeTitleMeta = const VerificationMeta(
+    'episodeTitle',
+  );
+  late final GeneratedColumn<String> episodeTitle = GeneratedColumn<String>(
+    'episode_title',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    userProfileId,
+    contentKey,
+    groupKey,
+    kind,
+    position,
+    duration,
+    finished,
+    listed,
+    updatedAt,
+    source,
+    titleId,
+    titleName,
+    poster,
+    year,
+    extension,
+    episodeId,
+    season,
+    episode,
+    episodeTitle,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'progress_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProgressRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('user_profile_id')) {
+      context.handle(
+        _userProfileIdMeta,
+        userProfileId.isAcceptableOrUnknown(
+          data['user_profile_id']!,
+          _userProfileIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('content_key')) {
+      context.handle(
+        _contentKeyMeta,
+        contentKey.isAcceptableOrUnknown(data['content_key']!, _contentKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_contentKeyMeta);
+    }
+    if (data.containsKey('group_key')) {
+      context.handle(
+        _groupKeyMeta,
+        groupKey.isAcceptableOrUnknown(data['group_key']!, _groupKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_groupKeyMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    if (data.containsKey('duration')) {
+      context.handle(
+        _durationMeta,
+        duration.isAcceptableOrUnknown(data['duration']!, _durationMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_durationMeta);
+    }
+    if (data.containsKey('finished')) {
+      context.handle(
+        _finishedMeta,
+        finished.isAcceptableOrUnknown(data['finished']!, _finishedMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_finishedMeta);
+    }
+    if (data.containsKey('listed')) {
+      context.handle(
+        _listedMeta,
+        listed.isAcceptableOrUnknown(data['listed']!, _listedMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('title_id')) {
+      context.handle(
+        _titleIdMeta,
+        titleId.isAcceptableOrUnknown(data['title_id']!, _titleIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleIdMeta);
+    }
+    if (data.containsKey('title_name')) {
+      context.handle(
+        _titleNameMeta,
+        titleName.isAcceptableOrUnknown(data['title_name']!, _titleNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleNameMeta);
+    }
+    if (data.containsKey('poster')) {
+      context.handle(
+        _posterMeta,
+        poster.isAcceptableOrUnknown(data['poster']!, _posterMeta),
+      );
+    }
+    if (data.containsKey('year')) {
+      context.handle(
+        _yearMeta,
+        year.isAcceptableOrUnknown(data['year']!, _yearMeta),
+      );
+    }
+    if (data.containsKey('extension')) {
+      context.handle(
+        _extensionMeta,
+        extension.isAcceptableOrUnknown(data['extension']!, _extensionMeta),
+      );
+    }
+    if (data.containsKey('episode_id')) {
+      context.handle(
+        _episodeIdMeta,
+        episodeId.isAcceptableOrUnknown(data['episode_id']!, _episodeIdMeta),
+      );
+    }
+    if (data.containsKey('season')) {
+      context.handle(
+        _seasonMeta,
+        season.isAcceptableOrUnknown(data['season']!, _seasonMeta),
+      );
+    }
+    if (data.containsKey('episode')) {
+      context.handle(
+        _episodeMeta,
+        episode.isAcceptableOrUnknown(data['episode']!, _episodeMeta),
+      );
+    }
+    if (data.containsKey('episode_title')) {
+      context.handle(
+        _episodeTitleMeta,
+        episodeTitle.isAcceptableOrUnknown(
+          data['episode_title']!,
+          _episodeTitleMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {userProfileId, contentKey};
+  @override
+  ProgressRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProgressRow(
+      userProfileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_profile_id'],
+      )!,
+      contentKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content_key'],
+      )!,
+      groupKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}group_key'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      duration: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}duration'],
+      )!,
+      finished: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}finished'],
+      )!,
+      listed: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}listed'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      titleId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}title_id'],
+      )!,
+      titleName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title_name'],
+      )!,
+      poster: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}poster'],
+      ),
+      year: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}year'],
+      ),
+      extension: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}extension'],
+      ),
+      episodeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}episode_id'],
+      ),
+      season: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}season'],
+      ),
+      episode: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}episode'],
+      ),
+      episodeTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}episode_title'],
+      ),
+    );
+  }
+
+  @override
+  ProgressEntries createAlias(String alias) {
+    return ProgressEntries(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY (user_profile_id, content_key)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class ProgressRow extends DataClass implements Insertable<ProgressRow> {
+  final int userProfileId;
+
+  /// Tiré du nom, pas du numéro : survit à un changement de fournisseur.
+  final String contentKey;
+
+  /// Commun à tous les épisodes d'une série.
+  final String groupKey;
+  final String kind;
+  final int position;
+  final int duration;
+  final bool finished;
+
+  /// Faux : retiré de « Continuer à regarder ».
+  final bool listed;
+  final int updatedAt;
+
+  /// Serveur auquel appartiennent les numéros ci-dessous.
+  final String source;
+  final int titleId;
+  final String titleName;
+  final String? poster;
+  final String? year;
+  final String? extension;
+  final int? episodeId;
+  final int? season;
+  final int? episode;
+  final String? episodeTitle;
+  const ProgressRow({
+    required this.userProfileId,
+    required this.contentKey,
+    required this.groupKey,
+    required this.kind,
+    required this.position,
+    required this.duration,
+    required this.finished,
+    required this.listed,
+    required this.updatedAt,
+    required this.source,
+    required this.titleId,
+    required this.titleName,
+    this.poster,
+    this.year,
+    this.extension,
+    this.episodeId,
+    this.season,
+    this.episode,
+    this.episodeTitle,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['user_profile_id'] = Variable<int>(userProfileId);
+    map['content_key'] = Variable<String>(contentKey);
+    map['group_key'] = Variable<String>(groupKey);
+    map['kind'] = Variable<String>(kind);
+    map['position'] = Variable<int>(position);
+    map['duration'] = Variable<int>(duration);
+    map['finished'] = Variable<bool>(finished);
+    map['listed'] = Variable<bool>(listed);
+    map['updated_at'] = Variable<int>(updatedAt);
+    map['source'] = Variable<String>(source);
+    map['title_id'] = Variable<int>(titleId);
+    map['title_name'] = Variable<String>(titleName);
+    if (!nullToAbsent || poster != null) {
+      map['poster'] = Variable<String>(poster);
+    }
+    if (!nullToAbsent || year != null) {
+      map['year'] = Variable<String>(year);
+    }
+    if (!nullToAbsent || extension != null) {
+      map['extension'] = Variable<String>(extension);
+    }
+    if (!nullToAbsent || episodeId != null) {
+      map['episode_id'] = Variable<int>(episodeId);
+    }
+    if (!nullToAbsent || season != null) {
+      map['season'] = Variable<int>(season);
+    }
+    if (!nullToAbsent || episode != null) {
+      map['episode'] = Variable<int>(episode);
+    }
+    if (!nullToAbsent || episodeTitle != null) {
+      map['episode_title'] = Variable<String>(episodeTitle);
+    }
+    return map;
+  }
+
+  ProgressEntriesCompanion toCompanion(bool nullToAbsent) {
+    return ProgressEntriesCompanion(
+      userProfileId: Value(userProfileId),
+      contentKey: Value(contentKey),
+      groupKey: Value(groupKey),
+      kind: Value(kind),
+      position: Value(position),
+      duration: Value(duration),
+      finished: Value(finished),
+      listed: Value(listed),
+      updatedAt: Value(updatedAt),
+      source: Value(source),
+      titleId: Value(titleId),
+      titleName: Value(titleName),
+      poster: poster == null && nullToAbsent
+          ? const Value.absent()
+          : Value(poster),
+      year: year == null && nullToAbsent ? const Value.absent() : Value(year),
+      extension: extension == null && nullToAbsent
+          ? const Value.absent()
+          : Value(extension),
+      episodeId: episodeId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(episodeId),
+      season: season == null && nullToAbsent
+          ? const Value.absent()
+          : Value(season),
+      episode: episode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(episode),
+      episodeTitle: episodeTitle == null && nullToAbsent
+          ? const Value.absent()
+          : Value(episodeTitle),
+    );
+  }
+
+  factory ProgressRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProgressRow(
+      userProfileId: serializer.fromJson<int>(json['user_profile_id']),
+      contentKey: serializer.fromJson<String>(json['content_key']),
+      groupKey: serializer.fromJson<String>(json['group_key']),
+      kind: serializer.fromJson<String>(json['kind']),
+      position: serializer.fromJson<int>(json['position']),
+      duration: serializer.fromJson<int>(json['duration']),
+      finished: serializer.fromJson<bool>(json['finished']),
+      listed: serializer.fromJson<bool>(json['listed']),
+      updatedAt: serializer.fromJson<int>(json['updated_at']),
+      source: serializer.fromJson<String>(json['source']),
+      titleId: serializer.fromJson<int>(json['title_id']),
+      titleName: serializer.fromJson<String>(json['title_name']),
+      poster: serializer.fromJson<String?>(json['poster']),
+      year: serializer.fromJson<String?>(json['year']),
+      extension: serializer.fromJson<String?>(json['extension']),
+      episodeId: serializer.fromJson<int?>(json['episode_id']),
+      season: serializer.fromJson<int?>(json['season']),
+      episode: serializer.fromJson<int?>(json['episode']),
+      episodeTitle: serializer.fromJson<String?>(json['episode_title']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'user_profile_id': serializer.toJson<int>(userProfileId),
+      'content_key': serializer.toJson<String>(contentKey),
+      'group_key': serializer.toJson<String>(groupKey),
+      'kind': serializer.toJson<String>(kind),
+      'position': serializer.toJson<int>(position),
+      'duration': serializer.toJson<int>(duration),
+      'finished': serializer.toJson<bool>(finished),
+      'listed': serializer.toJson<bool>(listed),
+      'updated_at': serializer.toJson<int>(updatedAt),
+      'source': serializer.toJson<String>(source),
+      'title_id': serializer.toJson<int>(titleId),
+      'title_name': serializer.toJson<String>(titleName),
+      'poster': serializer.toJson<String?>(poster),
+      'year': serializer.toJson<String?>(year),
+      'extension': serializer.toJson<String?>(extension),
+      'episode_id': serializer.toJson<int?>(episodeId),
+      'season': serializer.toJson<int?>(season),
+      'episode': serializer.toJson<int?>(episode),
+      'episode_title': serializer.toJson<String?>(episodeTitle),
+    };
+  }
+
+  ProgressRow copyWith({
+    int? userProfileId,
+    String? contentKey,
+    String? groupKey,
+    String? kind,
+    int? position,
+    int? duration,
+    bool? finished,
+    bool? listed,
+    int? updatedAt,
+    String? source,
+    int? titleId,
+    String? titleName,
+    Value<String?> poster = const Value.absent(),
+    Value<String?> year = const Value.absent(),
+    Value<String?> extension = const Value.absent(),
+    Value<int?> episodeId = const Value.absent(),
+    Value<int?> season = const Value.absent(),
+    Value<int?> episode = const Value.absent(),
+    Value<String?> episodeTitle = const Value.absent(),
+  }) => ProgressRow(
+    userProfileId: userProfileId ?? this.userProfileId,
+    contentKey: contentKey ?? this.contentKey,
+    groupKey: groupKey ?? this.groupKey,
+    kind: kind ?? this.kind,
+    position: position ?? this.position,
+    duration: duration ?? this.duration,
+    finished: finished ?? this.finished,
+    listed: listed ?? this.listed,
+    updatedAt: updatedAt ?? this.updatedAt,
+    source: source ?? this.source,
+    titleId: titleId ?? this.titleId,
+    titleName: titleName ?? this.titleName,
+    poster: poster.present ? poster.value : this.poster,
+    year: year.present ? year.value : this.year,
+    extension: extension.present ? extension.value : this.extension,
+    episodeId: episodeId.present ? episodeId.value : this.episodeId,
+    season: season.present ? season.value : this.season,
+    episode: episode.present ? episode.value : this.episode,
+    episodeTitle: episodeTitle.present ? episodeTitle.value : this.episodeTitle,
+  );
+  ProgressRow copyWithCompanion(ProgressEntriesCompanion data) {
+    return ProgressRow(
+      userProfileId: data.userProfileId.present
+          ? data.userProfileId.value
+          : this.userProfileId,
+      contentKey: data.contentKey.present
+          ? data.contentKey.value
+          : this.contentKey,
+      groupKey: data.groupKey.present ? data.groupKey.value : this.groupKey,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      position: data.position.present ? data.position.value : this.position,
+      duration: data.duration.present ? data.duration.value : this.duration,
+      finished: data.finished.present ? data.finished.value : this.finished,
+      listed: data.listed.present ? data.listed.value : this.listed,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      source: data.source.present ? data.source.value : this.source,
+      titleId: data.titleId.present ? data.titleId.value : this.titleId,
+      titleName: data.titleName.present ? data.titleName.value : this.titleName,
+      poster: data.poster.present ? data.poster.value : this.poster,
+      year: data.year.present ? data.year.value : this.year,
+      extension: data.extension.present ? data.extension.value : this.extension,
+      episodeId: data.episodeId.present ? data.episodeId.value : this.episodeId,
+      season: data.season.present ? data.season.value : this.season,
+      episode: data.episode.present ? data.episode.value : this.episode,
+      episodeTitle: data.episodeTitle.present
+          ? data.episodeTitle.value
+          : this.episodeTitle,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProgressRow(')
+          ..write('userProfileId: $userProfileId, ')
+          ..write('contentKey: $contentKey, ')
+          ..write('groupKey: $groupKey, ')
+          ..write('kind: $kind, ')
+          ..write('position: $position, ')
+          ..write('duration: $duration, ')
+          ..write('finished: $finished, ')
+          ..write('listed: $listed, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('source: $source, ')
+          ..write('titleId: $titleId, ')
+          ..write('titleName: $titleName, ')
+          ..write('poster: $poster, ')
+          ..write('year: $year, ')
+          ..write('extension: $extension, ')
+          ..write('episodeId: $episodeId, ')
+          ..write('season: $season, ')
+          ..write('episode: $episode, ')
+          ..write('episodeTitle: $episodeTitle')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    userProfileId,
+    contentKey,
+    groupKey,
+    kind,
+    position,
+    duration,
+    finished,
+    listed,
+    updatedAt,
+    source,
+    titleId,
+    titleName,
+    poster,
+    year,
+    extension,
+    episodeId,
+    season,
+    episode,
+    episodeTitle,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProgressRow &&
+          other.userProfileId == this.userProfileId &&
+          other.contentKey == this.contentKey &&
+          other.groupKey == this.groupKey &&
+          other.kind == this.kind &&
+          other.position == this.position &&
+          other.duration == this.duration &&
+          other.finished == this.finished &&
+          other.listed == this.listed &&
+          other.updatedAt == this.updatedAt &&
+          other.source == this.source &&
+          other.titleId == this.titleId &&
+          other.titleName == this.titleName &&
+          other.poster == this.poster &&
+          other.year == this.year &&
+          other.extension == this.extension &&
+          other.episodeId == this.episodeId &&
+          other.season == this.season &&
+          other.episode == this.episode &&
+          other.episodeTitle == this.episodeTitle);
+}
+
+class ProgressEntriesCompanion extends UpdateCompanion<ProgressRow> {
+  final Value<int> userProfileId;
+  final Value<String> contentKey;
+  final Value<String> groupKey;
+  final Value<String> kind;
+  final Value<int> position;
+  final Value<int> duration;
+  final Value<bool> finished;
+  final Value<bool> listed;
+  final Value<int> updatedAt;
+  final Value<String> source;
+  final Value<int> titleId;
+  final Value<String> titleName;
+  final Value<String?> poster;
+  final Value<String?> year;
+  final Value<String?> extension;
+  final Value<int?> episodeId;
+  final Value<int?> season;
+  final Value<int?> episode;
+  final Value<String?> episodeTitle;
+  final Value<int> rowid;
+  const ProgressEntriesCompanion({
+    this.userProfileId = const Value.absent(),
+    this.contentKey = const Value.absent(),
+    this.groupKey = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.position = const Value.absent(),
+    this.duration = const Value.absent(),
+    this.finished = const Value.absent(),
+    this.listed = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.source = const Value.absent(),
+    this.titleId = const Value.absent(),
+    this.titleName = const Value.absent(),
+    this.poster = const Value.absent(),
+    this.year = const Value.absent(),
+    this.extension = const Value.absent(),
+    this.episodeId = const Value.absent(),
+    this.season = const Value.absent(),
+    this.episode = const Value.absent(),
+    this.episodeTitle = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ProgressEntriesCompanion.insert({
+    this.userProfileId = const Value.absent(),
+    required String contentKey,
+    required String groupKey,
+    required String kind,
+    required int position,
+    required int duration,
+    required bool finished,
+    this.listed = const Value.absent(),
+    required int updatedAt,
+    required String source,
+    required int titleId,
+    required String titleName,
+    this.poster = const Value.absent(),
+    this.year = const Value.absent(),
+    this.extension = const Value.absent(),
+    this.episodeId = const Value.absent(),
+    this.season = const Value.absent(),
+    this.episode = const Value.absent(),
+    this.episodeTitle = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : contentKey = Value(contentKey),
+       groupKey = Value(groupKey),
+       kind = Value(kind),
+       position = Value(position),
+       duration = Value(duration),
+       finished = Value(finished),
+       updatedAt = Value(updatedAt),
+       source = Value(source),
+       titleId = Value(titleId),
+       titleName = Value(titleName);
+  static Insertable<ProgressRow> custom({
+    Expression<int>? userProfileId,
+    Expression<String>? contentKey,
+    Expression<String>? groupKey,
+    Expression<String>? kind,
+    Expression<int>? position,
+    Expression<int>? duration,
+    Expression<bool>? finished,
+    Expression<bool>? listed,
+    Expression<int>? updatedAt,
+    Expression<String>? source,
+    Expression<int>? titleId,
+    Expression<String>? titleName,
+    Expression<String>? poster,
+    Expression<String>? year,
+    Expression<String>? extension,
+    Expression<int>? episodeId,
+    Expression<int>? season,
+    Expression<int>? episode,
+    Expression<String>? episodeTitle,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (userProfileId != null) 'user_profile_id': userProfileId,
+      if (contentKey != null) 'content_key': contentKey,
+      if (groupKey != null) 'group_key': groupKey,
+      if (kind != null) 'kind': kind,
+      if (position != null) 'position': position,
+      if (duration != null) 'duration': duration,
+      if (finished != null) 'finished': finished,
+      if (listed != null) 'listed': listed,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (source != null) 'source': source,
+      if (titleId != null) 'title_id': titleId,
+      if (titleName != null) 'title_name': titleName,
+      if (poster != null) 'poster': poster,
+      if (year != null) 'year': year,
+      if (extension != null) 'extension': extension,
+      if (episodeId != null) 'episode_id': episodeId,
+      if (season != null) 'season': season,
+      if (episode != null) 'episode': episode,
+      if (episodeTitle != null) 'episode_title': episodeTitle,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ProgressEntriesCompanion copyWith({
+    Value<int>? userProfileId,
+    Value<String>? contentKey,
+    Value<String>? groupKey,
+    Value<String>? kind,
+    Value<int>? position,
+    Value<int>? duration,
+    Value<bool>? finished,
+    Value<bool>? listed,
+    Value<int>? updatedAt,
+    Value<String>? source,
+    Value<int>? titleId,
+    Value<String>? titleName,
+    Value<String?>? poster,
+    Value<String?>? year,
+    Value<String?>? extension,
+    Value<int?>? episodeId,
+    Value<int?>? season,
+    Value<int?>? episode,
+    Value<String?>? episodeTitle,
+    Value<int>? rowid,
+  }) {
+    return ProgressEntriesCompanion(
+      userProfileId: userProfileId ?? this.userProfileId,
+      contentKey: contentKey ?? this.contentKey,
+      groupKey: groupKey ?? this.groupKey,
+      kind: kind ?? this.kind,
+      position: position ?? this.position,
+      duration: duration ?? this.duration,
+      finished: finished ?? this.finished,
+      listed: listed ?? this.listed,
+      updatedAt: updatedAt ?? this.updatedAt,
+      source: source ?? this.source,
+      titleId: titleId ?? this.titleId,
+      titleName: titleName ?? this.titleName,
+      poster: poster ?? this.poster,
+      year: year ?? this.year,
+      extension: extension ?? this.extension,
+      episodeId: episodeId ?? this.episodeId,
+      season: season ?? this.season,
+      episode: episode ?? this.episode,
+      episodeTitle: episodeTitle ?? this.episodeTitle,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (userProfileId.present) {
+      map['user_profile_id'] = Variable<int>(userProfileId.value);
+    }
+    if (contentKey.present) {
+      map['content_key'] = Variable<String>(contentKey.value);
+    }
+    if (groupKey.present) {
+      map['group_key'] = Variable<String>(groupKey.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (duration.present) {
+      map['duration'] = Variable<int>(duration.value);
+    }
+    if (finished.present) {
+      map['finished'] = Variable<bool>(finished.value);
+    }
+    if (listed.present) {
+      map['listed'] = Variable<bool>(listed.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (titleId.present) {
+      map['title_id'] = Variable<int>(titleId.value);
+    }
+    if (titleName.present) {
+      map['title_name'] = Variable<String>(titleName.value);
+    }
+    if (poster.present) {
+      map['poster'] = Variable<String>(poster.value);
+    }
+    if (year.present) {
+      map['year'] = Variable<String>(year.value);
+    }
+    if (extension.present) {
+      map['extension'] = Variable<String>(extension.value);
+    }
+    if (episodeId.present) {
+      map['episode_id'] = Variable<int>(episodeId.value);
+    }
+    if (season.present) {
+      map['season'] = Variable<int>(season.value);
+    }
+    if (episode.present) {
+      map['episode'] = Variable<int>(episode.value);
+    }
+    if (episodeTitle.present) {
+      map['episode_title'] = Variable<String>(episodeTitle.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProgressEntriesCompanion(')
+          ..write('userProfileId: $userProfileId, ')
+          ..write('contentKey: $contentKey, ')
+          ..write('groupKey: $groupKey, ')
+          ..write('kind: $kind, ')
+          ..write('position: $position, ')
+          ..write('duration: $duration, ')
+          ..write('finished: $finished, ')
+          ..write('listed: $listed, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('source: $source, ')
+          ..write('titleId: $titleId, ')
+          ..write('titleName: $titleName, ')
+          ..write('poster: $poster, ')
+          ..write('year: $year, ')
+          ..write('extension: $extension, ')
+          ..write('episodeId: $episodeId, ')
+          ..write('season: $season, ')
+          ..write('episode: $episode, ')
+          ..write('episodeTitle: $episodeTitle, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class FavoriteEntries extends Table
     with TableInfo<FavoriteEntries, FavoriteRow> {
   @override
@@ -604,7 +1665,37 @@ class FavoriteEntriesCompanion extends UpdateCompanion<FavoriteRow> {
 abstract class _$LibraryDatabase extends GeneratedDatabase {
   _$LibraryDatabase(QueryExecutor e) : super(e);
   $LibraryDatabaseManager get managers => $LibraryDatabaseManager(this);
+  late final ProgressEntries progressEntries = ProgressEntries(this);
   late final FavoriteEntries favoriteEntries = FavoriteEntries(this);
+  Selectable<ProgressRow> latestProgress(int user, String kind, int max) {
+    return customSelect(
+      'SELECT * FROM progress_entries AS p WHERE p.user_profile_id = ?1 AND p.kind = ?2 AND p.listed AND p.updated_at = (SELECT MAX(q.updated_at) FROM progress_entries AS q WHERE q.user_profile_id = p.user_profile_id AND q.group_key = p.group_key) GROUP BY p.group_key ORDER BY p.updated_at DESC LIMIT ?3',
+      variables: [
+        Variable<int>(user),
+        Variable<String>(kind),
+        Variable<int>(max),
+      ],
+      readsFrom: {this.progressEntries},
+    ).asyncMap(this.progressEntries.mapFromRow);
+  }
+
+  Selectable<ProgressRow> progressOf(int user, String key) {
+    return customSelect(
+      'SELECT * FROM progress_entries WHERE user_profile_id = ?1 AND group_key = ?2 ORDER BY updated_at DESC',
+      variables: [Variable<int>(user), Variable<String>(key)],
+      readsFrom: {this.progressEntries},
+    ).asyncMap(this.progressEntries.mapFromRow);
+  }
+
+  Future<int> unlist(int user, String key) {
+    return customUpdate(
+      'UPDATE progress_entries SET listed = FALSE WHERE user_profile_id = ?1 AND group_key = ?2',
+      variables: [Variable<int>(user), Variable<String>(key)],
+      updates: {this.progressEntries},
+      updateKind: UpdateKind.update,
+    );
+  }
+
   Selectable<FavoriteRow> favoritesOf(int user) {
     return customSelect(
       'SELECT * FROM favorite_entries WHERE user_profile_id = ?1 AND kind = \'live\' ORDER BY rank, id',
@@ -625,9 +1716,493 @@ abstract class _$LibraryDatabase extends GeneratedDatabase {
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [favoriteEntries];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    progressEntries,
+    favoriteEntries,
+  ];
 }
 
+typedef $ProgressEntriesCreateCompanionBuilder =
+    ProgressEntriesCompanion Function({
+      Value<int> userProfileId,
+      required String contentKey,
+      required String groupKey,
+      required String kind,
+      required int position,
+      required int duration,
+      required bool finished,
+      Value<bool> listed,
+      required int updatedAt,
+      required String source,
+      required int titleId,
+      required String titleName,
+      Value<String?> poster,
+      Value<String?> year,
+      Value<String?> extension,
+      Value<int?> episodeId,
+      Value<int?> season,
+      Value<int?> episode,
+      Value<String?> episodeTitle,
+      Value<int> rowid,
+    });
+typedef $ProgressEntriesUpdateCompanionBuilder =
+    ProgressEntriesCompanion Function({
+      Value<int> userProfileId,
+      Value<String> contentKey,
+      Value<String> groupKey,
+      Value<String> kind,
+      Value<int> position,
+      Value<int> duration,
+      Value<bool> finished,
+      Value<bool> listed,
+      Value<int> updatedAt,
+      Value<String> source,
+      Value<int> titleId,
+      Value<String> titleName,
+      Value<String?> poster,
+      Value<String?> year,
+      Value<String?> extension,
+      Value<int?> episodeId,
+      Value<int?> season,
+      Value<int?> episode,
+      Value<String?> episodeTitle,
+      Value<int> rowid,
+    });
+
+class $ProgressEntriesFilterComposer
+    extends Composer<_$LibraryDatabase, ProgressEntries> {
+  $ProgressEntriesFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get userProfileId => $composableBuilder(
+    column: $table.userProfileId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get contentKey => $composableBuilder(
+    column: $table.contentKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get groupKey => $composableBuilder(
+    column: $table.groupKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get duration => $composableBuilder(
+    column: $table.duration,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get finished => $composableBuilder(
+    column: $table.finished,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get listed => $composableBuilder(
+    column: $table.listed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get titleId => $composableBuilder(
+    column: $table.titleId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get titleName => $composableBuilder(
+    column: $table.titleName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get poster => $composableBuilder(
+    column: $table.poster,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get year => $composableBuilder(
+    column: $table.year,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get extension => $composableBuilder(
+    column: $table.extension,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get episodeId => $composableBuilder(
+    column: $table.episodeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get season => $composableBuilder(
+    column: $table.season,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get episode => $composableBuilder(
+    column: $table.episode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get episodeTitle => $composableBuilder(
+    column: $table.episodeTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $ProgressEntriesOrderingComposer
+    extends Composer<_$LibraryDatabase, ProgressEntries> {
+  $ProgressEntriesOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get userProfileId => $composableBuilder(
+    column: $table.userProfileId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get contentKey => $composableBuilder(
+    column: $table.contentKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get groupKey => $composableBuilder(
+    column: $table.groupKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get duration => $composableBuilder(
+    column: $table.duration,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get finished => $composableBuilder(
+    column: $table.finished,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get listed => $composableBuilder(
+    column: $table.listed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get titleId => $composableBuilder(
+    column: $table.titleId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get titleName => $composableBuilder(
+    column: $table.titleName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get poster => $composableBuilder(
+    column: $table.poster,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get year => $composableBuilder(
+    column: $table.year,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get extension => $composableBuilder(
+    column: $table.extension,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get episodeId => $composableBuilder(
+    column: $table.episodeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get season => $composableBuilder(
+    column: $table.season,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get episode => $composableBuilder(
+    column: $table.episode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get episodeTitle => $composableBuilder(
+    column: $table.episodeTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $ProgressEntriesAnnotationComposer
+    extends Composer<_$LibraryDatabase, ProgressEntries> {
+  $ProgressEntriesAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get userProfileId => $composableBuilder(
+    column: $table.userProfileId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get contentKey => $composableBuilder(
+    column: $table.contentKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get groupKey =>
+      $composableBuilder(column: $table.groupKey, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<int> get duration =>
+      $composableBuilder(column: $table.duration, builder: (column) => column);
+
+  GeneratedColumn<bool> get finished =>
+      $composableBuilder(column: $table.finished, builder: (column) => column);
+
+  GeneratedColumn<bool> get listed =>
+      $composableBuilder(column: $table.listed, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<int> get titleId =>
+      $composableBuilder(column: $table.titleId, builder: (column) => column);
+
+  GeneratedColumn<String> get titleName =>
+      $composableBuilder(column: $table.titleName, builder: (column) => column);
+
+  GeneratedColumn<String> get poster =>
+      $composableBuilder(column: $table.poster, builder: (column) => column);
+
+  GeneratedColumn<String> get year =>
+      $composableBuilder(column: $table.year, builder: (column) => column);
+
+  GeneratedColumn<String> get extension =>
+      $composableBuilder(column: $table.extension, builder: (column) => column);
+
+  GeneratedColumn<int> get episodeId =>
+      $composableBuilder(column: $table.episodeId, builder: (column) => column);
+
+  GeneratedColumn<int> get season =>
+      $composableBuilder(column: $table.season, builder: (column) => column);
+
+  GeneratedColumn<int> get episode =>
+      $composableBuilder(column: $table.episode, builder: (column) => column);
+
+  GeneratedColumn<String> get episodeTitle => $composableBuilder(
+    column: $table.episodeTitle,
+    builder: (column) => column,
+  );
+}
+
+class $ProgressEntriesTableManager
+    extends
+        RootTableManager<
+          _$LibraryDatabase,
+          ProgressEntries,
+          ProgressRow,
+          $ProgressEntriesFilterComposer,
+          $ProgressEntriesOrderingComposer,
+          $ProgressEntriesAnnotationComposer,
+          $ProgressEntriesCreateCompanionBuilder,
+          $ProgressEntriesUpdateCompanionBuilder,
+          (
+            ProgressRow,
+            BaseReferences<_$LibraryDatabase, ProgressEntries, ProgressRow>,
+          ),
+          ProgressRow,
+          PrefetchHooks Function()
+        > {
+  $ProgressEntriesTableManager(_$LibraryDatabase db, ProgressEntries table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $ProgressEntriesFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $ProgressEntriesOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $ProgressEntriesAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> userProfileId = const Value.absent(),
+                Value<String> contentKey = const Value.absent(),
+                Value<String> groupKey = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<int> duration = const Value.absent(),
+                Value<bool> finished = const Value.absent(),
+                Value<bool> listed = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<int> titleId = const Value.absent(),
+                Value<String> titleName = const Value.absent(),
+                Value<String?> poster = const Value.absent(),
+                Value<String?> year = const Value.absent(),
+                Value<String?> extension = const Value.absent(),
+                Value<int?> episodeId = const Value.absent(),
+                Value<int?> season = const Value.absent(),
+                Value<int?> episode = const Value.absent(),
+                Value<String?> episodeTitle = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProgressEntriesCompanion(
+                userProfileId: userProfileId,
+                contentKey: contentKey,
+                groupKey: groupKey,
+                kind: kind,
+                position: position,
+                duration: duration,
+                finished: finished,
+                listed: listed,
+                updatedAt: updatedAt,
+                source: source,
+                titleId: titleId,
+                titleName: titleName,
+                poster: poster,
+                year: year,
+                extension: extension,
+                episodeId: episodeId,
+                season: season,
+                episode: episode,
+                episodeTitle: episodeTitle,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> userProfileId = const Value.absent(),
+                required String contentKey,
+                required String groupKey,
+                required String kind,
+                required int position,
+                required int duration,
+                required bool finished,
+                Value<bool> listed = const Value.absent(),
+                required int updatedAt,
+                required String source,
+                required int titleId,
+                required String titleName,
+                Value<String?> poster = const Value.absent(),
+                Value<String?> year = const Value.absent(),
+                Value<String?> extension = const Value.absent(),
+                Value<int?> episodeId = const Value.absent(),
+                Value<int?> season = const Value.absent(),
+                Value<int?> episode = const Value.absent(),
+                Value<String?> episodeTitle = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProgressEntriesCompanion.insert(
+                userProfileId: userProfileId,
+                contentKey: contentKey,
+                groupKey: groupKey,
+                kind: kind,
+                position: position,
+                duration: duration,
+                finished: finished,
+                listed: listed,
+                updatedAt: updatedAt,
+                source: source,
+                titleId: titleId,
+                titleName: titleName,
+                poster: poster,
+                year: year,
+                extension: extension,
+                episodeId: episodeId,
+                season: season,
+                episode: episode,
+                episodeTitle: episodeTitle,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<ProgressEntries, ProgressRow>(table),
+                  BaseReferences<
+                    _$LibraryDatabase,
+                    ProgressEntries,
+                    ProgressRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $ProgressEntriesProcessedTableManager =
+    ProcessedTableManager<
+      _$LibraryDatabase,
+      ProgressEntries,
+      ProgressRow,
+      $ProgressEntriesFilterComposer,
+      $ProgressEntriesOrderingComposer,
+      $ProgressEntriesAnnotationComposer,
+      $ProgressEntriesCreateCompanionBuilder,
+      $ProgressEntriesUpdateCompanionBuilder,
+      (
+        ProgressRow,
+        BaseReferences<_$LibraryDatabase, ProgressEntries, ProgressRow>,
+      ),
+      ProgressRow,
+      PrefetchHooks Function()
+    >;
 typedef $FavoriteEntriesCreateCompanionBuilder =
     FavoriteEntriesCompanion Function({
       Value<int> id,
@@ -934,6 +2509,8 @@ typedef $FavoriteEntriesProcessedTableManager =
 class $LibraryDatabaseManager {
   final _$LibraryDatabase _db;
   $LibraryDatabaseManager(this._db);
+  $ProgressEntriesTableManager get progressEntries =>
+      $ProgressEntriesTableManager(_db, _db.progressEntries);
   $FavoriteEntriesTableManager get favoriteEntries =>
       $FavoriteEntriesTableManager(_db, _db.favoriteEntries);
 }

@@ -1,0 +1,83 @@
+-- Films et séries. Ces listes sont énormes : on écrit la nouvelle à côté de
+-- l'ancienne, par petits lots, pour ne jamais bloquer les lectures. Une liste
+-- compte seulement une fois terminée (`finished_at`).
+
+CREATE TABLE title_loads (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,
+  finished_at INTEGER
+) AS TitleLoadRow;
+
+CREATE TABLE title_categories (
+  load INTEGER NOT NULL,
+  position INTEGER NOT NULL,
+  id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  PRIMARY KEY (load, position)
+) AS TitleCategoryRow;
+
+CREATE TABLE titles (
+  number INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  load INTEGER NOT NULL,
+  id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  base_name TEXT NOT NULL,
+  category_id TEXT,
+  poster TEXT,
+  year TEXT,
+  extension TEXT,
+  added INTEGER NOT NULL
+) AS TitleRow;
+
+CREATE INDEX titles_by_category ON titles (load, category_id, added);
+CREATE INDEX titles_by_name ON titles (load, base_name);
+
+CREATE VIRTUAL TABLE title_search USING fts5 (
+  words,
+  tokenize = "unicode61 remove_diacritics 2",
+  prefix = '2 3'
+) AS TitleSearchRow;
+
+-- Dernière fiche reçue de chaque série, telle quelle.
+CREATE TABLE series_sheets (
+  id INTEGER NOT NULL PRIMARY KEY,
+  body TEXT NOT NULL
+) AS SeriesSheetRow;
+
+currentLoad:
+  SELECT * FROM title_loads
+  WHERE kind = :kind AND finished_at IS NOT NULL
+  ORDER BY id DESC LIMIT 1;
+
+usedTitleCategories:
+  SELECT * FROM title_categories
+  WHERE load = :load AND EXISTS (
+    SELECT 1 FROM titles
+    WHERE titles.load = title_categories.load
+      AND titles.category_id = title_categories.id
+  )
+  ORDER BY position;
+
+titlesIn:
+  SELECT * FROM titles
+  WHERE load = :load AND category_id = :category
+  ORDER BY added DESC, number;
+
+titleCount: SELECT COUNT(*) FROM titles WHERE load = :load;
+
+titlesNamed: SELECT * FROM titles WHERE load = :load AND base_name = :base;
+
+searchTitles:
+  SELECT titles.* FROM title_search
+  INNER JOIN titles ON titles.number = title_search.rowid
+  WHERE title_search MATCH :query AND titles.load = :load
+  ORDER BY titles.base_name = :base DESC,
+    substr(titles.base_name, 1, length(:base)) = :base DESC,
+    titles.base_name, titles.number
+  LIMIT :max;
+
+-- Lignes d'une ancienne liste, ou d'une écriture interrompue.
+staleTitles:
+  SELECT number FROM titles
+  WHERE load IN (SELECT id FROM title_loads WHERE kind = :kind AND id <> :keep)
+  LIMIT :max;

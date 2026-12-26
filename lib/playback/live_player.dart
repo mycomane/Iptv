@@ -4,8 +4,9 @@ import 'package:flutter/foundation.dart';
 
 import 'journal.dart';
 import 'live_relay.dart';
-import 'live_session.dart';
+import 'playback_session.dart';
 import 'quality_policy.dart';
+import 'relay.dart';
 import 'reserve_policy.dart';
 
 /// Joue une chaîne, en passant d'une version à l'autre selon la connexion.
@@ -56,7 +57,7 @@ class LivePlayer extends ChangeNotifier {
   int _ceiling = 0;
 
   bool automatic = true;
-  LiveSession? session;
+  PlaybackSession? session;
   bool failed = false;
   bool paused = false;
   int maxBytes = 0;
@@ -135,13 +136,13 @@ class LivePlayer extends ChangeNotifier {
   Future<void> _play(LiveRelay? received) async {
     close();
     final opening = _opening;
-    final next = session = LiveSession(
-      source: _versions[_current],
+    final source = _versions[_current];
+    final next = session = PlaybackSession(
+      openRelay: () async => received ?? await LiveRelay.start(source),
       maxBytes: maxBytes,
       output: output,
       policy: policy,
       showVideo: showVideo,
-      received: received,
     );
     _seenFreezes = _seenReconnections = 0;
     _lastTick = null;
@@ -163,7 +164,7 @@ class LivePlayer extends ChangeNotifier {
     }
   }
 
-  void _watch(LiveSession session) {
+  void _watch(PlaybackSession session) {
     if (session.undecodable) return _recover(session);
     if (!session.started || paused) return;
     // La session avertit aussi pour autre chose que ses mesures.
@@ -236,7 +237,7 @@ class LivePlayer extends ChangeNotifier {
     _notify();
   }
 
-  void _watchNext(LiveSession session) {
+  void _watchNext(PlaybackSession session) {
     final next = _next;
     if (next == null) return;
     final elapsed = _nextClock.elapsed.inSeconds;
@@ -275,7 +276,7 @@ class LivePlayer extends ChangeNotifier {
 
   /// Une panne passagère de la puce : on rouvre la chaîne telle quelle. Si la
   /// puce n'y arrive pas, ou retombe aussitôt, on passe à l'affichage standard.
-  void _recover(LiveSession session) {
+  void _recover(PlaybackSession session) {
     if (session.decodedSeconds >= _stableSeconds) _chipFailures = 0;
     _chipFailures++;
     if (session.decodedSeconds > 0 && _chipFailures < 2) {

@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
-import 'live_relay.dart';
+import 'relay.dart';
 import 'reserve_policy.dart';
 
 /// Façon d'envoyer l'image à l'écran.
@@ -28,6 +28,8 @@ enum VideoOutput {
 /// Mesures relevées chaque seconde pendant la lecture.
 class PlaybackStats {
   const PlaybackStats({
+    this.position = Duration.zero,
+    this.duration = Duration.zero,
     this.reserve = 0,
     this.receivedMbps = 0,
     this.streamMbps = 0,
@@ -39,6 +41,10 @@ class PlaybackStats {
     this.droppedFrames = 0,
   });
 
+  final Duration position;
+
+  /// Nulle en direct.
+  final Duration duration;
   final double reserve;
   final double receivedMbps;
   final double streamMbps;
@@ -50,24 +56,20 @@ class PlaybackStats {
   final int droppedFrames;
 }
 
-/// Lecture d'une chaîne en direct, de l'ouverture à la fermeture.
-class LiveSession extends ChangeNotifier {
-  LiveSession({
-    required this.source,
+/// Lecture d'un flux, de l'ouverture à la fermeture.
+class PlaybackSession extends ChangeNotifier {
+  PlaybackSession({
+    required this.openRelay,
     required this.maxBytes,
     this.output = VideoOutput.standard,
     this.policy = const ReservePolicy(),
     this.showVideo = true,
-    this.received,
   });
 
-  final Uri source;
+  final Future<Relay> Function() openRelay;
   final int maxBytes;
   final VideoOutput output;
   final ReservePolicy policy;
-
-  /// Flux déjà en cours de réception, à la place de [source].
-  final LiveRelay? received;
 
   /// Faux dans les tests, où il n'y a pas d'écran.
   final bool showVideo;
@@ -83,7 +85,7 @@ class LiveSession extends ChangeNotifier {
     ),
   );
 
-  late LiveRelay? _relay = received;
+  Relay? _relay;
   Timer? _timer;
   bool _disposed = false;
   bool _reading = false;
@@ -128,7 +130,7 @@ class LiveSession extends ChangeNotifier {
 
   NativePlayer get _mpv => player.platform! as NativePlayer;
 
-  Future<void> start() async {
+  Future<void> start({Duration? startAt}) async {
     // Avant tout : `Player.open` n'attend la sortie vidéo que si elle existe
     // déjà. Ouvert trop tôt, mpv ne trouve pas la puce de décodage et reste sur
     // le processeur.
@@ -144,16 +146,11 @@ class LiveSession extends ChangeNotifier {
     for (final MapEntry(:key, :value) in policy.mpvOptions(maxBytes).entries) {
       await _mpv.setProperty(key, value);
     }
-    var relay = _relay;
-    if (relay == null) {
-      relay = await LiveRelay.start(source, onStatus: _onRelayStatus);
-      if (_disposed) return relay.close();
-      _relay = relay;
-    } else {
-      relay.onStatus = _onRelayStatus;
-      relayStatus = RelayStatus.streaming;
-    }
-    await player.open(Media(relay.uri.toString()));
+    final relay = await openRelay();
+    if (_disposed) return relay.close();
+    _relay = relay..onStatus = _onRelayStatus;
+    if (relay.receivedBytes > 0) relayStatus = RelayStatus.streaming;
+    await player.open(Media('${relay.uri}', start: startAt));
     if (_disposed) return;
     _clock.start();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
@@ -209,10 +206,13 @@ class LiveSession extends ChangeNotifier {
 
       final reserve = await number('demuxer-cache-duration');
       final paused = await read('paused-for-cache') == 'yes';
+      final seeking = await read('seeking') == 'yes';
       final position = await number('time-pos');
       final bitrate = await number('video-bitrate');
       final width = await read('width');
       final next = PlaybackStats(
+        position: _seconds(position),
+        duration: _seconds(await number('duration')),
         reserve: reserve,
         receivedMbps: _receivedMbps(),
         streamMbps: bitrate / 1e6,
@@ -232,7 +232,7 @@ class LiveSession extends ChangeNotifier {
       }
       if (_disposed) return;
       if (paused && !waiting && _started) freezes++;
-      waiting = paused || (!_started && position <= 0);
+      waiting = paused || seeking || (!_started && position <= 0);
       if (!waiting && !_started) {
         _started = true;
         await _mpv.setProperty('cache-pause-wait', '${policy.restart}');
@@ -247,6 +247,15 @@ class LiveSession extends ChangeNotifier {
     } finally {
       _reading = false;
     }
+  }
+
+  static Duration _seconds(double value) =>
+      Duration(milliseconds: (value * 1000).round());
+
+  Future<void> seek(Duration position) {
+    // L'attente qui suit est voulue : ce n'est pas un gel.
+    waiting = true;
+    return player.seek(position);
   }
 
   /// Moyenne sur dix secondes : les serveurs envoient par à-coups.

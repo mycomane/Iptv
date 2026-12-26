@@ -52,3 +52,21 @@ class ReservePolicy {
     'network-timeout': '0',
   };
 }
+
+/// Un fichier arrive aussi vite que la connexion le permet : on prend d'avance
+/// tout ce que la mémoire accepte, sans toucher à la vitesse.
+class FilePolicy extends ReservePolicy {
+  const FilePolicy() : super(target: 1800, start: 3, restart: 10);
+
+  /// Pour reculer de quelques secondes sans rien redemander.
+  static const _behind = 24 * 1024 * 1024;
+
+  @override
+  double nextSpeed({required double reserve, required double current}) => 1;
+
+  @override
+  Map<String, String> mpvOptions(int maxBytes) => {
+    ...super.mpvOptions(maxBytes),
+    'demuxer-max-back-bytes': '$_behind',
+  };
+}

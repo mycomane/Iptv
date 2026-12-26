@@ -1,0 +1,215 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Un choix à gauche, son contenu à droite : côte à côte sur la télé, l'un
+/// après l'autre sur l'iPhone.
+class SplitView extends StatelessWidget {
+  const SplitView({
+    super.key,
+    required this.left,
+    required this.right,
+    required this.placeholder,
+    required this.onClose,
+    this.leaveFromRight = false,
+  });
+
+  final Widget left;
+
+  /// Contenu ouvert, ou `null`. Reçoit de quoi le fermer sur l'iPhone.
+  final Widget Function(VoidCallback? onBack)? right;
+  final String placeholder;
+  final VoidCallback onClose;
+
+  /// Sur la télé, « Retour » quitte l'écran au lieu de fermer le contenu.
+  final bool leaveFromRight;
+
+  static const _wide = 700.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= _wide;
+    final right = this.right;
+    return PopScope(
+      canPop: right == null || (wide && leaveFromRight),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) onClose();
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: wide
+                ? Row(
+                    children: [
+                      SizedBox(width: 340, child: left),
+                      Expanded(
+                        child: right == null
+                            ? Center(child: Text(placeholder))
+                            : right(null),
+                      ),
+                    ],
+                  )
+                : right == null
+                ? left
+                : right(onClose),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Flèche gauche : ramène à la ligne [opened], plutôt qu'à celle qui se trouve
+/// en face.
+class BackToOpened extends StatelessWidget {
+  const BackToOpened({super.key, required this.opened, required this.child});
+
+  final FocusNode? opened;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    onKeyEvent: (_, event) {
+      final opened = this.opened;
+      if (event is KeyUpEvent ||
+          event.logicalKey != LogicalKeyboardKey.arrowLeft ||
+          opened?.context == null) {
+        return KeyEventResult.ignored;
+      }
+      opened!.requestFocus();
+      return KeyEventResult.handled;
+    },
+    child: child,
+  );
+}
+
+/// Bouton rond d'un en-tête, au focus bien visible.
+class HeaderAction extends StatelessWidget {
+  const HeaderAction(this.icon, this.label, this.onPressed, {super.key});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: label,
+    onPressed: onPressed,
+    icon: Icon(icon),
+    style: ButtonStyle(
+      side: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.focused)
+            ? BorderSide(
+                color: Theme.of(context).colorScheme.onSurface,
+                width: 3,
+              )
+            : null,
+      ),
+    ),
+  );
+}
+
+/// Rien à montrer encore : première ouverture, ou premier essai manqué.
+class FirstLoad extends StatelessWidget {
+  const FirstLoad({
+    super.key,
+    required this.message,
+    required this.error,
+    required this.onRetry,
+  });
+
+  final String message;
+  final String? error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 16,
+        children: [
+          if (error == null) const CircularProgressIndicator(),
+          Text(error ?? message, textAlign: TextAlign.center),
+          if (error != null)
+            FilledButton(
+              autofocus: true,
+              onPressed: onRetry,
+              child: const Text('Réessayer'),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// « 20 002 », avec une espace insécable.
+String grouped(int count) =>
+    '$count'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => '\u00A0');
+
+/// « à jour », « il y a 3 h ».
+String ageOf(DateTime last) {
+  final age = DateTime.now().difference(last);
+  return switch (age) {
+    _ when age.inMinutes < 1 => 'à jour',
+    _ when age.inHours < 1 => 'il y a ${age.inMinutes} min',
+    _ when age.inDays < 1 => 'il y a ${age.inHours} h',
+    _ => 'il y a ${age.inDays} j',
+  };
+}
+
+class Pane extends StatelessWidget {
+  const Pane({
+    super.key,
+    required this.title,
+    required this.body,
+    this.status,
+    this.leading,
+    this.actions = const [],
+  });
+
+  final String title;
+  final Widget body;
+  final String? status;
+  final Widget? leading;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = Theme.of(context).textTheme;
+    return FocusTraversalGroup(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
+            child: Row(
+              children: [
+                ?leading,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: texts.headlineSmall,
+                      ),
+                      if (status case final status?)
+                        Text(status, maxLines: 2, style: texts.bodySmall),
+                    ],
+                  ),
+                ),
+                ...actions,
+              ],
+            ),
+          ),
+          Expanded(child: body),
+        ],
+      ),
+    );
+  }
+}

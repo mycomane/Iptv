@@ -8,7 +8,8 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iptv/playback/live_player.dart';
-import 'package:iptv/playback/live_session.dart';
+import 'package:iptv/playback/live_relay.dart';
+import 'package:iptv/playback/playback_session.dart';
 import 'package:iptv/playback/quality_policy.dart';
 import 'package:iptv/playback/reserve_policy.dart';
 import 'package:media_kit/media_kit.dart';
@@ -50,12 +51,9 @@ Future<FakeXtreamServer> _server({required int burst, int length = 240}) async {
   return server;
 }
 
-Future<LiveSession> _play(FakeXtreamServer server) async {
-  final session = LiveSession(
-    source: Uri.parse(
-      'http://127.0.0.1:${server.port}/live/${FakeXtreamServer.username}'
-      '/${FakeXtreamServer.password}/101.ts',
-    ),
+Future<PlaybackSession> _play(FakeXtreamServer server) async {
+  final session = PlaybackSession(
+    openRelay: () => LiveRelay.start(_channel(server, 101)),
     maxBytes: ReservePolicy.maxBytes(null),
     showVideo: false,
   );
