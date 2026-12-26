@@ -18,6 +18,7 @@ class FocusTile extends StatefulWidget {
     required this.onPressed,
     this.onLongPress,
     this.subtitle,
+    this.subtitleLines = 1,
     this.leading,
     this.trailing,
     this.focusNode,
@@ -27,6 +28,7 @@ class FocusTile extends StatefulWidget {
 
   final String label;
   final String? subtitle;
+  final int subtitleLines;
   final VoidCallback onPressed;
 
   /// Doigt maintenu, ou touche OK maintenue à la manette.
@@ -117,6 +119,7 @@ class _FocusTileState extends State<FocusTile> {
                             subtitle,
                             texts.bodySmall,
                             foreground.withValues(alpha: 0.7),
+                            maxLines: widget.subtitleLines,
                           ),
                       ],
                     ),
@@ -131,9 +134,14 @@ class _FocusTileState extends State<FocusTile> {
     );
   }
 
-  static Widget _line(String text, TextStyle? style, Color color) => Text(
+  static Widget _line(
+    String text,
+    TextStyle? style,
+    Color color, {
+    int maxLines = 1,
+  }) => Text(
     text,
-    maxLines: 1,
+    maxLines: maxLines,
     overflow: TextOverflow.ellipsis,
     style: style?.copyWith(color: color),
   );

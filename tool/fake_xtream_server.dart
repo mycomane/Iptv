@@ -5,7 +5,8 @@
 //
 // Les flux /live avancent à la vitesse réelle, comme un vrai direct : un client
 // qui se reconnecte reprend au présent et perd ce qui a passé entre-temps.
-// GET /_control?mode=close|stall|refuse|burst&seconds=N simule une panne.
+// GET /_control?mode=close|stall|refuse|burst&seconds=N simule une panne, et
+// mode=slow&id=101&seconds=40 ne laisse passer que 40 % du débit d'une chaîne.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -28,6 +29,13 @@ class FakeXtreamServer {
   /// Chaînes ajoutées pour imiter un gros fournisseur.
   int extraChannels = 0;
   int burstSeconds = 0;
+
+  /// Part du débit que la connexion laisse passer, par numéro de chaîne.
+  final Map<int, double> throughput = {};
+
+  /// Chaînes que le serveur refuse.
+  final Set<int> dead = {};
+
   int openLive = 0;
   int peakLive = 0;
   final List<String> requests = [];
@@ -63,13 +71,26 @@ class FakeXtreamServer {
     if (uri.path == '/_control') {
       final mode = uri.queryParameters['mode']!;
       final seconds = int.parse(uri.queryParameters['seconds']!);
-      mode == 'burst' ? burstSeconds = seconds : outage(mode, seconds);
+      switch (mode) {
+        case 'burst':
+          burstSeconds = seconds;
+        case 'slow':
+          // Ici, `seconds` est le pourcentage du débit de la chaîne `id`.
+          throughput[int.parse(uri.queryParameters['id']!)] = seconds / 100;
+        default:
+          outage(mode, seconds);
+      }
       return response.close();
     }
     requests.add(uri.path);
     if (uri.path == '/player_api.php') return _api(uri, response);
     if (uri.path.startsWith('/live/$username/$password/')) {
-      return _live(response);
+      final id = int.tryParse(uri.pathSegments.last.split('.').first);
+      if (dead.contains(id)) {
+        response.statusCode = HttpStatus.notFound;
+        return response.close();
+      }
+      return _live(response, id ?? 0);
     }
     response.statusCode = HttpStatus.notFound;
     return response.close();
@@ -130,7 +151,7 @@ class FakeXtreamServer {
     return response.close();
   }
 
-  Future<void> _live(HttpResponse response) async {
+  Future<void> _live(HttpResponse response, int id) async {
     final ts = _ts!;
     if (_currentOutage == 'refuse' || openLive >= maxConnections) {
       response.statusCode = HttpStatus.forbidden;
@@ -158,7 +179,11 @@ class FakeXtreamServer {
       while (!gone) {
         if (_currentOutage == 'close') break;
         if (_currentOutage != 'stall') {
-          final target = _livePosition();
+          var target = _livePosition();
+          if (throughput[id] case final share?) {
+            final allowed = bytesPerSecond * share ~/ 10 ~/ _packet;
+            if (target > sent + allowed) target = sent + allowed;
+          }
           while (sent < target) {
             final index = sent % (ts.length ~/ _packet) * _packet;
             final wanted = (target - sent) * _packet;

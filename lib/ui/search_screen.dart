@@ -120,6 +120,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         channel: _found[i].channel,
                         category: _found[i].category,
                         client: widget.client,
+                        catalog: widget.catalog,
                         favorites: widget.favorites,
                         onPicked: widget.replacing == null
                             ? null

@@ -7,11 +7,13 @@ import '../catalog/catalog.dart';
 import '../catalog/catalog_sync.dart';
 import '../favorites/favorites.dart';
 import '../favorites/library_database.dart';
+import '../playback/journal.dart';
 import '../xtream/client.dart';
 import '../xtream/models.dart';
 import 'channel_tile.dart';
 import 'favorites_list.dart';
 import 'focus_tile.dart';
+import 'journal_screen.dart';
 import 'search_screen.dart';
 
 /// Favoris, catégories et chaînes en direct : côte à côte sur la télé, l'un
@@ -115,6 +117,12 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
     return KeyEventResult.handled;
   }
 
+  void _openJournal() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => JournalScreen(journal: Journal.instance),
+    ),
+  );
+
   void _search() => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => SearchScreen(
@@ -173,6 +181,7 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
       actions: [
         _action(Icons.search, 'Chercher', _search),
         _action(Icons.refresh, 'Mettre la liste à jour', _sync.refresh),
+        _action(Icons.monitor_heart_outlined, 'Journal des gels', _openJournal),
         _action(Icons.settings, 'Modifier le profil', widget.onEditProfile),
       ],
       body: Column(
@@ -226,6 +235,7 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
       (channel, first) => ChannelTile(
         channel: channel,
         client: widget.client,
+        catalog: widget.catalog,
         favorites: _favorites,
         autofocus: first,
       ),

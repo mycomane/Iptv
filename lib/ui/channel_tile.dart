@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../catalog/catalog.dart';
 import '../favorites/favorites.dart';
 import '../xtream/client.dart';
 import '../xtream/models.dart';
@@ -12,12 +13,14 @@ void playChannel(
   BuildContext context,
   LiveChannel channel,
   XtreamClient client,
+  Catalog catalog,
   Favorites favorites,
 ) => Navigator.of(context).push(
   MaterialPageRoute<void>(
     builder: (_) => PlayerScreen(
       channel: channel,
-      source: client.liveStreamUri(channel),
+      client: client,
+      catalog: catalog,
       favorites: favorites,
     ),
   ),
@@ -30,6 +33,7 @@ class ChannelTile extends StatelessWidget {
     super.key,
     required this.channel,
     required this.client,
+    required this.catalog,
     required this.favorites,
     this.category,
     this.onPicked,
@@ -38,6 +42,7 @@ class ChannelTile extends StatelessWidget {
 
   final LiveChannel channel;
   final XtreamClient client;
+  final Catalog catalog;
   final Favorites favorites;
   final String? category;
 
@@ -71,7 +76,8 @@ class ChannelTile extends StatelessWidget {
       leading: ChannelLogo(channel.logo),
       trailing: favorites.contains(channel) ? const Icon(Icons.star) : null,
       onPressed:
-          onPicked ?? () => playChannel(context, channel, client, favorites),
+          onPicked ??
+          () => playChannel(context, channel, client, catalog, favorites),
       onLongPress: onPicked != null ? null : () => unawaited(_toggle(context)),
     ),
   );

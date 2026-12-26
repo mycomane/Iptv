@@ -45,6 +45,9 @@ class ChannelName {
     return a == null || b == null || a.startsWith(b) || b.startsWith(a);
   }
 
+  /// « 4K », « UHD »… ou « SD » quand le nom ne dit rien.
+  String get qualityLabel => const ['SD', 'HD', 'FHD', 'UHD', '4K'][quality];
+
   static const _qualities = {
     '8k': 4,
     '4k': 4,

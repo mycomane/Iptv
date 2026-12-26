@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'ts_splicer.dart';
 
@@ -22,7 +23,7 @@ enum RelayStatus {
 /// il garde sa réserve et la lecture se poursuit. Le relais ferme toujours
 /// l'ancienne connexion avant d'en ouvrir une autre.
 class LiveRelay {
-  LiveRelay._(this._server, this._source, this._onStatus);
+  LiveRelay._(this._server, this._source, this.onStatus);
 
   static const _connectTimeout = Duration(seconds: 8);
   static const _silenceTimeout = Duration(seconds: 10);
@@ -31,7 +32,7 @@ class LiveRelay {
 
   final HttpServer _server;
   final Uri _source;
-  final void Function(RelayStatus status, int? httpCode) _onStatus;
+  void Function(RelayStatus status, int? httpCode) onStatus;
 
   // Les autres applis de l'appareil voient aussi 127.0.0.1.
   final String _token = List.generate(
@@ -42,7 +43,17 @@ class LiveRelay {
   HttpClient? _client;
   Socket? _player;
   Future<void> _pumping = Future.value();
+
+  /// Change chaque fois que le flux en cours n'a plus lieu d'être.
+  int _generation = 0;
   bool _closed = false;
+
+  /// Reçu d'avance, tant que mpv n'est pas là. Nul en temps normal.
+  List<Uint8List>? _ahead;
+  int _aheadBytes = 0;
+  int _maxAhead = 0;
+  final _playerArrived = Completer<void>();
+  TsSplicer _splicer = TsSplicer();
 
   /// Octets reçus du fournisseur depuis le début.
   int receivedBytes = 0;
@@ -51,6 +62,12 @@ class LiveRelay {
   int reconnections = 0;
 
   Uri get uri => Uri.parse('http://127.0.0.1:${_server.port}/$_token.ts');
+
+  /// Durée reçue depuis le début, en secondes.
+  double get receivedSeconds => _splicer.seconds;
+
+  /// L'avance permise est atteinte : on ne reçoit plus.
+  bool get aheadIsFull => _ahead != null && _aheadBytes >= _maxAhead;
 
   static Future<LiveRelay> start(
     Uri source, {
@@ -62,11 +79,26 @@ class LiveRelay {
     return relay;
   }
 
-  /// Coupe tout de suite la connexion au fournisseur.
+  /// Commence à recevoir sans attendre mpv, jusqu'à [maxBytes].
+  void receiveAhead(int maxBytes) {
+    _ahead = [];
+    _maxAhead = maxBytes;
+    _startPump();
+  }
+
+  /// Libère la connexion au fournisseur, mais laisse mpv finir sa réserve.
+  void stopReceiving() {
+    _generation++;
+    _client?.close(force: true);
+  }
+
+  /// Coupe tout, tout de suite.
   Future<void> close() async {
     _closed = true;
+    _ahead = null;
+    stopReceiving();
+    if (!_playerArrived.isCompleted) _playerArrived.complete();
     _player?.destroy();
-    _client?.close(force: true);
     await _server.close(force: true);
   }
 
@@ -76,19 +108,13 @@ class LiveRelay {
       return request.response.close();
     }
     final player = await request.response.detachSocket(writeHeaders: false);
+    if (_closed) return player.destroy();
     _player?.destroy();
-    _client?.close(force: true);
     _player = player;
-    final previous = _pumping;
-    _pumping = previous.then((_) => _pump(player));
-  }
-
-  Future<void> _pump(Socket player) async {
-    bool active() => !_closed && identical(_player, player);
     void detach() {
       if (!identical(_player, player)) return;
       _player = null;
-      _client?.close(force: true);
+      stopReceiving();
     }
 
     player.listen((_) {}, onError: (_) => detach(), onDone: detach);
@@ -97,11 +123,40 @@ class LiveRelay {
       'HTTP/1.1 200 OK\r\nContent-Type: video/mp2t\r\n'
       'Connection: close\r\n\r\n',
     );
-    final splicer = TsSplicer();
+    final ahead = _ahead;
+    if (ahead == null) return _startPump();
+    // La réception est déjà en cours : elle continue vers mpv.
+    ahead.forEach(player.add);
+    _ahead = null;
+    _playerArrived.complete();
+  }
+
+  void _startPump() {
+    stopReceiving();
+    final generation = _generation;
+    _pumping = _pumping.then((_) => _pump(generation));
+  }
+
+  /// Attend mpv : quand sa réserve est pleine, on cesse de recevoir.
+  Future<void> _deliver(Uint8List data) async {
+    if (_ahead case final ahead?) {
+      ahead.add(data);
+      _aheadBytes += data.length;
+      if (_aheadBytes >= _maxAhead) await _playerArrived.future;
+      return;
+    }
+    _player?.add(data);
+    await _player?.flush();
+  }
+
+  Future<void> _pump(int generation) async {
+    bool active() => !_closed && generation == _generation;
+    if (!active()) return;
+    final splicer = _splicer = TsSplicer();
     var streamed = false;
     while (active()) {
       if (streamed) reconnections++;
-      _onStatus(RelayStatus.connecting, null);
+      onStatus(RelayStatus.connecting, null);
       final client = _client = HttpClient()
         ..connectionTimeout = _connectTimeout;
       var status = RelayStatus.interrupted;
@@ -119,12 +174,10 @@ class LiveRelay {
             if (!flowing) {
               flowing = streamed = true;
               splicer.reconnected();
-              _onStatus(RelayStatus.streaming, null);
+              onStatus(RelayStatus.streaming, null);
             }
             receivedBytes += chunk.length;
-            player.add(splicer.add(chunk));
-            // Attend mpv : quand sa réserve est pleine, on cesse de recevoir.
-            await player.flush();
+            await _deliver(splicer.add(chunk));
           }
         }
       } on Object {
@@ -133,11 +186,10 @@ class LiveRelay {
         client.close(force: true);
       }
       if (!active()) break;
-      _onStatus(status, httpCode);
+      onStatus(status, httpCode);
       await Future<void>.delayed(
         status == RelayStatus.refused ? _refusedDelay : _retryDelay,
       );
     }
-    player.destroy();
   }
 }

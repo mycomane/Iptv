@@ -58,12 +58,16 @@ class LiveSession extends ChangeNotifier {
     this.output = VideoOutput.standard,
     this.policy = const ReservePolicy(),
     this.showVideo = true,
+    this.received,
   });
 
   final Uri source;
   final int maxBytes;
   final VideoOutput output;
   final ReservePolicy policy;
+
+  /// Flux déjà en cours de réception, à la place de [source].
+  final LiveRelay? received;
 
   /// Faux dans les tests, où il n'y a pas d'écran.
   final bool showVideo;
@@ -79,7 +83,7 @@ class LiveSession extends ChangeNotifier {
     ),
   );
 
-  LiveRelay? _relay;
+  late LiveRelay? _relay = received;
   Timer? _timer;
   bool _disposed = false;
   bool _reading = false;
@@ -110,6 +114,9 @@ class LiveSession extends ChangeNotifier {
   int freezes = 0;
   bool _started = false;
 
+  /// L’image a commencé à jouer.
+  bool get started => _started;
+
   /// Durée lue par la puce, en affichage direct.
   int decodedSeconds = 0;
 
@@ -125,15 +132,27 @@ class LiveSession extends ChangeNotifier {
     // Avant tout : `Player.open` n'attend la sortie vidéo que si elle existe
     // déjà. Ouvert trop tôt, mpv ne trouve pas la puce de décodage et reste sur
     // le processeur.
-    if (showVideo) await _prepareVideo();
+    if (showVideo) {
+      await _prepareVideo();
+    } else {
+      // Ni carte son ni écran, mais on décode quand même l'image.
+      await _mpv.setProperty('ao', 'null');
+      await _mpv.setProperty('vid', 'auto');
+    }
     if (_disposed) return;
     _logs = player.stream.log.listen(_onLog);
     for (final MapEntry(:key, :value) in policy.mpvOptions(maxBytes).entries) {
       await _mpv.setProperty(key, value);
     }
-    final relay = await LiveRelay.start(source, onStatus: _onRelayStatus);
-    if (_disposed) return relay.close();
-    _relay = relay;
+    var relay = _relay;
+    if (relay == null) {
+      relay = await LiveRelay.start(source, onStatus: _onRelayStatus);
+      if (_disposed) return relay.close();
+      _relay = relay;
+    } else {
+      relay.onStatus = _onRelayStatus;
+      relayStatus = RelayStatus.streaming;
+    }
     await player.open(Media(relay.uri.toString()));
     if (_disposed) return;
     _clock.start();
@@ -239,6 +258,9 @@ class LiveSession extends ChangeNotifier {
     final micros = (now.$1 - first.$1).inMicroseconds;
     return micros == 0 ? 0 : (now.$2 - first.$2) * 8 / micros;
   }
+
+  /// Libère la connexion au fournisseur; la réserve continue de jouer.
+  void stopReceiving() => _relay?.stopReceiving();
 
   /// Ferme d'abord la connexion au fournisseur : l'abonnement n'en permet
   /// souvent qu'une.

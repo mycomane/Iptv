@@ -7,7 +7,9 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:iptv/playback/live_player.dart';
 import 'package:iptv/playback/live_session.dart';
+import 'package:iptv/playback/quality_policy.dart';
 import 'package:iptv/playback/reserve_policy.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -57,12 +59,39 @@ Future<LiveSession> _play(FakeXtreamServer server) async {
     maxBytes: ReservePolicy.maxBytes(null),
     showVideo: false,
   );
-  // Ni carte son ni écran ici, mais on décode quand même l'image.
-  final mpv = session.player.platform! as NativePlayer;
-  await mpv.setProperty('ao', 'null');
-  await mpv.setProperty('vid', 'auto');
   await session.start();
   return session;
+}
+
+Uri _channel(FakeXtreamServer server, int id) => Uri.parse(
+  'http://127.0.0.1:${server.port}/live/${FakeXtreamServer.username}'
+  '/${FakeXtreamServer.password}/$id.ts',
+);
+
+/// Ouvre la chaîne 101 (« 4K »), qui a une version 102 (« HD »).
+Future<LivePlayer> _playVersions(
+  FakeXtreamServer server,
+  QualityPolicy quality,
+) async {
+  final player = LivePlayer(
+    source: _channel(server, 101),
+    output: VideoOutput.standard,
+    showVideo: false,
+    quality: quality,
+  );
+  await player.open(ReservePolicy.maxBytes(null));
+  player.setVersions([_channel(server, 101), _channel(server, 102)], 0);
+  return player;
+}
+
+/// Attend [done], au plus [limit] secondes. Rend le temps passé.
+Future<int> _until(bool Function() done, int limit) async {
+  var waited = 0;
+  while (!done() && waited < limit) {
+    await _seconds(1);
+    waited++;
+  }
+  return waited;
 }
 
 Future<void> _seconds(int n) => Future<void>.delayed(Duration(seconds: n));
@@ -155,4 +184,73 @@ void main() {
     },
     skip: missing,
   );
+
+  test('bascule : 4K trop lourde, puis retour, sans gel', () async {
+    final server = await _server(burst: 18);
+    await _seconds(18);
+    final player = await _playVersions(
+      server,
+      QualityPolicy(firstRetry: 5, comfortable: 8),
+    );
+    await _seconds(3);
+    server.throughput[101] = 0.3;
+    await _until(() => player.current == 1, 60);
+    expect(player.current, 1);
+    expect(player.freezes, 0);
+    server.throughput.clear();
+    await _until(() => player.current == 0, 60);
+    await _seconds(8);
+    expect(player.current, 0);
+    expect(player.switches, 2);
+    expect(player.freezes, 0);
+    expect(player.session!.waiting, isFalse);
+    expect(server.peakLive, 1);
+    player.dispose();
+    await _seconds(1);
+    expect(server.openLive, 0);
+    await server.stop();
+  }, skip: missing);
+
+  test('remontée ratée : la HD continue, sans gel', () async {
+    final server = await _server(burst: 25);
+    await _seconds(25);
+    final player = await _playVersions(
+      server,
+      QualityPolicy(firstRetry: 5, comfortable: 8),
+    );
+    await _seconds(3);
+    server.throughput[101] = 0.3;
+    await _until(() => player.current == 1, 60);
+    server.requests.clear();
+    // La remontée est tentée, jugée trop lente, puis on revient à la HD.
+    await _until(() => server.requests.length >= 2, 60);
+    await _seconds(12);
+    expect(server.requests.first, endsWith('/101.ts'));
+    expect(server.requests.last, endsWith('/102.ts'));
+    expect(player.current, 1);
+    expect(player.switches, 1);
+    expect(player.freezes, 0);
+    expect(server.peakLive, 1);
+    player.dispose();
+    await server.stop();
+  }, skip: missing);
+
+  test('version refusée : on garde celle qui joue', () async {
+    final server = await _server(burst: 12);
+    await _seconds(12);
+    server.dead.add(102);
+    final player = await _playVersions(server, QualityPolicy());
+    await _seconds(3);
+    server.throughput[101] = 0.3;
+    await _until(() => server.requests.last.endsWith('/102.ts'), 40);
+    server.throughput.clear();
+    server.burstSeconds = 10;
+    await _until(() => server.requests.last.endsWith('/101.ts'), 40);
+    await _seconds(5);
+    expect(player.current, 0);
+    expect(player.switches, 0);
+    expect(player.session!.waiting, isFalse);
+    player.dispose();
+    await server.stop();
+  }, skip: missing);
 }

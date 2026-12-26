@@ -68,7 +68,7 @@ class FavoritesList extends StatelessWidget {
     onPressed: () {
       switch (favorite.state) {
         case FavoriteState.ready:
-          playChannel(context, favorite.channel, client, favorites);
+          playChannel(context, favorite.channel, client, catalog, favorites);
         case FavoriteState.lost:
           unawaited(_pick(context, favorite));
         case FavoriteState.waiting:

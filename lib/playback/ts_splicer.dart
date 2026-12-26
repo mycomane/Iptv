@@ -22,6 +22,10 @@ class TsSplicer {
   static const _maxSearch = 4 * 1024 * 1024;
 
   final _timeline = TsTimeline();
+
+  /// Durée transmise jusqu'ici, en secondes.
+  double get seconds => _timeline.seconds;
+
   Uint8List _rest = Uint8List(0);
   int? _lastPcr;
   int _packetsSincePcr = 0;

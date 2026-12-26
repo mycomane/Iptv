@@ -5,26 +5,33 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../catalog/catalog.dart';
+import '../catalog/channel_name.dart';
+import '../catalog/channel_versions.dart';
 import '../favorites/favorites.dart';
 import '../playback/device_memory.dart';
+import '../playback/journal.dart';
+import '../playback/live_player.dart';
 import '../playback/live_relay.dart';
 import '../playback/live_session.dart';
 import '../playback/reserve_policy.dart';
+import '../xtream/client.dart';
 import '../xtream/models.dart';
+import 'focus_tile.dart';
 
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({
     super.key,
     required this.channel,
-    required this.source,
+    required this.client,
+    required this.catalog,
     required this.favorites,
   });
 
   final LiveChannel channel;
+  final XtreamClient client;
+  final Catalog catalog;
   final Favorites favorites;
-
-  /// Contient les identifiants : ne jamais l'afficher.
-  final Uri source;
 
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
@@ -37,17 +44,22 @@ class _PlayerScreenState extends State<PlayerScreen>
   final _screenFocus = FocusNode(debugLabel: 'lecteur');
   final _pauseFocus = FocusNode(debugLabel: 'pause');
 
-  LiveSession? _session;
-  int _opening = 0;
-  static const _stableSeconds = 60;
-  int _chipFailures = 0;
-  VideoOutput _output = defaultTargetPlatform == TargetPlatform.android
-      ? VideoOutput.direct
-      : VideoOutput.standard;
+  late final _player = LivePlayer(
+    source: widget.client.liveStreamUri(widget.channel),
+    output: defaultTargetPlatform == TargetPlatform.android
+        ? VideoOutput.direct
+        : VideoOutput.standard,
+    onEvent: _log,
+  );
+
+  /// Mêmes positions que dans [_player].
+  late List<LiveChannel> _versions = [widget.channel];
+  int _switches = 0;
+  int _shown = 0;
+  String? _notice;
+  Timer? _noticeTimer;
   bool _banner = false;
   bool _details = false;
-  bool _paused = false;
-  String? _error;
   Timer? _hideTimer;
 
   @override
@@ -55,7 +67,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive));
+    _player.addListener(_onPlayer);
     unawaited(_open());
+    unawaited(_findVersions());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _showBanner();
     });
@@ -65,7 +79,8 @@ class _PlayerScreenState extends State<PlayerScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _hideTimer?.cancel();
-    _close();
+    _noticeTimer?.cancel();
+    _player.dispose();
     _pauseFocus.dispose();
     _screenFocus.dispose();
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
@@ -76,53 +91,88 @@ class _PlayerScreenState extends State<PlayerScreen>
   /// souvent qu'une, et un autre appareil peut en avoir besoin.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) setState(_close);
-    if (state == AppLifecycleState.resumed && _session == null) {
+    if (state == AppLifecycleState.paused) _player.close();
+    if (state == AppLifecycleState.resumed && _player.session == null) {
       unawaited(_open());
     }
   }
 
-  void _close() {
-    _opening++;
-    _session?.dispose();
-    _session = null;
+  Future<void> _open() async {
+    final maxBytes = ReservePolicy.maxBytes(await availableMemory());
+    if (mounted) await _player.open(maxBytes);
   }
 
-  Future<void> _open() async {
-    _close();
-    final opening = _opening;
-    try {
-      final maxBytes = ReservePolicy.maxBytes(await availableMemory());
-      if (!mounted || opening != _opening) return;
-      final session = LiveSession(
-        source: widget.source,
-        maxBytes: maxBytes,
-        output: _output,
+  Future<void> _findVersions() async {
+    final versions = await channelVersions(widget.catalog, widget.channel);
+    if (!mounted) return;
+    _versions = versions;
+    _player.setVersions([
+      for (final v in versions) widget.client.liveStreamUri(v),
+    ], versions.indexOf(widget.channel));
+    _shown = _player.current;
+  }
+
+  void _log(String message) =>
+      Journal.instance.add(_versions[_player.current].name, message);
+
+  /// Annonce une bascule automatique, quelques secondes.
+  void _onPlayer() {
+    if (!mounted) return;
+    setState(() {});
+    if (_player.switches != _switches) {
+      _switches = _player.switches;
+      final quality = _quality(_player.current);
+      _noticeTimer?.cancel();
+      _noticeTimer = Timer(
+        _bannerDuration,
+        () => setState(() => _notice = null),
       );
-      session.addListener(() {
-        if (!session.undecodable) return;
-        // Pas dans la foulée : on ne peut pas fermer la session pendant
-        // qu'elle avertit ses écouteurs.
-        scheduleMicrotask(() {
-          if (mounted && identical(session, _session)) _recover(session);
-        });
-      });
-      setState(() {
-        _session = session;
-        _paused = false;
-        _error = null;
-      });
-      await session.start();
-    } on Object {
-      if (!mounted || opening != _opening) return;
-      setState(() => _error = 'Le lecteur n’a pas pu démarrer.');
+      _notice = _player.current > _shown
+          ? 'Connexion faible : passage en $quality'
+          : 'Connexion rétablie : retour en $quality';
+      _log(_notice!);
+    }
+    _shown = _player.current;
+  }
+
+  String _quality(int index) =>
+      ChannelName.parse(_versions[index].name).qualityLabel;
+
+  Future<void> _chooseQuality() async {
+    final chosen = await showDialog<(int, bool)>(
+      context: context,
+      builder: (context) {
+        Widget option(String label, int index, {required bool automatic}) {
+          final selected =
+              _player.automatic == automatic &&
+              (automatic || _player.current == index);
+          return FocusTile(
+            label: label,
+            selected: selected,
+            autofocus: selected,
+            onPressed: () => Navigator.of(context).pop((index, automatic)),
+          );
+        }
+
+        return SimpleDialog(
+          title: const Text('Qualité'),
+          children: [
+            option('Auto : baisse si la connexion faiblit', 0, automatic: true),
+            for (final (i, _) in _versions.indexed)
+              option('Toujours ${_quality(i)}', i, automatic: false),
+          ],
+        );
+      },
+    );
+    if (chosen case (final index, final automatic) when mounted) {
+      _player.choose(index, automatic: automatic);
     }
   }
 
   void _showBanner() {
     _hideTimer?.cancel();
     _hideTimer = Timer(_bannerDuration, () {
-      if (_details || _paused) return;
+      if (_details || _player.paused) return;
       _screenFocus.requestFocus();
       setState(() => _banner = false);
     });
@@ -133,38 +183,11 @@ class _PlayerScreenState extends State<PlayerScreen>
     });
   }
 
-  void _togglePause() {
-    final session = _session;
-    if (session == null) return;
-    setState(() => _paused = !_paused);
-    unawaited(_paused ? session.player.pause() : session.player.play());
-  }
-
-  /// Une panne passagère de la puce : on rouvre la chaîne telle quelle. Si la
-  /// puce n'y arrive pas, ou retombe aussitôt, on passe à l'affichage standard.
-  void _recover(LiveSession session) {
-    if (session.decodedSeconds >= _stableSeconds) _chipFailures = 0;
-    _chipFailures++;
-    if (session.decodedSeconds > 0 && _chipFailures < 2) {
-      unawaited(_open());
-    } else {
-      _toggleOutput();
-    }
-  }
-
-  void _toggleOutput() {
-    _chipFailures = 0;
-    _output = _output == VideoOutput.standard
-        ? VideoOutput.direct
-        : VideoOutput.standard;
-    unawaited(_open());
-  }
-
   /// Bandeau caché : la première touche le montre, sans rien déclencher.
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     if (event.logicalKey == LogicalKeyboardKey.mediaPlayPause) {
-      if (event is KeyDownEvent) _togglePause();
+      if (event is KeyDownEvent) _player.togglePause();
       _showBanner();
       return KeyEventResult.handled;
     }
@@ -179,7 +202,7 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   @override
   Widget build(BuildContext context) {
-    final session = _session;
+    final session = _player.session;
     return Scaffold(
       backgroundColor: Colors.black,
       body: Focus(
@@ -210,10 +233,18 @@ class _PlayerScreenState extends State<PlayerScreen>
                           children: [
                             if (_status(session) case final status?)
                               Center(child: _StatusCard(status)),
+                            if (_notice case final notice?)
+                              Align(
+                                alignment: Alignment.topLeft,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: _StatusCard(notice),
+                                ),
+                              ),
                             if (_details)
                               Align(
                                 alignment: Alignment.topRight,
-                                child: _Details(session),
+                                child: _Details(session, _player),
                               ),
                             if (_banner)
                               Align(
@@ -232,7 +263,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   String? _status(LiveSession session) {
-    if (_error case final error?) return error;
+    if (_player.failed) return 'Le lecteur n’a pas pu démarrer.';
     if (!session.waiting) return null;
     return switch (session.relayStatus) {
       RelayStatus.refused
@@ -265,7 +296,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       spacing: 12,
       children: [
         Text(
-          widget.channel.name,
+          _versions[_player.current].name,
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         Row(
@@ -288,8 +319,8 @@ class _PlayerScreenState extends State<PlayerScreen>
           runSpacing: 8,
           children: [
             _button(
-              _paused ? 'Reprendre' : 'Pause',
-              _togglePause,
+              _player.paused ? 'Reprendre' : 'Pause',
+              _player.togglePause,
               focusNode: _pauseFocus,
             ),
             ListenableBuilder(
@@ -301,12 +332,19 @@ class _PlayerScreenState extends State<PlayerScreen>
                 () => unawaited(widget.favorites.toggle(widget.channel)),
               ),
             ),
+            if (_versions.length > 1)
+              _button(
+                _player.automatic
+                    ? 'Qualité : Auto (${_quality(_player.current)})'
+                    : 'Qualité : ${_quality(_player.current)}',
+                () => unawaited(_chooseQuality()),
+              ),
             _button(
               _details ? 'Masquer les détails' : 'Détails',
               () => setState(() => _details = !_details),
             ),
             if (Theme.of(context).platform == TargetPlatform.android)
-              _button('Image : ${_output.label}', _toggleOutput),
+              _button('Image : ${_player.output.label}', _player.toggleOutput),
           ],
         ),
       ],
@@ -356,9 +394,10 @@ class _StatusCard extends StatelessWidget {
 }
 
 class _Details extends StatelessWidget {
-  const _Details(this.session);
+  const _Details(this.session, this.player);
 
   final LiveSession session;
+  final LivePlayer player;
 
   @override
   Widget build(BuildContext context) {
@@ -379,7 +418,8 @@ class _Details extends StatelessWidget {
       'Réserve max.': '${session.maxBytes ~/ (1024 * 1024)} Mo',
       'Vitesse': '${stats.speed}×',
       'Reconnexions': '${session.reconnections}',
-      'Gels': '${session.freezes}',
+      'Gels': '${player.freezes}',
+      'Bascules': '${player.switches}',
     };
     return Container(
       margin: const EdgeInsets.all(20),

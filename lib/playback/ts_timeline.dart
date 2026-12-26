@@ -24,6 +24,11 @@ class TsTimeline {
   /// Écart donné à l'horloge au moment de recoudre un saut.
   static const _joinStep = _second ~/ 25;
 
+  int _played = 0;
+
+  /// Durée du flux passé jusqu'ici, en secondes.
+  double get seconds => _played / _second;
+
   int? _clockPid;
   int? _clock;
 
@@ -73,6 +78,7 @@ class TsTimeline {
       }
     }
     final value = _clock = (raw + _offset) % _wrap;
+    if (clock != null) _played += _signed(value - clock);
     data[i] = value >> 25 & 0xFF;
     data[i + 1] = value >> 17 & 0xFF;
     data[i + 2] = value >> 9 & 0xFF;

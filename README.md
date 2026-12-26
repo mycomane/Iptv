@@ -11,7 +11,8 @@ L'appli est livrée vide : aucun fournisseur, aucune liste.
       SQLite, mise à jour en arrière-plan, recherche plein texte.
 - [x] **Étape 3 : favoris** — appui long sur OK, ordre au choix, rattachement
       automatique quand le fournisseur change.
-- [ ] Étape 4 : bascule de qualité, journal de diagnostic
+- [x] **Étape 4 : bascule de qualité** quand la connexion faiblit, et journal des
+      gels
 - [ ] Ensuite : séries et films, accueil, synchro de la reprise, bouton Canadien
 
 ## Comment la réserve fonctionne
@@ -37,6 +38,18 @@ Les écrans ne lisent que la copie locale (`lib/catalog/`), jamais le serveur.
 demande. Si le serveur ne répond pas ou envoie une liste vide, l'ancienne reste.
 `ChannelName` retire pays et qualité du nom : « FR| TF1 4K » et « TF1 HD » ont le
 même `base_name`, ce qui servira à la bascule de qualité et aux favoris.
+
+## La bascule de qualité
+
+`QualityPolicy` regarde la réserve, pas les débits : un direct arrive au mieux à
+la vitesse où il est diffusé, donc seule une réserve qui fond trahit une
+connexion trop lente. Sous 20 s et en fonte, `LivePlayer` ferme la connexion,
+ouvre la version plus légère et laisse l'ancienne jouer ce qui lui reste.
+Après 5 minutes de calme, il essaie de remonter, et attend deux fois plus
+longtemps après chaque échec.
+
+`channelVersions` regroupe les versions par nom, pays et mots de la catégorie.
+Le journal (`lib/playback/journal.dart`) garde les 300 derniers événements.
 
 ## Les favoris
 

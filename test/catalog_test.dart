@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iptv/catalog/catalog.dart';
 import 'package:iptv/catalog/channel_name.dart';
+import 'package:iptv/catalog/channel_versions.dart';
 import 'package:iptv/catalog/database.dart';
 import 'package:iptv/xtream/models.dart';
 
@@ -88,6 +89,35 @@ void main() {
         [for (final c in await catalog.categories().first) c.name],
         ['Tout'],
       );
+    });
+
+    test('versions : une par qualité, du même pays et du même coin', () async {
+      LiveChannel ch(int id, String name, String category) =>
+          LiveChannel(streamId: id, name: name, categoryId: category);
+      final uhd = ch(1, 'FR| TF1 4K', 'a');
+      await catalog.replace(
+        const [
+          LiveCategory(id: 'a', name: 'FRENCH | FRANCE 4K'),
+          LiveCategory(id: 'b', name: 'FRENCH | CARRIBEAN'),
+          LiveCategory(id: 'c', name: 'FRENCH | FRANCE HD'),
+          LiveCategory(id: 'd', name: 'FRENCH | FRANCE VIP RAW'),
+        ],
+        [
+          uhd,
+          ch(2, 'FR| TF1 HD', 'b'),
+          ch(3, 'FR| TF1 HD', 'c'),
+          ch(4, 'FR| TF1 HD ᴿᴬᵂ', 'd'),
+          ch(5, 'BE| TF1 FHD', 'c'),
+          ch(6, 'FR| TF1 FHD ᴿᴬᵂ', 'd'),
+          ch(7, 'FR| TF1 Séries Films HD', 'c'),
+          ch(8, 'FR| TF1 UHD', 'a'),
+        ],
+        DateTime.now(),
+      );
+      final versions = await channelVersions(catalog, uhd);
+      expect([for (final v in versions) v.streamId], [1, 6, 3]);
+      final alone = ch(99, 'Inconnue', 'a');
+      expect(await channelVersions(catalog, alone), [alone]);
     });
 
     test('40 000 chaînes : recherche instantanée', () async {
