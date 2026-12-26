@@ -18,6 +18,8 @@ L'appli est livrée vide : aucun fournisseur, aucune liste.
       séries et films en rangées
 - [x] **Étape 7 : match du Canadien** — horaire de la LNH, chaîne du diffuseur en
       un clic
+- [x] **Étape 8 : tendances** — films et séries populaires cette semaine, seulement
+      ceux que le fournisseur offre
 - [ ] Ensuite : synchro de la reprise
 
 ## Comment la réserve fonctionne
@@ -77,6 +79,13 @@ de l'usager. Elle survit donc à un changement de fournisseur.
 `HomeScreen` se dessine à partir de la copie locale. Les rangées de séries et de
 films montrent la dernière catégorie ouverte dans chaque section. `NowPlaying`
 demande le guide des favoris un à la fois, et jamais pendant la lecture.
+
+## Les tendances
+
+`Trends` lit le classement de la semaine de TMDB avec la clé gratuite de l'usager
+(icône « Tendances » de l'accueil), gardée dans le stockage sécurisé et jamais
+dans le dépôt. `VodCatalog.available` ne retient que les titres de la copie
+locale : même nom, en français ou en anglais, et même année à un an près.
 
 ## Le match du Canadien
 

@@ -6,6 +6,7 @@ import 'catalog/database.dart';
 import 'favorites/library_database.dart';
 import 'hockey/hockey.dart';
 import 'profile/profile_store.dart';
+import 'trends/trends.dart';
 import 'ui/home_screen.dart';
 import 'ui/profile_screen.dart';
 import 'xtream/client.dart';
@@ -43,6 +44,7 @@ class IptvApp extends StatefulWidget {
     this.initialProfile,
     this.createClient = XtreamClient.new,
     this.createHockey = Hockey.new,
+    this.createTrends = Trends.new,
   });
 
   final ProfileStore store;
@@ -51,6 +53,7 @@ class IptvApp extends StatefulWidget {
   final XtreamProfile? initialProfile;
   final XtreamClient Function(XtreamProfile) createClient;
   final Hockey Function() createHockey;
+  final Trends Function() createTrends;
 
   @override
   State<IptvApp> createState() => _IptvAppState();
@@ -101,6 +104,7 @@ class _IptvAppState extends State<IptvApp> {
               catalog: widget.catalog,
               library: widget.library,
               createHockey: widget.createHockey,
+              createTrends: widget.createTrends,
               onEditProfile: () => setState(() => _editing = true),
             ),
     );

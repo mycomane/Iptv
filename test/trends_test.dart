@@ -1,0 +1,174 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/drift.dart' show DatabaseConnection;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:iptv/catalog/catalog.dart';
+import 'package:iptv/catalog/database.dart';
+import 'package:iptv/trends/trend.dart';
+import 'package:iptv/trends/trends.dart';
+import 'package:iptv/vod/models.dart';
+import 'package:iptv/xtream/models.dart';
+
+class _MemoryKey implements TrendsKey {
+  String? key;
+
+  @override
+  Future<String?> load() async => key;
+
+  @override
+  Future<void> save(String? key) async => this.key = key;
+}
+
+void main() {
+  final good = 'a1' * 16;
+  late Directory dir;
+  late _MemoryKey store;
+  late DateTime now;
+  late int calls;
+  late bool broken;
+
+  setUp(() {
+    dir = Directory.systemTemp.createTempSync('trends');
+    store = _MemoryKey();
+    now = DateTime(2026, 12, 26);
+    calls = 0;
+    broken = false;
+  });
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  Trends open() => Trends(
+    httpClient: MockClient((request) async {
+      calls++;
+      final query = request.url.queryParameters;
+      if (query['api_key'] != good) return http.Response('{}', 401);
+      if (broken) return http.Response('', 500);
+      final french = query['language'] == 'fr-CA';
+      final page = int.parse(query['page']!);
+      final movie = request.url.path == '/3/trending/movie/week';
+      return http.Response.bytes(
+        utf8.encode(
+          jsonEncode({
+            'results': [
+              if (movie)
+                {
+                  'id': page,
+                  'title': french ? 'Le Film $page' : 'The Movie $page',
+                  'original_title': 'The Movie $page',
+                  'release_date': '2026-12-01',
+                }
+              else
+                {
+                  'id': page,
+                  'name': french ? 'Eshref Tek' : 'Dreams of Eshref',
+                  'original_name': 'Eşref Rüya',
+                  'first_air_date': '',
+                },
+            ],
+          }),
+        ),
+        200,
+      );
+    }),
+    file: () async => File('${dir.path}/trends.json'),
+    store: store,
+    clock: () => now,
+  );
+
+  test('sans clé rien, mauvaise clé refusée, bonne clé gardée', () async {
+    final trends = open();
+    await trends.refreshIfOld();
+    expect(calls, 0);
+    expect(await trends.use('abc'), contains('32'));
+    expect(await trends.use('b2' * 16), contains('refuse'));
+    expect(store.key, isNull);
+    expect(await trends.use(good), isNull);
+    expect(store.key, good);
+    expect(trends.of(TitleKind.movie).map((t) => t.id), [1, 2, 3, 4, 5]);
+    expect(trends.of(TitleKind.movie).first.names, [
+      'Le Film 1',
+      'The Movie 1',
+    ]);
+    expect(trends.of(TitleKind.series).first.names, [
+      'Eshref Tek',
+      'Eşref Rüya',
+      'Dreams of Eshref',
+    ]);
+    trends.dispose();
+
+    // Relu sans rien demander, puis gardé si TMDB tombe.
+    final before = calls;
+    final reopened = open();
+    await reopened.refreshIfOld();
+    expect(calls, before);
+    now = now.add(const Duration(hours: 13));
+    broken = true;
+    await reopened.refreshIfOld();
+    expect(calls, greaterThan(before));
+    expect(reopened.of(TitleKind.movie), hasLength(5));
+    await reopened.forget();
+    expect(reopened.of(TitleKind.movie), isEmpty);
+    expect(store.key, isNull);
+    reopened.dispose();
+  });
+
+  test('seulement les titres offerts, avec leurs versions', () async {
+    final catalog = Catalog(
+      CatalogDatabase(
+        DatabaseConnection(
+          NativeDatabase.memory(),
+          closeStreamsSynchronously: true,
+        ),
+      ),
+    );
+    var id = 0;
+    VodTitle title(String name, {String? year, int added = 0}) => VodTitle(
+      kind: TitleKind.movie,
+      id: ++id,
+      name: name,
+      categoryId: '1',
+      year: year,
+      added: added,
+    );
+    int at(int year) => DateTime(year).millisecondsSinceEpoch ~/ 1000;
+    await catalog.vod.replace(
+      TitleKind.movie,
+      const [LiveCategory(id: '1', name: 'Films')],
+      [
+        title('EN - Dune: Part Three (2026)'),
+        title('FR - Dune : Troisième partie 4K - 2026 MULTI'),
+        title('EN - Dune: Part Three (2026)'),
+        title('EN - Dune: Part Three Making Of (2026)'),
+        title('EN - Supergirl (1984)'),
+        title('EN - Supergirl', year: '1984'),
+        title('EN - Supergirl', added: at(2024)),
+        title('EN - Saw: Origins', added: at(2027)),
+      ],
+      DateTime.now(),
+    );
+    Trend trend(int id, List<String> names, DateTime? released) =>
+        Trend(id: id, names: names, released: released);
+    final found = await catalog.vod.available(TitleKind.movie, [
+      trend(1, ['Avengers: Doomsday'], DateTime(2026, 12, 16)),
+      trend(2, ['Saw: Origins'], DateTime(2026, 11)),
+      trend(3, [
+        'Dune : Troisième partie',
+        'Dune: Part Three',
+      ], DateTime(2026, 12, 15)),
+      trend(4, ['Supergirl'], DateTime(2026, 6)),
+      trend(5, ['???'], null),
+    ], limit: 20);
+    expect(found.map((f) => f.name), [
+      'Saw: Origins',
+      'Dune : Troisième partie',
+    ]);
+    expect(found.last.versions.map((v) => v.name), [
+      'FR - Dune : Troisième partie 4K - 2026 MULTI',
+      'EN - Dune: Part Three (2026)',
+    ]);
+    await catalog.close();
+  });
+}

@@ -32,6 +32,43 @@ class TitleActions {
     onLongPress: null,
   );
 
+  Poster trending(BuildContext context, AvailableTrend trend) {
+    final versions = trend.versions;
+    return (
+      title: trend.name,
+      subtitle: versions.length > 1
+          ? '${versions.length} versions'
+          : versions.first.year,
+      image: versions.map((v) => v.poster).nonNulls.firstOrNull,
+      progress: null,
+      onPressed: () => versions.length > 1
+          ? unawaited(_chooseVersion(context, trend))
+          : _open(context, versions.first),
+      onLongPress: null,
+    );
+  }
+
+  Future<void> _chooseVersion(
+    BuildContext context,
+    AvailableTrend trend,
+  ) async {
+    final chosen = await showDialog<VodTitle>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(trend.name),
+        children: [
+          for (final (i, version) in trend.versions.indexed)
+            ListTile(
+              autofocus: i == 0,
+              title: Text(version.name),
+              onTap: () => Navigator.of(context).pop(version),
+            ),
+        ],
+      ),
+    );
+    if (chosen != null && context.mounted) _open(context, chosen);
+  }
+
   Poster started(BuildContext context, Progress progress) {
     final left = progress.duration - progress.position;
     final episode = progress.item.episode?.label;

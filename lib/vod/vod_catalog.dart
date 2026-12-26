@@ -4,8 +4,11 @@ import 'package:drift/drift.dart';
 
 import '../catalog/channel_name.dart';
 import '../catalog/database.dart';
+import '../trends/trend.dart';
 import '../xtream/models.dart';
 import 'models.dart';
+
+typedef AvailableTrend = ({String name, List<VodTitle> versions});
 
 /// Copie locale des films et des séries.
 class VodCatalog {
@@ -68,6 +71,35 @@ class VodCatalog {
         if (ChannelName.parse(r.name).fitsCountry(wanted)) r,
     ];
     return rows.isEmpty ? null : _title(kind, rows.first);
+  }
+
+  /// Les [trends] que la liste contient, dans leur ordre, avec toutes leurs
+  /// versions (langue, qualité).
+  Future<List<AvailableTrend>> available(
+    TitleKind kind,
+    List<Trend> trends, {
+    required int limit,
+  }) async {
+    final load = await _load(kind);
+    final found = <AvailableTrend>[];
+    if (load == null) return found;
+    final used = <int>{};
+    for (final trend in trends) {
+      if (found.length == limit) break;
+      // Un même titre peut être rangé dans plusieurs catégories.
+      final versions = <String, VodTitle>{};
+      for (final base in trend.bases) {
+        for (final row in await _db.titlesStarting(load, base).get()) {
+          final title = _title(kind, row);
+          if (trend.matches(title, base) && used.add(title.id)) {
+            versions.putIfAbsent(title.name, () => title);
+          }
+        }
+      }
+      if (versions.isEmpty) continue;
+      found.add((name: trend.names.first, versions: [...versions.values]));
+    }
+    return found;
   }
 
   Future<SeriesDetails?> seriesSheet(int id) async {

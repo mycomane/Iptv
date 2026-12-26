@@ -68,6 +68,15 @@ titleCount: SELECT COUNT(*) FROM titles WHERE load = :load;
 
 titlesNamed: SELECT * FROM titles WHERE load = :load AND base_name = :base;
 
+-- « titre », ou « titre » suivi d'autres mots.
+titlesStarting:
+  SELECT * FROM titles
+  WHERE load = :load AND (
+    base_name = :base
+    OR (base_name > :base || ' ' AND base_name < :base || '!')
+  )
+  ORDER BY added DESC, number;
+
 searchTitles:
   SELECT titles.* FROM title_search
   INNER JOIN titles ON titles.number = title_search.rowid

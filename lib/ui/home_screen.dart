@@ -11,8 +11,10 @@ import '../favorites/library_database.dart';
 import '../favorites/now_playing.dart';
 import '../hockey/hockey.dart';
 import '../playback/journal.dart';
+import '../trends/trends.dart';
 import '../version.dart';
 import '../vod/models.dart';
+import '../vod/vod_catalog.dart';
 import '../vod/vod_sync.dart';
 import '../vod/watching.dart';
 import '../xtream/client.dart';
@@ -24,6 +26,7 @@ import 'panes.dart';
 import 'poster_grid.dart';
 import 'search_screen.dart';
 import 'title_actions.dart';
+import 'trends_screen.dart';
 import 'vod_screen.dart';
 
 typedef _TitleRow = ({String category, List<VodTitle> titles});
@@ -38,6 +41,7 @@ class HomeScreen extends StatefulWidget {
     required this.library,
     required this.onEditProfile,
     this.createHockey = Hockey.new,
+    this.createTrends = Trends.new,
   });
 
   final XtreamClient client;
@@ -45,6 +49,7 @@ class HomeScreen extends StatefulWidget {
   final LibraryDatabase library;
   final VoidCallback onEditProfile;
   final Hockey Function() createHockey;
+  final Trends Function() createTrends;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -61,6 +66,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   );
   late final _sync = CatalogSync(widget.catalog, widget.client, _favorites);
   late final _hockey = widget.createHockey();
+  late final _trends = widget.createTrends();
   late final _nowPlaying = NowPlaying(widget.client);
   late final _watching = Watching(
     widget.library,
@@ -78,6 +84,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   );
 
   final _rows = <TitleKind, _TitleRow>{};
+  final _trending = <TitleKind, List<AvailableTrend>>{};
   final _shownLists = <TitleKind, DateTime>{};
   final _started = <TitleKind, List<Progress>>{};
   final _progress = <StreamSubscription<List<Progress>>>[];
@@ -100,11 +107,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     _hockey.addListener(() => setState(() {}));
     unawaited(_hockey.refreshIfOld());
+    _trends.addListener(() {
+      for (final kind in _sections.keys) {
+        unawaited(_loadTrending(kind));
+      }
+    });
+    unawaited(_trends.refreshIfOld());
     _minute = Timer.periodic(const Duration(minutes: 1), (_) {
       if (!_visible) return;
       // L'heure avance : émission en cours, match qui approche.
       setState(() {});
       unawaited(_hockey.refreshIfOld());
+      unawaited(_trends.refreshIfOld());
       _loadGuide();
     });
     unawaited(_sync.refreshIfOld());
@@ -123,6 +137,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     _nowPlaying.dispose();
     _hockey.dispose();
+    _trends.dispose();
     _favorites.dispose();
     widget.client.close();
     super.dispose();
@@ -164,6 +179,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (at == null || at == _shownLists[sync.kind]) return;
     _shownLists[sync.kind] = at;
     unawaited(_loadRow(sync.kind));
+    unawaited(_loadTrending(sync.kind));
   }
 
   /// La dernière catégorie ouverte dans la section, sinon la première.
@@ -178,6 +194,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final titles = await catalog.titles(kind, category, limit: _rowLength);
     if (!mounted) return;
     setState(() => _rows[kind] = (category: category.name, titles: titles));
+  }
+
+  /// Les tendances, moins ce que le fournisseur n'offre pas.
+  Future<void> _loadTrending(TitleKind kind) async {
+    final trends = _trends.of(kind);
+    final found = await widget.catalog.vod.available(
+      kind,
+      trends,
+      limit: _rowLength,
+    );
+    // Un classement plus récent est arrivé entre-temps.
+    if (!mounted || !identical(trends, _trends.of(kind))) return;
+    setState(() => _trending[kind] = found);
   }
 
   Future<void> _push(Widget screen) async {
@@ -315,6 +344,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               () => _push(JournalScreen(journal: Journal.instance)),
             ),
             HeaderAction(
+              Icons.trending_up,
+              'Tendances',
+              () => _push(TrendsScreen(trends: _trends)),
+            ),
+            HeaderAction(
               Icons.settings,
               'Modifier le profil',
               widget.onEditProfile,
@@ -410,6 +444,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     kind == _firstStarted,
               ),
           for (final kind in _sections.keys)
+            if (_trending[kind] case final found? when found.isNotEmpty)
+              _posters('${_name(kind)} · Tendances de la semaine', [
+                for (final t in found)
+                  ('${t.versions.first.id}', _actions.trending(context, t)),
+              ]),
+          for (final kind in _sections.keys)
             if (_rows[kind] case final row?)
               _posters('${_name(kind)} · ${row.category}', [
                 for (final t in row.titles)
@@ -423,6 +463,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   'Mise à jour de la liste…'
                 else if (_sync.refreshedAt case final at?)
                   '${grouped(_sync.channelCount)} chaînes · ${ageOf(at)}',
+                if (_trends.enabled) 'Tendances : TMDB',
                 'Version $appVersion',
               ].join(' · '),
               style: texts.bodySmall,

@@ -2698,6 +2698,14 @@ abstract class _$CatalogDatabase extends GeneratedDatabase {
     ).asyncMap(this.titles.mapFromRow);
   }
 
+  Selectable<TitleRow> titlesStarting(int load, String base) {
+    return customSelect(
+      'SELECT * FROM titles WHERE load = ?1 AND (base_name = ?2 OR (base_name > ?2 || \' \' AND base_name < ?2 || \'!\')) ORDER BY added DESC, number',
+      variables: [Variable<int>(load), Variable<String>(base)],
+      readsFrom: {this.titles},
+    ).asyncMap(this.titles.mapFromRow);
+  }
+
   Selectable<TitleRow> searchTitles(
     String query,
     int load,

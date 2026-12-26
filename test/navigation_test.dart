@@ -12,6 +12,8 @@ import 'package:iptv/favorites/library_database.dart';
 import 'package:iptv/hockey/hockey.dart';
 import 'package:iptv/main.dart';
 import 'package:iptv/profile/profile_store.dart';
+import 'package:iptv/trends/trends.dart';
+import 'package:iptv/ui/movie_screen.dart';
 import 'package:iptv/ui/home_screen.dart';
 import 'package:iptv/version.dart';
 import 'package:iptv/vod/models.dart';
@@ -494,4 +496,74 @@ void main() {
     await press(tester, LogicalKeyboardKey.select);
     expect(find.byType(TextField), findsOneWidget);
   });
+
+  testWidgets('tendances : la clé, la rangée, le choix de la version', (
+    tester,
+  ) async {
+    tvScreen(tester);
+    const versions = ['FR - Le Grand Film (2026)', 'EN - Le Grand Film (2026)'];
+    await tester.runAsync(
+      () => catalog.vod.replace(
+        TitleKind.movie,
+        const [LiveCategory(id: '1', name: 'Films')],
+        [
+          for (final (i, name) in versions.indexed)
+            VodTitle(
+              kind: TitleKind.movie,
+              id: 900 + i,
+              name: name,
+              categoryId: '1',
+            ),
+        ],
+        DateTime.now(),
+      ),
+    );
+    await tester.pumpWidget(
+      IptvApp(
+        store: _MemoryStore(),
+        catalog: catalog,
+        library: library,
+        initialProfile: profile,
+        createClient: _FakeClient.new,
+        createTrends: () => Trends(
+          httpClient: MockClient(
+            (request) async => http.Response(
+              '{"results": [{"id": 1, "title": "Absent",'
+              '"release_date": "2026-12-01"}, {"id": 2,'
+              '"title": "Le Grand Film", "release_date": "2026-12-01"}]}',
+              200,
+            ),
+          ),
+          file: () async => throw const FileSystemException(),
+          store: _MemoryTrendsKey(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Tendances de la semaine'), findsNothing);
+    await tester.tap(find.byIcon(Icons.trending_up));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'a1' * 16);
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Films · Tendances de la semaine'), findsOneWidget);
+    expect(find.text('Absent'), findsNothing);
+    await tester.ensureVisible(find.text('2 versions'));
+    await tester.tap(find.text('2 versions'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SimpleDialog), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    await press(tester, LogicalKeyboardKey.select);
+    expect(find.byType(MovieScreen), findsOneWidget);
+  });
+}
+
+class _MemoryTrendsKey implements TrendsKey {
+  String? _key;
+
+  @override
+  Future<String?> load() async => _key;
+
+  @override
+  Future<void> save(String? key) async => _key = key;
 }
