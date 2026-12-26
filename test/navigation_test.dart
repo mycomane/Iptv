@@ -8,6 +8,7 @@ import 'package:iptv/favorites/library_database.dart';
 import 'package:iptv/main.dart';
 import 'package:iptv/profile/profile_store.dart';
 import 'package:iptv/ui/live_screen.dart';
+import 'package:iptv/version.dart';
 import 'package:iptv/vod/models.dart';
 import 'package:iptv/vod/watching.dart';
 import 'package:iptv/xtream/client.dart';
@@ -355,6 +356,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.text('Version $appVersion'), findsOneWidget);
     await press(tester, LogicalKeyboardKey.arrowUp);
     await press(tester, LogicalKeyboardKey.arrowUp);
     expect(_focusedText(tester), 'Séries');

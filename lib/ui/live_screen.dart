@@ -12,6 +12,7 @@ import '../vod/vod_sync.dart';
 import '../vod/watching.dart';
 import '../xtream/client.dart';
 import '../xtream/models.dart';
+import '../version.dart';
 import 'channel_tile.dart';
 import 'favorites_list.dart';
 import 'focus_tile.dart';
@@ -172,6 +173,7 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
     builder: (context, _) => Pane(
       title: 'En direct',
       status: _status(),
+      footer: 'Version $appVersion',
       actions: [
         HeaderAction(Icons.search, 'Chercher', _search),
         HeaderAction(Icons.refresh, 'Mettre la liste à jour', _sync.refresh),

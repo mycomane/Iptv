@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../profile/profile_store.dart';
 import '../xtream/client.dart';
 import '../xtream/models.dart';
+import '../version.dart';
 
 /// Saisie des accès Xtream. Vérifie la connexion avant d'enregistrer.
 class ProfileScreen extends StatefulWidget {
@@ -154,6 +155,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           onPressed: cancel,
                           child: const Text('Annuler'),
                         ),
+                      Text(
+                        'Version $appVersion',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall,
+                      ),
                     ],
                   ),
                 ),

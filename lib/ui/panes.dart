@@ -168,6 +168,7 @@ class Pane extends StatelessWidget {
     required this.body,
     this.status,
     this.leading,
+    this.footer,
     this.actions = const [],
   });
 
@@ -175,6 +176,9 @@ class Pane extends StatelessWidget {
   final Widget body;
   final String? status;
   final Widget? leading;
+
+  /// Petite ligne toujours visible, tout en bas.
+  final String? footer;
   final List<Widget> actions;
 
   @override
@@ -208,6 +212,11 @@ class Pane extends StatelessWidget {
             ),
           ),
           Expanded(child: body),
+          if (footer case final footer?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: Text(footer, style: texts.bodySmall),
+            ),
         ],
       ),
     );
