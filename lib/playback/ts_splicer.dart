@@ -1,10 +1,13 @@
 import 'dart:typed_data';
 
+import 'ts_timeline.dart';
+
 /// Recoud un flux MPEG-TS après une reconnexion.
 ///
 /// À la reconnexion, un serveur renvoie souvent des secondes déjà reçues. Sans
 /// tri, l'image recule et mpv perd le compte de sa réserve. On se repère donc
-/// à l'horloge du flux (PCR) pour jeter ce qu'on a déjà.
+/// à l'horloge du flux (PCR) pour jeter ce qu'on a déjà. Ce qui reste passe par
+/// [TsTimeline], qui garde cette horloge continue.
 class TsSplicer {
   static const packetSize = 188;
   static const _sync = 0x47;
@@ -18,6 +21,7 @@ class TsSplicer {
   /// Sans PCR après tant d'octets, on laisse passer le flux tel quel.
   static const _maxSearch = 4 * 1024 * 1024;
 
+  final _timeline = TsTimeline();
   Uint8List _rest = Uint8List(0);
   int? _lastPcr;
   int _packetsSincePcr = 0;
@@ -27,6 +31,7 @@ class TsSplicer {
 
   /// À appeler avant les premiers octets d'une nouvelle connexion.
   void reconnected() {
+    _timeline.reconnected();
     _rest = Uint8List(0);
     _searching = _lastPcr != null;
     _searched = 0;
@@ -46,6 +51,7 @@ class TsSplicer {
         continue;
       }
       if (_keep(data, i)) {
+        _timeline.fix(data, i);
         out.add(Uint8List.sublistView(data, i, i + packetSize));
       }
       i += packetSize;

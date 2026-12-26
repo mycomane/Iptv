@@ -8,9 +8,11 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'live_relay.dart';
 import 'reserve_policy.dart';
 
-/// Façon d'envoyer l'image à l'écran. À comparer sur la vraie télé en 4K.
+/// Façon d'envoyer l'image à l'écran.
 enum VideoOutput {
-  /// Rendu par le processeur graphique : le plus compatible.
+  /// Rendu par le processeur graphique : le plus compatible. Sur Android, la
+  /// puce peut refuser de recopier ses images; le processeur décode alors, trop
+  /// lentement pour le 4K.
   standard('Standard', null, 'auto-safe'),
 
   /// Le décodeur matériel écrit directement à l'écran : le plus léger.
@@ -81,13 +83,14 @@ class LiveSession extends ChangeNotifier {
   Timer? _timer;
   bool _disposed = false;
   bool _reading = false;
-  bool _retriedDecoder = false;
+  int _undecodedTicks = 0;
   StreamSubscription<PlayerLog>? _logs;
   final _clock = Stopwatch();
   final _received = Queue<(Duration, int)>();
 
   static const _surfaceTimeout = Duration(seconds: 3);
   static const _rateWindow = 10;
+  static const _undecodedLimit = 3;
   static final _decoderLog = RegExp(
     'mediacodec|hwdec|codec',
     caseSensitive: false,
@@ -106,6 +109,13 @@ class LiveSession extends ChangeNotifier {
   /// Gels survenus une fois la lecture partie.
   int freezes = 0;
   bool _started = false;
+
+  /// Durée lue par la puce, en affichage direct.
+  int decodedSeconds = 0;
+
+  /// La puce ne décode pas, ou plus : mpv a éteint l'image et jeté la réserve
+  /// d'images, il faut rouvrir la chaîne.
+  bool get undecodable => _undecodedTicks >= _undecodedLimit;
 
   int get reconnections => _relay?.reconnections ?? 0;
 
@@ -149,13 +159,15 @@ class LiveSession extends ChangeNotifier {
     if (text.contains(_decoderLog)) decoderMessage = text;
   }
 
-  /// Si mpv s'est quand même rabattu sur le processeur, on lui redemande la
-  /// puce une fois, maintenant que l'image est à l'écran.
-  Future<void> _retryHardwareDecoding(String current) async {
-    if (!showVideo || _retriedDecoder || !_started || current != 'no') return;
-    _retriedDecoder = true;
-    await _mpv.setProperty('hwdec', 'no');
-    await _mpv.setProperty('hwdec', output.hwdec);
+  /// En affichage direct, l'écran est noir dès que la puce ne décode plus.
+  void _checkDecoder(String decoder) {
+    if (output != VideoOutput.direct || !_started || waiting) return;
+    if (decoder == output.hwdec) {
+      decodedSeconds++;
+      _undecodedTicks = 0;
+    } else {
+      _undecodedTicks++;
+    }
   }
 
   void _onRelayStatus(RelayStatus status, int? code) {
@@ -202,10 +214,13 @@ class LiveSession extends ChangeNotifier {
       if (_disposed) return;
       if (paused && !waiting && _started) freezes++;
       waiting = paused || (!_started && position <= 0);
-      if (!waiting) _started = true;
+      if (!waiting && !_started) {
+        _started = true;
+        await _mpv.setProperty('cache-pause-wait', '${policy.restart}');
+        if (_disposed) return;
+      }
       stats = next;
-      await _retryHardwareDecoding(next.decoder);
-      if (_disposed) return;
+      _checkDecoder(next.decoder);
       notifyListeners();
     } on Object {
       // Le lecteur se ferme pendant la lecture des mesures.

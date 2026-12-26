@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -30,7 +31,11 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   LiveSession? _session;
   int _opening = 0;
-  VideoOutput _output = VideoOutput.standard;
+  static const _stableSeconds = 60;
+  int _chipFailures = 0;
+  VideoOutput _output = defaultTargetPlatform == TargetPlatform.android
+      ? VideoOutput.direct
+      : VideoOutput.standard;
   bool _banner = false;
   bool _details = false;
   bool _paused = false;
@@ -86,6 +91,14 @@ class _PlayerScreenState extends State<PlayerScreen>
         maxBytes: maxBytes,
         output: _output,
       );
+      session.addListener(() {
+        if (!session.undecodable) return;
+        // Pas dans la foulée : on ne peut pas fermer la session pendant
+        // qu'elle avertit ses écouteurs.
+        scheduleMicrotask(() {
+          if (mounted && identical(session, _session)) _recover(session);
+        });
+      });
       setState(() {
         _session = session;
         _paused = false;
@@ -119,7 +132,20 @@ class _PlayerScreenState extends State<PlayerScreen>
     unawaited(_paused ? session.player.pause() : session.player.play());
   }
 
+  /// Une panne passagère de la puce : on rouvre la chaîne telle quelle. Si la
+  /// puce n'y arrive pas, ou retombe aussitôt, on passe à l'affichage standard.
+  void _recover(LiveSession session) {
+    if (session.decodedSeconds >= _stableSeconds) _chipFailures = 0;
+    _chipFailures++;
+    if (session.decodedSeconds > 0 && _chipFailures < 2) {
+      unawaited(_open());
+    } else {
+      _toggleOutput();
+    }
+  }
+
   void _toggleOutput() {
+    _chipFailures = 0;
     _output = _output == VideoOutput.standard
         ? VideoOutput.direct
         : VideoOutput.standard;

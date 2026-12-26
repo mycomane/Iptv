@@ -6,7 +6,7 @@ import 'dart:math';
 /// partie, la réserve ne grossit pas d'elle-même. On lit donc un peu plus
 /// lentement, sans changer la hauteur du son, jusqu'à la cible.
 class ReservePolicy {
-  const ReservePolicy({this.target = 60, this.start = 5});
+  const ReservePolicy({this.target = 60, this.start = 5, this.restart = 15});
 
   static const _mib = 1024 * 1024;
   static const _fillSpeed = 0.95;
@@ -17,8 +17,12 @@ class ReservePolicy {
   /// Réserve visée, en secondes.
   final int target;
 
-  /// Réserve requise pour démarrer ou repartir après un gel, en secondes.
+  /// Réserve requise pour démarrer, en secondes.
   final int start;
+
+  /// Réserve requise pour repartir après un gel : plus haute, sinon la même
+  /// faiblesse du réseau en cause un autre aussitôt.
+  final int restart;
 
   double nextSpeed({required double reserve, required double current}) {
     if (reserve >= target) return 1;

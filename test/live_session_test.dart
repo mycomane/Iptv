@@ -4,6 +4,7 @@
 library;
 
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iptv/playback/live_session.dart';
@@ -24,12 +25,14 @@ String? _missingTool() {
   }
 }
 
-Future<FakeXtreamServer> _server({required int burst}) async {
+Future<FakeXtreamServer> _server({required int burst, int length = 240}) async {
   final dir = Directory.systemTemp.createTempSync('iptv');
   final file = File('${dir.path}/live.ts');
   final result = await Process.run('ffmpeg', [
     ...'-v error -f lavfi -i testsrc=size=320x180:rate=25'.split(' '),
-    ...'-f lavfi -i sine=440 -t 240 -c:v libx264 -preset ultrafast'.split(' '),
+    ...'-f lavfi -i sine=440 -t $length -c:v libx264 -preset ultrafast'.split(
+      ' ',
+    ),
     ...'-g 25 -b:v 200k -maxrate 200k -bufsize 200k'.split(' '),
     ...'-c:a aac -b:a 64k -muxrate 400k -f mpegts'.split(' '),
     file.path,
@@ -94,6 +97,26 @@ void main() {
       skip: missing,
     );
   }
+
+  test('boucle : l’horloge repart à zéro sans vider la réserve', () async {
+    final server = await _server(burst: 12, length: 30);
+    await _seconds(12);
+    final session = await _play(server);
+    var lowest = double.infinity;
+    var highest = 0.0;
+    await _seconds(6);
+    for (var i = 0; i < 50; i++) {
+      await _seconds(1);
+      lowest = min(lowest, session.stats.reserve);
+      highest = max(highest, session.stats.reserve);
+    }
+    printOnFailure('réserve entre $lowest et $highest');
+    expect(session.freezes, 0);
+    expect(lowest, greaterThan(6));
+    expect(highest, lessThan(20));
+    session.dispose();
+    await server.stop();
+  }, skip: missing);
 
   test('rattrapage après 4 s de coupure : l’image ne recule pas', () async {
     final server = await _server(burst: 20);
