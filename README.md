@@ -16,7 +16,9 @@ L'appli est livrée vide : aucun fournisseur, aucune liste.
 - [x] **Étape 5 : films et séries**, avec reprise et épisode suivant
 - [x] **Étape 6 : accueil** — favoris et émission en cours, titres commencés,
       séries et films en rangées
-- [ ] Ensuite : synchro de la reprise, bouton Canadien
+- [x] **Étape 7 : match du Canadien** — horaire de la LNH, chaîne du diffuseur en
+      un clic
+- [ ] Ensuite : synchro de la reprise
 
 ## Comment la réserve fonctionne
 
@@ -75,6 +77,13 @@ de l'usager. Elle survit donc à un changement de fournisseur.
 `HomeScreen` se dessine à partir de la copie locale. Les rangées de séries et de
 films montrent la dernière catégorie ouverte dans chaque section. `NowPlaying`
 demande le guide des favoris un à la fois, et jamais pendant la lecture.
+
+## Le match du Canadien
+
+`Hockey` lit l'horaire public de la LNH (`api-web.nhle.com`), non officiel : le
+dernier reçu reste sur l'appareil, et sans horaire la carte disparaît. Pour
+chaque diffuseur, on cherche la chaîne choisie par l'usager, puis un favori du
+même nom, puis la liste. Un appui long sur la carte change la chaîne.
 
 ## Les favoris
 

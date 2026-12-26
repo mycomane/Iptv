@@ -9,6 +9,7 @@ import '../catalog/catalog_sync.dart';
 import '../favorites/favorites.dart';
 import '../favorites/library_database.dart';
 import '../favorites/now_playing.dart';
+import '../hockey/hockey.dart';
 import '../playback/journal.dart';
 import '../version.dart';
 import '../vod/models.dart';
@@ -16,6 +17,7 @@ import '../vod/vod_sync.dart';
 import '../vod/watching.dart';
 import '../xtream/client.dart';
 import 'favorites_row.dart';
+import 'hockey_card.dart';
 import 'journal_screen.dart';
 import 'live_screen.dart';
 import 'panes.dart';
@@ -35,12 +37,14 @@ class HomeScreen extends StatefulWidget {
     required this.catalog,
     required this.library,
     required this.onEditProfile,
+    this.createHockey = Hockey.new,
   });
 
   final XtreamClient client;
   final Catalog catalog;
   final LibraryDatabase library;
   final VoidCallback onEditProfile;
+  final Hockey Function() createHockey;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -56,6 +60,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     widget.client.profile.server,
   );
   late final _sync = CatalogSync(widget.catalog, widget.client, _favorites);
+  late final _hockey = widget.createHockey();
   late final _nowPlaying = NowPlaying(widget.client);
   late final _watching = Watching(
     widget.library,
@@ -93,7 +98,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       sync.addListener(() => _onSection(sync));
       unawaited(sync.read());
     }
-    _minute = Timer.periodic(const Duration(minutes: 1), (_) => _loadGuide());
+    _hockey.addListener(() => setState(() {}));
+    unawaited(_hockey.refreshIfOld());
+    _minute = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (!_visible) return;
+      // L'heure avance : émission en cours, match qui approche.
+      setState(() {});
+      unawaited(_hockey.refreshIfOld());
+      _loadGuide();
+    });
     unawaited(_sync.refreshIfOld());
   }
 
@@ -109,6 +122,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       sync.dispose();
     }
     _nowPlaying.dispose();
+    _hockey.dispose();
     _favorites.dispose();
     widget.client.close();
     super.dispose();
@@ -349,6 +363,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             Padding(
               padding: _side,
               child: Text('Ancienne liste. $error', style: texts.bodySmall),
+            ),
+          if (_hockey.next case final game?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+              child: HockeyCard(
+                hockey: _hockey,
+                game: game,
+                catalog: widget.catalog,
+                client: widget.client,
+                favorites: _favorites,
+              ),
             ),
           if (_favorites.items.isNotEmpty)
             _HomeRow(

@@ -9,7 +9,7 @@ import '../xtream/models.dart';
 import 'focus_tile.dart';
 import 'player_screen.dart';
 
-void playChannel(
+Future<void> playChannel(
   BuildContext context,
   LiveChannel channel,
   XtreamClient client,

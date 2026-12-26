@@ -1,10 +1,15 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:iptv/catalog/catalog.dart';
 import 'package:iptv/catalog/database.dart';
 import 'package:iptv/favorites/library_database.dart';
+import 'package:iptv/hockey/hockey.dart';
 import 'package:iptv/main.dart';
 import 'package:iptv/profile/profile_store.dart';
 import 'package:iptv/ui/home_screen.dart';
@@ -443,5 +448,50 @@ void main() {
     final row = tester.getRect(find.text('Séries · Drames'));
     expect(row.top, greaterThan(0));
     expect(row.bottom, lessThan(540));
+  });
+
+  testWidgets('match du Canadien : annoncé, puis ouvert ou associé', (
+    tester,
+  ) async {
+    tvScreen(tester);
+    var now = DateTime.now();
+    final start = now.add(const Duration(hours: 5)).toUtc();
+    await tester.pumpWidget(
+      IptvApp(
+        store: _MemoryStore(),
+        catalog: catalog,
+        library: library,
+        initialProfile: profile,
+        createClient: _FakeClient.new,
+        createHockey: () => Hockey(
+          httpClient: MockClient(
+            (_) async => http.Response(
+              '{"games": [{"startTimeUTC": "${start.toIso8601String()}",'
+              '"homeTeam": {"abbrev": "BOS", "commonName": {"default": "Bruins"}},'
+              '"awayTeam": {"abbrev": "MTL"},'
+              '"tvBroadcasts": [{"countryCode": "CA", "network": "TVAS"}]}]}',
+              200,
+            ),
+          ),
+          file: () async => throw const FileSystemException(),
+          clock: () => now,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Bruins – Canadien'), findsOneWidget);
+    expect(find.textContaining(' · TVA Sports'), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(_focusedText(tester), 'Bruins – Canadien');
+    await press(tester, LogicalKeyboardKey.select);
+    expect(find.textContaining('30 minutes avant'), findsOneWidget);
+
+    // À l'heure du match, sans TVA Sports dans la liste : on la choisit.
+    now = start.subtract(const Duration(minutes: 12)).toLocal();
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Dans 12 min · TVA Sports'), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.select);
+    expect(find.byType(TextField), findsOneWidget);
   });
 }
