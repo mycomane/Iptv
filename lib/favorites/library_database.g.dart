@@ -1945,20 +1945,13 @@ abstract class _$LibraryDatabase extends GeneratedDatabase {
   late final ProgressEntries progressEntries = ProgressEntries(this);
   late final HomeCategories homeCategories = HomeCategories(this);
   late final FavoriteEntries favoriteEntries = FavoriteEntries(this);
-  Selectable<ProgressRow> latestProgress(
-    int user,
-    List<String> kinds,
-    int max,
-  ) {
-    var $arrayStartIndex = 3;
-    final expandedkinds = $expandVar($arrayStartIndex, kinds.length);
-    $arrayStartIndex += kinds.length;
+  Selectable<ProgressRow> latestProgress(int user, String kind, int max) {
     return customSelect(
-      'SELECT * FROM progress_entries AS p WHERE p.user_profile_id = ?1 AND p.kind IN ($expandedkinds) AND p.listed AND p.updated_at = (SELECT MAX(q.updated_at) FROM progress_entries AS q WHERE q.user_profile_id = p.user_profile_id AND q.group_key = p.group_key) GROUP BY p.group_key ORDER BY p.updated_at DESC LIMIT ?2',
+      'SELECT * FROM progress_entries AS p WHERE p.user_profile_id = ?1 AND p.kind = ?2 AND p.listed AND p.updated_at = (SELECT MAX(q.updated_at) FROM progress_entries AS q WHERE q.user_profile_id = p.user_profile_id AND q.group_key = p.group_key) GROUP BY p.group_key ORDER BY p.updated_at DESC LIMIT ?3',
       variables: [
         Variable<int>(user),
+        Variable<String>(kind),
         Variable<int>(max),
-        for (var $ in kinds) Variable<String>($),
       ],
       readsFrom: {this.progressEntries},
     ).asyncMap(this.progressEntries.mapFromRow);

@@ -78,11 +78,8 @@ class Watching {
 
   /// À continuer, le plus récent d'abord. Après un épisode terminé, c'est le
   /// suivant qui est proposé.
-  /// Sans [kind], films et séries ensemble.
-  Stream<List<Progress>> continuing([TitleKind? kind]) => _db
-      .latestProgress(_user, [
-        for (final k in kind == null ? TitleKind.values : [kind]) k.name,
-      ], _maxListed)
+  Stream<List<Progress>> continuing(TitleKind kind) => _db
+      .latestProgress(_user, kind.name, _maxListed)
       .watch()
       .asyncMap(
         (rows) async => [

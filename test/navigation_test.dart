@@ -362,6 +362,13 @@ void main() {
       const Duration(minutes: 10),
       const Duration(minutes: 40),
     );
+    await Watching(library, catalog.vod, profile.server).save(
+      VodItem(
+        const VodTitle(kind: TitleKind.movie, id: 7, name: 'EN - Un film'),
+      ),
+      const Duration(minutes: 10),
+      const Duration(minutes: 90),
+    );
     await tester.pumpWidget(
       IptvApp(
         store: _MemoryStore(),
@@ -372,10 +379,13 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.text('Continuer à regarder · Séries'), findsOneWidget);
+    expect(find.text('Continuer à regarder · Films'), findsOneWidget);
+    expect(find.text('Un film'), findsWidgets);
     expect(find.textContaining('Version $appVersion'), findsOneWidget);
     // L'accueil s'ouvre sur ce qu'on regardait.
     expect(_focusedText(tester), 'Titre 1');
-    expect(find.text('S1 É2 · Reste 30 min'), findsOneWidget);
+    expect(find.text('S1 É2 · 30 min'), findsOneWidget);
     await press(tester, LogicalKeyboardKey.arrowRight);
     expect(_focusedText(tester), 'Titre 1');
     await press(tester, LogicalKeyboardKey.arrowUp);
@@ -383,7 +393,7 @@ void main() {
     await press(tester, LogicalKeyboardKey.arrowRight);
     expect(_focusedText(tester), 'Séries');
     await press(tester, LogicalKeyboardKey.select);
-    expect(find.text('S1 É2 · Reste 30 min'), findsOneWidget);
+    expect(find.text('S1 É2 · 30 min'), findsOneWidget);
     expect(_focusedText(tester), 'Titre 1');
 
     await press(tester, LogicalKeyboardKey.arrowLeft);
@@ -419,14 +429,15 @@ void main() {
     expect(find.text('Titre 4'), findsWidgets);
 
     // La section ouverte laisse sa rangée à l'accueil.
-    while (find.text('Continuer à regarder').evaluate().length > 1 ||
-        find.byType(HomeScreen).evaluate().isEmpty) {
+    for (var i = 0; i < 4 && find.text('Chaînes').evaluate().isEmpty; i++) {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
     }
     expect(find.text('Séries · Drames'), findsOneWidget);
     expect(_focusedText(tester), 'Séries');
     await press(tester, LogicalKeyboardKey.arrowDown);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(_focusedText(tester), 'Un film');
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(_focusedText(tester), startsWith('Titre '));
     final row = tester.getRect(find.text('Séries · Drames'));

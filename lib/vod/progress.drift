@@ -29,7 +29,7 @@ CREATE TABLE progress_entries (
 
 latestProgress:
   SELECT * FROM progress_entries AS p
-  WHERE p.user_profile_id = :user AND p.kind IN :kinds AND p.listed
+  WHERE p.user_profile_id = :user AND p.kind = :kind AND p.listed
     AND p.updated_at = (
       SELECT MAX(q.updated_at) FROM progress_entries AS q
       WHERE q.user_profile_id = p.user_profile_id AND q.group_key = p.group_key

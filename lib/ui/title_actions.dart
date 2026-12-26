@@ -36,10 +36,13 @@ class TitleActions {
     final left = progress.duration - progress.position;
     final episode = progress.item.episode?.label;
     final rest = progress.duration > Duration.zero && !progress.finished
-        ? 'Reste ${spoken(left)}'
+        // La barre de progression dit le reste.
+        ? episode == null
+              ? 'Reste ${spoken(left)}'
+              : spoken(left)
         : null;
     return (
-      title: progress.item.title.name,
+      title: _short(progress.item.title.name),
       subtitle: [?episode, ?rest].join(' · '),
       image: progress.item.title.poster,
       progress: rest == null ? null : progress.share,
@@ -50,6 +53,10 @@ class TitleActions {
       },
     );
   }
+
+  /// « EN - Titre » : ici, on sait déjà quelle version on regarde.
+  static String _short(String name) =>
+      name.replaceFirst(RegExp(r'^[A-Z0-9+]{2,5}\s*[-|:]\s+(?=\S)'), '');
 
   void _open(BuildContext context, VodTitle title) => _push(
     context,

@@ -64,7 +64,7 @@ class PosterTile extends StatelessWidget {
   const PosterTile(this.poster, {super.key, this.autofocus = false});
 
   /// Pour les rangées de l'accueil.
-  static const size = Size(118, 118 * 1.5 + PosterGrid._textHeight);
+  static const size = Size(132, 132 * 1.5 + PosterGrid._textHeight);
 
   final Poster poster;
   final bool autofocus;

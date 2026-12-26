@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -73,8 +74,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   final _rows = <TitleKind, _TitleRow>{};
   final _shownLists = <TitleKind, DateTime>{};
-  List<Progress>? _started;
-  late final StreamSubscription<List<Progress>> _progress;
+  final _started = <TitleKind, List<Progress>>{};
+  final _progress = <StreamSubscription<List<Progress>>>[];
   late final Timer _minute;
   bool _awake = true;
 
@@ -83,10 +84,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _favorites.addListener(_onFavorites);
-    _progress = _watching.continuing().listen(
-      (started) => setState(() => _started = started),
-    );
-    for (final sync in _sections.values) {
+    for (final MapEntry(key: kind, value: sync) in _sections.entries) {
+      _progress.add(
+        _watching
+            .continuing(kind)
+            .listen((started) => setState(() => _started[kind] = started)),
+      );
       sync.addListener(() => _onSection(sync));
       unawaited(sync.read());
     }
@@ -98,7 +101,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _minute.cancel();
-    unawaited(_progress.cancel());
+    for (final subscription in _progress) {
+      unawaited(subscription.cancel());
+    }
     _sync.dispose();
     for (final sync in _sections.values) {
       sync.dispose();
@@ -181,37 +186,77 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: ListenableBuilder(
-        listenable: _sync,
-        builder: (context, _) => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _bar(),
-            Expanded(
-              child: _sync.hasCatalog
-                  ? _content()
-                  : _sync.ready
-                  ? FirstLoad(
-                      message:
-                          'Je copie la liste des chaînes sur cet appareil. '
-                          'C’est long seulement la première fois.',
-                      error: _sync.error,
-                      onRetry: _sync.refresh,
-                    )
-                  : const SizedBox.shrink(),
-            ),
-          ],
+    body: Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: _onKey,
+      child: SafeArea(
+        child: ListenableBuilder(
+          listenable: _sync,
+          builder: (context, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _bar(),
+              Expanded(
+                child: _sync.hasCatalog
+                    ? _content()
+                    : _sync.ready
+                    ? FirstLoad(
+                        message:
+                            'Je copie la liste des chaînes sur cet appareil. '
+                            'C’est long seulement la première fois.',
+                        error: _sync.error,
+                        onRetry: _sync.refresh,
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
         ),
       ),
     ),
   );
 
+  /// Haut et bas passent à la rangée voisine. Laissé à lui-même, Flutter saute
+  /// par-dessus une rangée trop courte pour se trouver en face.
+  static KeyEventResult _onKey(FocusNode screen, KeyEvent event) {
+    final down = event.logicalKey == LogicalKeyboardKey.arrowDown;
+    final up = event.logicalKey == LogicalKeyboardKey.arrowUp;
+    final from = FocusManager.instance.primaryFocus?.rect;
+    if (event is KeyUpEvent || !(down || up) || from == null) {
+      return KeyEventResult.ignored;
+    }
+    double gap(FocusNode n) =>
+        down ? n.rect.top - from.bottom : from.top - n.rect.bottom;
+    double aside(FocusNode n) => (n.rect.center.dx - from.center.dx).abs();
+    final beyond = screen.traversalDescendants.where((n) => gap(n) >= 0);
+    if (beyond.isEmpty) return KeyEventResult.handled;
+    final nearest = beyond.map(gap).reduce(min);
+    final next = beyond
+        .where((n) => gap(n) < nearest + 20)
+        .reduce((a, b) => aside(b) < aside(a) ? b : a);
+    FocusTraversalPolicy.defaultTraversalRequestFocusCallback(
+      next,
+      alignmentPolicy: down
+          ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+          : ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+    );
+    return KeyEventResult.handled;
+  }
+
+  /// Première rangée « Continuer à regarder » qui n'est pas vide.
+  TitleKind? get _firstStarted =>
+      _sections.keys.where((k) => _started[k]?.isNotEmpty ?? false).firstOrNull;
+
+  static String _name(TitleKind kind) =>
+      kind == TitleKind.series ? 'Séries' : 'Films';
+
   Widget _bar() {
     final nothingBelow =
         _favorites.ready &&
         _favorites.items.isEmpty &&
-        (_started?.isEmpty ?? false);
+        _started.length == _sections.length &&
+        _firstStarted == null;
     return FocusTraversalGroup(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 4),
@@ -294,7 +339,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _content() {
-    final started = _started ?? const [];
     final texts = Theme.of(context).textTheme;
     return SingleChildScrollView(
       padding: const EdgeInsets.only(bottom: 16),
@@ -326,21 +370,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 'chaîne pour l’ajouter ici.',
               ),
             ),
-          if (started.isNotEmpty)
-            _posters('Continuer à regarder', [
-              for (final p in started.take(_rowLength))
-                (p.item.groupKey, _actions.started(context, p)),
-            ], autofocus: _favorites.ready && _favorites.items.isEmpty),
+          for (final kind in _sections.keys)
+            if (_started[kind] case final started? when started.isNotEmpty)
+              _posters(
+                'Continuer à regarder · ${_name(kind)}',
+                [
+                  for (final p in started.take(_rowLength))
+                    (p.item.groupKey, _actions.started(context, p)),
+                ],
+                autofocus:
+                    _favorites.ready &&
+                    _favorites.items.isEmpty &&
+                    _started.length == _sections.length &&
+                    kind == _firstStarted,
+              ),
           for (final kind in _sections.keys)
             if (_rows[kind] case final row?)
-              _posters(
-                '${kind == TitleKind.series ? 'Séries' : 'Films'} · '
-                '${row.category}',
-                [
-                  for (final t in row.titles)
-                    ('${t.id}', _actions.poster(context, t)),
-                ],
-              ),
+              _posters('${_name(kind)} · ${row.category}', [
+                for (final t in row.titles)
+                  ('${t.id}', _actions.poster(context, t)),
+              ]),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
             child: Text(
