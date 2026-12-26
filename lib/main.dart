@@ -5,7 +5,7 @@ import 'catalog/catalog.dart';
 import 'catalog/database.dart';
 import 'favorites/library_database.dart';
 import 'profile/profile_store.dart';
-import 'ui/live_screen.dart';
+import 'ui/home_screen.dart';
 import 'ui/profile_screen.dart';
 import 'xtream/client.dart';
 import 'xtream/models.dart';
@@ -92,7 +92,7 @@ class _IptvAppState extends State<IptvApp> {
                   : () => setState(() => _editing = false),
               onSaved: _onSaved,
             )
-          : LiveScreen(
+          : HomeScreen(
               key: ObjectKey(profile),
               client: widget.createClient(profile),
               catalog: widget.catalog,

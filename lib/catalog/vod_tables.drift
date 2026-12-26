@@ -61,7 +61,8 @@ usedTitleCategories:
 titlesIn:
   SELECT * FROM titles
   WHERE load = :load AND category_id = :category
-  ORDER BY added DESC, number;
+  ORDER BY added DESC, number
+  LIMIT :max;
 
 titleCount: SELECT COUNT(*) FROM titles WHERE load = :load;
 

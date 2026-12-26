@@ -78,8 +78,11 @@ class Watching {
 
   /// À continuer, le plus récent d'abord. Après un épisode terminé, c'est le
   /// suivant qui est proposé.
-  Stream<List<Progress>> continuing(TitleKind kind) => _db
-      .latestProgress(_user, kind.name, _maxListed)
+  /// Sans [kind], films et séries ensemble.
+  Stream<List<Progress>> continuing([TitleKind? kind]) => _db
+      .latestProgress(_user, [
+        for (final k in kind == null ? TitleKind.values : [kind]) k.name,
+      ], _maxListed)
       .watch()
       .asyncMap(
         (rows) async => [
@@ -147,6 +150,20 @@ class Watching {
           ),
         );
   }
+
+  /// Nom de la dernière catégorie ouverte, montrée à l'accueil.
+  Future<String?> homeCategory(TitleKind kind) =>
+      _db.homeCategory(_user, kind.name).getSingleOrNull();
+
+  Future<void> setHomeCategory(TitleKind kind, String category) => _db
+      .into(_db.homeCategories)
+      .insertOnConflictUpdate(
+        HomeCategoriesCompanion.insert(
+          userProfileId: const Value(_user),
+          kind: kind.name,
+          category: category,
+        ),
+      );
 
   /// Retire de « Continuer à regarder », sans oublier la progression.
   Future<void> remove(VodItem item) => _db.unlist(_user, item.groupKey);

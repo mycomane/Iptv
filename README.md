@@ -14,7 +14,9 @@ L'appli est livrée vide : aucun fournisseur, aucune liste.
 - [x] **Étape 4 : bascule de qualité** quand la connexion faiblit, et journal des
       gels
 - [x] **Étape 5 : films et séries**, avec reprise et épisode suivant
-- [ ] Ensuite : accueil, synchro de la reprise, bouton Canadien
+- [x] **Étape 6 : accueil** — favoris et émission en cours, titres commencés,
+      séries et films en rangées
+- [ ] Ensuite : synchro de la reprise, bouton Canadien
 
 ## Comment la réserve fonctionne
 
@@ -67,6 +69,12 @@ Quand la connexion est plus lente que la vidéo, `FilePolicy` refait jusqu'à
 
 `Watching` retient la position par nom de titre, saison et épisode, dans la base
 de l'usager. Elle survit donc à un changement de fournisseur.
+
+## L'accueil
+
+`HomeScreen` se dessine à partir de la copie locale. Les rangées de séries et de
+films montrent la dernière catégorie ouverte dans chaque section. `NowPlaying`
+demande le guide des favoris un à la fois, et jamais pendant la lecture.
 
 ## Les favoris
 

@@ -50,7 +50,7 @@ class PosterGrid extends StatelessWidget {
         ),
         itemCount: count,
         itemBuilder: (_, i) {
-          final tile = _PosterTile(poster(i), autofocus: autofocus && i == 0);
+          final tile = PosterTile(poster(i), autofocus: autofocus && i == 0);
           return i % columns == 0
               ? BackToOpened(opened: opened, child: tile)
               : tile;
@@ -60,8 +60,11 @@ class PosterGrid extends StatelessWidget {
   );
 }
 
-class _PosterTile extends StatelessWidget {
-  const _PosterTile(this.poster, {required this.autofocus});
+class PosterTile extends StatelessWidget {
+  const PosterTile(this.poster, {super.key, this.autofocus = false});
+
+  /// Pour les rangées de l'accueil.
+  static const size = Size(118, 118 * 1.5 + PosterGrid._textHeight);
 
   final Poster poster;
   final bool autofocus;

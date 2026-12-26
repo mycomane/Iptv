@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import '../vod/models.dart';
 import 'models.dart';
+import 'program.dart';
 
 /// Erreur à montrer telle quelle. Le message ne contient jamais l'adresse de
 /// la requête, puisqu'elle porte le nom d'utilisateur et le mot de passe.
@@ -73,6 +74,23 @@ class XtreamClient {
   Future<Object?> seriesSheet(int id) async => _decode(
     await _call({'action': 'get_series_info', 'series_id': '$id'}, _timeout),
   );
+
+  /// Les prochaines émissions d'une chaîne.
+  Future<List<Program>> shortGuide(int streamId) async {
+    final json = _decode(
+      await _call({
+        'action': 'get_short_epg',
+        'stream_id': '$streamId',
+        'limit': '6',
+      }, _timeout),
+    );
+    final list = json is Map<String, dynamic> ? json['epg_listings'] : null;
+    return [
+      if (list is List)
+        for (final item in list.whereType<Map<String, dynamic>>())
+          ?Program.fromJson(item),
+    ];
+  }
 
   /// Contient les identifiants : ne jamais l'afficher ni la journaliser.
   Uri movieUri(VodTitle movie) => _uri([

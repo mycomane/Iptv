@@ -64,6 +64,9 @@ class FakeXtreamServer {
     return fake;
   }
 
+  static int get _hour =>
+      DateTime.now().millisecondsSinceEpoch ~/ 3600000 * 3600;
+
   Future<void> stop() => _server.close(force: true);
 
   void outage(String mode, int seconds) {
@@ -192,6 +195,18 @@ class FakeXtreamServer {
         {'category_id': '1', 'category_name': 'Sports', 'parent_id': 0},
         {'category_id': 2, 'category_name': 'Nouvelles', 'parent_id': 0},
       ],
+      'get_short_epg' => {
+        'epg_listings': [
+          for (var i = 0; i < 6; i++)
+            {
+              'title': base64.encode(
+                utf8.encode('Émission ${q['stream_id']}-$i'),
+              ),
+              'start_timestamp': '${_hour + i * 3600}',
+              'stop_timestamp': '${_hour + (i + 1) * 3600}',
+            },
+        ],
+      },
       'get_live_streams' => [
         {
           'num': 1,

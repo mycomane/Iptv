@@ -1064,6 +1064,283 @@ class ProgressEntriesCompanion extends UpdateCompanion<ProgressRow> {
   }
 }
 
+class HomeCategories extends Table
+    with TableInfo<HomeCategories, HomeCategoryRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  HomeCategories(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _userProfileIdMeta = const VerificationMeta(
+    'userProfileId',
+  );
+  late final GeneratedColumn<int> userProfileId = GeneratedColumn<int>(
+    'user_profile_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 1',
+    defaultValue: const CustomExpression('1'),
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _categoryMeta = const VerificationMeta(
+    'category',
+  );
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+    'category',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [userProfileId, kind, category];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'home_categories';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HomeCategoryRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('user_profile_id')) {
+      context.handle(
+        _userProfileIdMeta,
+        userProfileId.isAcceptableOrUnknown(
+          data['user_profile_id']!,
+          _userProfileIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('category')) {
+      context.handle(
+        _categoryMeta,
+        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_categoryMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {userProfileId, kind};
+  @override
+  HomeCategoryRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HomeCategoryRow(
+      userProfileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_profile_id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      category: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category'],
+      )!,
+    );
+  }
+
+  @override
+  HomeCategories createAlias(String alias) {
+    return HomeCategories(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY (user_profile_id, kind)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class HomeCategoryRow extends DataClass implements Insertable<HomeCategoryRow> {
+  final int userProfileId;
+  final String kind;
+  final String category;
+  const HomeCategoryRow({
+    required this.userProfileId,
+    required this.kind,
+    required this.category,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['user_profile_id'] = Variable<int>(userProfileId);
+    map['kind'] = Variable<String>(kind);
+    map['category'] = Variable<String>(category);
+    return map;
+  }
+
+  HomeCategoriesCompanion toCompanion(bool nullToAbsent) {
+    return HomeCategoriesCompanion(
+      userProfileId: Value(userProfileId),
+      kind: Value(kind),
+      category: Value(category),
+    );
+  }
+
+  factory HomeCategoryRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HomeCategoryRow(
+      userProfileId: serializer.fromJson<int>(json['user_profile_id']),
+      kind: serializer.fromJson<String>(json['kind']),
+      category: serializer.fromJson<String>(json['category']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'user_profile_id': serializer.toJson<int>(userProfileId),
+      'kind': serializer.toJson<String>(kind),
+      'category': serializer.toJson<String>(category),
+    };
+  }
+
+  HomeCategoryRow copyWith({
+    int? userProfileId,
+    String? kind,
+    String? category,
+  }) => HomeCategoryRow(
+    userProfileId: userProfileId ?? this.userProfileId,
+    kind: kind ?? this.kind,
+    category: category ?? this.category,
+  );
+  HomeCategoryRow copyWithCompanion(HomeCategoriesCompanion data) {
+    return HomeCategoryRow(
+      userProfileId: data.userProfileId.present
+          ? data.userProfileId.value
+          : this.userProfileId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      category: data.category.present ? data.category.value : this.category,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HomeCategoryRow(')
+          ..write('userProfileId: $userProfileId, ')
+          ..write('kind: $kind, ')
+          ..write('category: $category')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(userProfileId, kind, category);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HomeCategoryRow &&
+          other.userProfileId == this.userProfileId &&
+          other.kind == this.kind &&
+          other.category == this.category);
+}
+
+class HomeCategoriesCompanion extends UpdateCompanion<HomeCategoryRow> {
+  final Value<int> userProfileId;
+  final Value<String> kind;
+  final Value<String> category;
+  final Value<int> rowid;
+  const HomeCategoriesCompanion({
+    this.userProfileId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.category = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HomeCategoriesCompanion.insert({
+    this.userProfileId = const Value.absent(),
+    required String kind,
+    required String category,
+    this.rowid = const Value.absent(),
+  }) : kind = Value(kind),
+       category = Value(category);
+  static Insertable<HomeCategoryRow> custom({
+    Expression<int>? userProfileId,
+    Expression<String>? kind,
+    Expression<String>? category,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (userProfileId != null) 'user_profile_id': userProfileId,
+      if (kind != null) 'kind': kind,
+      if (category != null) 'category': category,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HomeCategoriesCompanion copyWith({
+    Value<int>? userProfileId,
+    Value<String>? kind,
+    Value<String>? category,
+    Value<int>? rowid,
+  }) {
+    return HomeCategoriesCompanion(
+      userProfileId: userProfileId ?? this.userProfileId,
+      kind: kind ?? this.kind,
+      category: category ?? this.category,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (userProfileId.present) {
+      map['user_profile_id'] = Variable<int>(userProfileId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HomeCategoriesCompanion(')
+          ..write('userProfileId: $userProfileId, ')
+          ..write('kind: $kind, ')
+          ..write('category: $category, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class FavoriteEntries extends Table
     with TableInfo<FavoriteEntries, FavoriteRow> {
   @override
@@ -1666,14 +1943,22 @@ abstract class _$LibraryDatabase extends GeneratedDatabase {
   _$LibraryDatabase(QueryExecutor e) : super(e);
   $LibraryDatabaseManager get managers => $LibraryDatabaseManager(this);
   late final ProgressEntries progressEntries = ProgressEntries(this);
+  late final HomeCategories homeCategories = HomeCategories(this);
   late final FavoriteEntries favoriteEntries = FavoriteEntries(this);
-  Selectable<ProgressRow> latestProgress(int user, String kind, int max) {
+  Selectable<ProgressRow> latestProgress(
+    int user,
+    List<String> kinds,
+    int max,
+  ) {
+    var $arrayStartIndex = 3;
+    final expandedkinds = $expandVar($arrayStartIndex, kinds.length);
+    $arrayStartIndex += kinds.length;
     return customSelect(
-      'SELECT * FROM progress_entries AS p WHERE p.user_profile_id = ?1 AND p.kind = ?2 AND p.listed AND p.updated_at = (SELECT MAX(q.updated_at) FROM progress_entries AS q WHERE q.user_profile_id = p.user_profile_id AND q.group_key = p.group_key) GROUP BY p.group_key ORDER BY p.updated_at DESC LIMIT ?3',
+      'SELECT * FROM progress_entries AS p WHERE p.user_profile_id = ?1 AND p.kind IN ($expandedkinds) AND p.listed AND p.updated_at = (SELECT MAX(q.updated_at) FROM progress_entries AS q WHERE q.user_profile_id = p.user_profile_id AND q.group_key = p.group_key) GROUP BY p.group_key ORDER BY p.updated_at DESC LIMIT ?2',
       variables: [
         Variable<int>(user),
-        Variable<String>(kind),
         Variable<int>(max),
+        for (var $ in kinds) Variable<String>($),
       ],
       readsFrom: {this.progressEntries},
     ).asyncMap(this.progressEntries.mapFromRow);
@@ -1694,6 +1979,14 @@ abstract class _$LibraryDatabase extends GeneratedDatabase {
       updates: {this.progressEntries},
       updateKind: UpdateKind.update,
     );
+  }
+
+  Selectable<String> homeCategory(int user, String kind) {
+    return customSelect(
+      'SELECT category FROM home_categories WHERE user_profile_id = ?1 AND kind = ?2',
+      variables: [Variable<int>(user), Variable<String>(kind)],
+      readsFrom: {this.homeCategories},
+    ).map((QueryRow row) => row.read<String>('category'));
   }
 
   Selectable<FavoriteRow> favoritesOf(int user) {
@@ -1718,6 +2011,7 @@ abstract class _$LibraryDatabase extends GeneratedDatabase {
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     progressEntries,
+    homeCategories,
     favoriteEntries,
   ];
 }
@@ -2203,6 +2497,179 @@ typedef $ProgressEntriesProcessedTableManager =
       ProgressRow,
       PrefetchHooks Function()
     >;
+typedef $HomeCategoriesCreateCompanionBuilder =
+    HomeCategoriesCompanion Function({
+      Value<int> userProfileId,
+      required String kind,
+      required String category,
+      Value<int> rowid,
+    });
+typedef $HomeCategoriesUpdateCompanionBuilder =
+    HomeCategoriesCompanion Function({
+      Value<int> userProfileId,
+      Value<String> kind,
+      Value<String> category,
+      Value<int> rowid,
+    });
+
+class $HomeCategoriesFilterComposer
+    extends Composer<_$LibraryDatabase, HomeCategories> {
+  $HomeCategoriesFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get userProfileId => $composableBuilder(
+    column: $table.userProfileId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $HomeCategoriesOrderingComposer
+    extends Composer<_$LibraryDatabase, HomeCategories> {
+  $HomeCategoriesOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get userProfileId => $composableBuilder(
+    column: $table.userProfileId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $HomeCategoriesAnnotationComposer
+    extends Composer<_$LibraryDatabase, HomeCategories> {
+  $HomeCategoriesAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get userProfileId => $composableBuilder(
+    column: $table.userProfileId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+}
+
+class $HomeCategoriesTableManager
+    extends
+        RootTableManager<
+          _$LibraryDatabase,
+          HomeCategories,
+          HomeCategoryRow,
+          $HomeCategoriesFilterComposer,
+          $HomeCategoriesOrderingComposer,
+          $HomeCategoriesAnnotationComposer,
+          $HomeCategoriesCreateCompanionBuilder,
+          $HomeCategoriesUpdateCompanionBuilder,
+          (
+            HomeCategoryRow,
+            BaseReferences<_$LibraryDatabase, HomeCategories, HomeCategoryRow>,
+          ),
+          HomeCategoryRow,
+          PrefetchHooks Function()
+        > {
+  $HomeCategoriesTableManager(_$LibraryDatabase db, HomeCategories table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $HomeCategoriesFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $HomeCategoriesOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $HomeCategoriesAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> userProfileId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> category = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HomeCategoriesCompanion(
+                userProfileId: userProfileId,
+                kind: kind,
+                category: category,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> userProfileId = const Value.absent(),
+                required String kind,
+                required String category,
+                Value<int> rowid = const Value.absent(),
+              }) => HomeCategoriesCompanion.insert(
+                userProfileId: userProfileId,
+                kind: kind,
+                category: category,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<HomeCategories, HomeCategoryRow>(table),
+                  BaseReferences<
+                    _$LibraryDatabase,
+                    HomeCategories,
+                    HomeCategoryRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $HomeCategoriesProcessedTableManager =
+    ProcessedTableManager<
+      _$LibraryDatabase,
+      HomeCategories,
+      HomeCategoryRow,
+      $HomeCategoriesFilterComposer,
+      $HomeCategoriesOrderingComposer,
+      $HomeCategoriesAnnotationComposer,
+      $HomeCategoriesCreateCompanionBuilder,
+      $HomeCategoriesUpdateCompanionBuilder,
+      (
+        HomeCategoryRow,
+        BaseReferences<_$LibraryDatabase, HomeCategories, HomeCategoryRow>,
+      ),
+      HomeCategoryRow,
+      PrefetchHooks Function()
+    >;
 typedef $FavoriteEntriesCreateCompanionBuilder =
     FavoriteEntriesCompanion Function({
       Value<int> id,
@@ -2511,6 +2978,8 @@ class $LibraryDatabaseManager {
   $LibraryDatabaseManager(this._db);
   $ProgressEntriesTableManager get progressEntries =>
       $ProgressEntriesTableManager(_db, _db.progressEntries);
+  $HomeCategoriesTableManager get homeCategories =>
+      $HomeCategoriesTableManager(_db, _db.homeCategories);
   $FavoriteEntriesTableManager get favoriteEntries =>
       $FavoriteEntriesTableManager(_db, _db.favoriteEntries);
 }

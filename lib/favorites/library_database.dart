@@ -13,9 +13,13 @@ class LibraryDatabase extends _$LibraryDatabase {
       LibraryDatabase(openOnDevice('library'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
-  MigrationStrategy get migration =>
-      MigrationStrategy(onUpgrade: (m, from, to) => m.create(progressEntries));
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      if (from < 2) await m.create(progressEntries);
+      await m.create(homeCategories);
+    },
+  );
 }

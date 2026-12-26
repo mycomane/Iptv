@@ -29,7 +29,7 @@ CREATE TABLE progress_entries (
 
 latestProgress:
   SELECT * FROM progress_entries AS p
-  WHERE p.user_profile_id = :user AND p.kind = :kind AND p.listed
+  WHERE p.user_profile_id = :user AND p.kind IN :kinds AND p.listed
     AND p.updated_at = (
       SELECT MAX(q.updated_at) FROM progress_entries AS q
       WHERE q.user_profile_id = p.user_profile_id AND q.group_key = p.group_key
@@ -46,3 +46,16 @@ progressOf:
 unlist:
   UPDATE progress_entries SET listed = FALSE
   WHERE user_profile_id = :user AND group_key = :key;
+
+-- Catégorie de films ou de séries montrée à l'accueil : la dernière ouverte.
+-- Par nom, pour survivre à une nouvelle liste.
+CREATE TABLE home_categories (
+  user_profile_id INTEGER NOT NULL DEFAULT 1,
+  kind TEXT NOT NULL,
+  category TEXT NOT NULL,
+  PRIMARY KEY (user_profile_id, kind)
+) AS HomeCategoryRow;
+
+homeCategory:
+  SELECT category FROM home_categories
+  WHERE user_profile_id = :user AND kind = :kind;

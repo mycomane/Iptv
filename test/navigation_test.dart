@@ -7,12 +7,13 @@ import 'package:iptv/catalog/database.dart';
 import 'package:iptv/favorites/library_database.dart';
 import 'package:iptv/main.dart';
 import 'package:iptv/profile/profile_store.dart';
-import 'package:iptv/ui/live_screen.dart';
+import 'package:iptv/ui/home_screen.dart';
 import 'package:iptv/version.dart';
 import 'package:iptv/vod/models.dart';
 import 'package:iptv/vod/watching.dart';
 import 'package:iptv/xtream/client.dart';
 import 'package:iptv/xtream/models.dart';
+import 'package:iptv/xtream/program.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _MemoryStore implements ProfileStore {
@@ -54,6 +55,15 @@ class _FakeClient extends XtreamClient {
   }
 
   static bool offline = false;
+
+  @override
+  Future<List<Program>> shortGuide(int streamId) async => [
+    Program(
+      title: 'Émission $streamId',
+      start: DateTime.now().subtract(const Duration(minutes: 5)),
+      end: DateTime.now().add(const Duration(hours: 1)),
+    ),
+  ];
 
   @override
   Future<List<LiveCategory>> titleCategories(TitleKind kind) async => const [
@@ -166,7 +176,7 @@ void main() {
     await tester.enterText(fields.at(3), 'bon');
     await tester.tap(find.text('Se connecter'));
     await tester.pumpAndSettle();
-    expect(find.byType(LiveScreen), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
     expect(store.saved?.server.toString(), 'http://exemple.com');
   });
 
@@ -191,6 +201,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(_focusedText(tester), 'Chaînes');
+    await press(tester, LogicalKeyboardKey.select);
     expect(_focusedText(tester), 'Sports');
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(_focusedText(tester), 'Nouvelles');
@@ -217,6 +229,8 @@ void main() {
         createClient: _FakeClient.new,
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chaînes'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sports'));
     await tester.pumpAndSettle();
@@ -275,6 +289,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Ancienne liste. Serveur injoignable.'), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.select);
     expect(_focusedText(tester), 'Films');
   });
 
@@ -306,24 +321,25 @@ void main() {
 
     await open();
     await press(tester, LogicalKeyboardKey.select);
+    await press(tester, LogicalKeyboardKey.select);
     await press(tester, LogicalKeyboardKey.arrowRight);
-    await press(tester, LogicalKeyboardKey.arrowUp);
     expect(_focusedText(tester), 'Sports A');
     await hold(LogicalKeyboardKey.select);
     expect(find.text('Sports A ajoutée aux favoris.'), findsOneWidget);
     await press(tester, LogicalKeyboardKey.arrowDown);
     await hold(LogicalKeyboardKey.select);
-    expect(find.byIcon(Icons.star), findsNWidgets(3));
+    expect(find.byIcon(Icons.star), findsNWidgets(2));
 
     await open();
     expect(find.text('Sports B'), findsOneWidget);
     expect(_focusedText(tester), 'Sports A');
-    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(find.text('Émission 1'), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.arrowRight);
     await hold(LogicalKeyboardKey.select);
     expect(_focusedText(tester), 'Mettre en premier');
     await press(tester, LogicalKeyboardKey.select);
-    double top(String name) => tester.getTopLeft(find.text(name)).dy;
-    expect(top('Sports B'), lessThan(top('Sports A')));
+    double left(String name) => tester.getTopLeft(find.text(name)).dx;
+    expect(left('Sports B'), lessThan(left('Sports A')));
     expect(_focusedText(tester), 'Sports B');
 
     await hold(LogicalKeyboardKey.select);
@@ -356,9 +372,15 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Version $appVersion'), findsOneWidget);
+    expect(find.textContaining('Version $appVersion'), findsOneWidget);
+    // L'accueil s'ouvre sur ce qu'on regardait.
+    expect(_focusedText(tester), 'Titre 1');
+    expect(find.text('S1 É2 · Reste 30 min'), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(_focusedText(tester), 'Titre 1');
     await press(tester, LogicalKeyboardKey.arrowUp);
-    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(_focusedText(tester), 'Chaînes');
+    await press(tester, LogicalKeyboardKey.arrowRight);
     expect(_focusedText(tester), 'Séries');
     await press(tester, LogicalKeyboardKey.select);
     expect(find.text('S1 É2 · Reste 30 min'), findsOneWidget);
@@ -395,5 +417,20 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Titre 4'), findsWidgets);
+
+    // La section ouverte laisse sa rangée à l'accueil.
+    while (find.text('Continuer à regarder').evaluate().length > 1 ||
+        find.byType(HomeScreen).evaluate().isEmpty) {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Séries · Drames'), findsOneWidget);
+    expect(_focusedText(tester), 'Séries');
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(_focusedText(tester), startsWith('Titre '));
+    final row = tester.getRect(find.text('Séries · Drames'));
+    expect(row.top, greaterThan(0));
+    expect(row.bottom, lessThan(540));
   });
 }

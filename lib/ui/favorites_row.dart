@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../catalog/catalog.dart';
 import '../catalog/channel_name.dart';
 import '../favorites/favorites.dart';
+import '../favorites/now_playing.dart';
 import '../xtream/client.dart';
 import '../xtream/models.dart';
 import 'channel_tile.dart';
@@ -13,59 +14,50 @@ import 'focus_tile.dart';
 import 'pressable.dart';
 import 'search_screen.dart';
 
-/// Les favoris, dans l'ordre choisi. Un clic joue la chaîne; un appui long ouvre
-/// le menu pour la déplacer ou la retirer.
-class FavoritesList extends StatelessWidget {
-  const FavoritesList({
+/// Les favoris en rangée, dans l'ordre choisi. Un clic joue la chaîne; un appui
+/// long ouvre le menu pour la déplacer ou la retirer.
+class FavoritesRow extends StatelessWidget {
+  const FavoritesRow({
     super.key,
     required this.favorites,
+    required this.nowPlaying,
     required this.catalog,
     required this.client,
-    this.autofocus = false,
+    required this.padding,
   });
 
+  static const height = 128.0;
+  static const _width = 172.0;
+
   final Favorites favorites;
+  final NowPlaying nowPlaying;
   final Catalog catalog;
   final XtreamClient client;
-  final bool autofocus;
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: favorites,
-    builder: (context, _) {
-      if (!favorites.ready) return const SizedBox.shrink();
-      final items = favorites.items;
-      if (items.isEmpty) {
-        return const Center(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'Aucun favori. Maintiens OK sur une chaîne pour l’ajouter ici.',
-              textAlign: TextAlign.center,
-            ),
-          ),
-        );
-      }
-      return ListView.builder(
-        itemCount: items.length,
-        itemBuilder: (_, i) => _tile(context, items[i], i),
-      );
-    },
+    listenable: Listenable.merge([favorites, nowPlaying]),
+    builder: (context, _) => ListView.separated(
+      scrollDirection: Axis.horizontal,
+      padding: padding,
+      itemCount: favorites.items.length,
+      separatorBuilder: (_, _) => const SizedBox(width: 12),
+      itemBuilder: (_, i) => SizedBox(
+        key: ValueKey(favorites.items[i].id),
+        width: _width,
+        child: _card(context, favorites.items[i], i),
+      ),
+      findItemIndexCallback: (key) {
+        final id = (key as ValueKey<int>).value;
+        final index = favorites.items.indexWhere((f) => f.id == id);
+        return index < 0 ? null : index;
+      },
+    ),
   );
 
-  Widget _tile(BuildContext context, Favorite favorite, int index) => FocusTile(
-    key: ValueKey(favorite.id),
-    label: favorite.channel.name,
-    subtitle: switch (favorite.state) {
-      FavoriteState.ready => favorite.category,
-      FavoriteState.waiting => 'En attente de la nouvelle liste…',
-      FavoriteState.lost => 'Introuvable. OK pour choisir la remplaçante.',
-    },
-    leading: ChannelLogo(favorite.channel.logo),
-    trailing: favorite.state == FavoriteState.lost
-        ? const Icon(Icons.link_off)
-        : null,
-    autofocus: autofocus && index == 0,
+  Widget _card(BuildContext context, Favorite favorite, int index) => Pressable(
+    autofocus: index == 0,
     onPressed: () {
       switch (favorite.state) {
         case FavoriteState.ready:
@@ -76,6 +68,49 @@ class FavoritesList extends StatelessWidget {
       }
     },
     onLongPress: () => unawaited(_menu(context, favorite, index)),
+    builder: (context, focused) {
+      final ThemeData(colorScheme: colors, textTheme: texts) = Theme.of(
+        context,
+      );
+      final foreground = focused ? colors.surface : colors.onSurface;
+      final now = switch (favorite.state) {
+        FavoriteState.ready => nowPlaying.of(favorite.channel.streamId),
+        FavoriteState.waiting => 'En attente de la liste…',
+        FavoriteState.lost => 'Introuvable. OK pour choisir.',
+      };
+      return Container(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+        decoration: BoxDecoration(
+          color: focused ? colors.onSurface : colors.surfaceContainer,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          children: [
+            Expanded(
+              child: IconTheme.merge(
+                data: IconThemeData(color: foreground),
+                child: ChannelLogo(favorite.channel.logo, large: true),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              favorite.channel.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: texts.titleSmall?.copyWith(color: foreground),
+            ),
+            Text(
+              now ?? '',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: texts.bodySmall?.copyWith(
+                color: foreground.withValues(alpha: 0.7),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
   );
 
   Future<void> _pick(BuildContext context, Favorite favorite) async {
@@ -126,11 +161,14 @@ class FavoritesList extends StatelessWidget {
                       () => favorites.move(favorite, 0),
                       first: true,
                     ),
-                    option('Monter', () => favorites.move(favorite, index - 1)),
+                    option(
+                      'Vers la gauche',
+                      () => favorites.move(favorite, index - 1),
+                    ),
                   ],
                   if (index < last)
                     option(
-                      'Descendre',
+                      'Vers la droite',
                       () => favorites.move(favorite, index + 1),
                       first: index == 0,
                     ),

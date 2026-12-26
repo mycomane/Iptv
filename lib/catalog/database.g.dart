@@ -2670,10 +2670,14 @@ abstract class _$CatalogDatabase extends GeneratedDatabase {
     ).asyncMap(this.titleCategories.mapFromRow);
   }
 
-  Selectable<TitleRow> titlesIn(int load, String? category) {
+  Selectable<TitleRow> titlesIn(int load, String? category, int max) {
     return customSelect(
-      'SELECT * FROM titles WHERE load = ?1 AND category_id = ?2 ORDER BY added DESC, number',
-      variables: [Variable<int>(load), Variable<String>(category)],
+      'SELECT * FROM titles WHERE load = ?1 AND category_id = ?2 ORDER BY added DESC, number LIMIT ?3',
+      variables: [
+        Variable<int>(load),
+        Variable<String>(category),
+        Variable<int>(max),
+      ],
       readsFrom: {this.titles},
     ).asyncMap(this.titles.mapFromRow);
   }

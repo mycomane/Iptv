@@ -22,12 +22,16 @@ class VodSync extends ChangeNotifier {
   DateTime? refreshedAt;
   int count = 0;
 
+  /// Lit l'état de la copie locale, sans rien demander au serveur.
+  Future<void> read() async {
+    if (ready) return;
+    await _readState();
+    ready = true;
+    _notify();
+  }
+
   Future<void> refreshIfOld() async {
-    if (!ready) {
-      await _readState();
-      ready = true;
-      _notify();
-    }
+    await read();
     final last = refreshedAt;
     if (last == null || DateTime.now().difference(last) > _maxAge) {
       await refresh();

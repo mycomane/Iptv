@@ -84,22 +84,23 @@ class ChannelTile extends StatelessWidget {
 }
 
 class ChannelLogo extends StatelessWidget {
-  const ChannelLogo(this.url, {super.key});
+  const ChannelLogo(this.url, {super.key, this.large = false});
 
   final String? url;
+  final bool large;
 
   @override
   Widget build(BuildContext context) {
-    const icon = Icon(Icons.live_tv, size: 28);
+    final icon = Icon(Icons.live_tv, size: large ? 44 : 28);
     final url = this.url;
     return SizedBox(
-      width: 48,
-      height: 32,
+      width: large ? 120 : 48,
+      height: large ? 56 : 32,
       child: url == null
           ? icon
           : Image.network(
               url,
-              cacheHeight: 96,
+              cacheHeight: large ? 160 : 96,
               errorBuilder: (_, _, _) => icon,
             ),
     );

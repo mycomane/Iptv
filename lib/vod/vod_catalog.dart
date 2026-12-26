@@ -36,12 +36,15 @@ class VodCatalog {
   ];
 
   /// Du plus récemment ajouté au plus ancien.
-  Future<List<VodTitle>> titles(TitleKind kind, LiveCategory category) async =>
-      [
-        if (await _load(kind) case final load?)
-          for (final r in await _db.titlesIn(load, category.id).get())
-            _title(kind, r),
-      ];
+  Future<List<VodTitle>> titles(
+    TitleKind kind,
+    LiveCategory category, {
+    int? limit,
+  }) async => [
+    if (await _load(kind) case final load?)
+      for (final r in await _db.titlesIn(load, category.id, limit ?? -1).get())
+        _title(kind, r),
+  ];
 
   Future<List<VodTitle>> search(TitleKind kind, String text) async {
     final name = ChannelName.parse(text);

@@ -8,13 +8,11 @@ import '../vod/vod_sync.dart';
 import '../vod/watching.dart';
 import '../xtream/client.dart';
 import '../xtream/models.dart';
-import 'film_screen.dart';
 import 'focus_tile.dart';
-import 'movie_screen.dart';
 import 'panes.dart';
 import 'poster_grid.dart';
 import 'search_screen.dart';
-import 'series_screen.dart';
+import 'title_actions.dart';
 
 /// Films ou séries : ce qu'on a commencé, puis les catégories en affiches.
 class VodScreen extends StatefulWidget {
@@ -37,6 +35,11 @@ class VodScreen extends StatefulWidget {
 
 class _VodScreenState extends State<VodScreen> {
   late final TitleKind _kind = widget.sync.kind;
+  late final _actions = TitleActions(
+    client: widget.client,
+    catalog: widget.catalog,
+    watching: widget.watching,
+  );
   final _continueFocus = FocusNode(debugLabel: 'continuer');
   StreamSubscription<List<Progress>>? _progress;
   List<Progress>? _started;
@@ -103,6 +106,7 @@ class _VodScreenState extends State<VodScreen> {
       _openedFocus = FocusManager.instance.primaryFocus;
     });
     unawaited(_loadTitles(category));
+    unawaited(widget.watching.setHomeCategory(_kind, category.name));
   }
 
   void _openContinue() => setState(() {
@@ -120,55 +124,6 @@ class _VodScreenState extends State<VodScreen> {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen)),
   );
 
-  void _openTitle(VodTitle title) => _push(
-    title.kind == TitleKind.movie
-        ? MovieScreen(
-            movie: title,
-            client: widget.client,
-            catalog: widget.catalog,
-            watching: widget.watching,
-          )
-        : SeriesScreen(
-            series: title,
-            client: widget.client,
-            catalog: widget.catalog,
-            watching: widget.watching,
-          ),
-  );
-
-  /// Un clic, et ça joue. Si le fournisseur a changé, les numéros aussi : on
-  /// passe par la fiche du titre retrouvé.
-  Future<void> _resume(Progress progress) async {
-    final title = await widget.watching.locate(progress);
-    if (!mounted) return;
-    if (title == null) {
-      _tell(
-        '« ${progress.item.title.name} » est introuvable chez ce '
-        'fournisseur.',
-      );
-    } else if (identical(title, progress.item.title) && !progress.finished) {
-      _push(
-        FilmScreen(
-          item: progress.item,
-          client: widget.client,
-          catalog: widget.catalog,
-          watching: widget.watching,
-        ),
-      );
-    } else {
-      _openTitle(title);
-    }
-  }
-
-  void _forget(Progress progress) {
-    unawaited(widget.watching.remove(progress.item));
-    _tell('${progress.item.title.name} : retiré de la liste.');
-  }
-
-  void _tell(String message) => ScaffoldMessenger.of(context)
-    ..clearSnackBars()
-    ..showSnackBar(SnackBar(content: Text(message)));
-
   void _search() => _push(
     SearchScreen<VodTitle>(
       hint: _kind == TitleKind.movie
@@ -179,35 +134,10 @@ class _VodScreenState extends State<VodScreen> {
       results: (found) => PosterGrid(
         count: found.length,
         autofocus: false,
-        poster: (i) => _poster(found[i]),
+        poster: (i) => _actions.poster(context, found[i]),
       ),
     ),
   );
-
-  Poster _poster(VodTitle title) => (
-    title: title.name,
-    subtitle: title.year,
-    image: title.poster,
-    progress: null,
-    onPressed: () => _openTitle(title),
-    onLongPress: null,
-  );
-
-  Poster _startedPoster(Progress progress) {
-    final left = progress.duration - progress.position;
-    final episode = progress.item.episode?.label;
-    final rest = progress.duration > Duration.zero && !progress.finished
-        ? 'Reste ${spoken(left)}'
-        : null;
-    return (
-      title: progress.item.title.name,
-      subtitle: [?episode, ?rest].join(' · '),
-      image: progress.item.title.poster,
-      progress: rest == null ? null : progress.share,
-      onPressed: () => unawaited(_resume(progress)),
-      onLongPress: () => _forget(progress),
-    );
-  }
 
   @override
   Widget build(BuildContext context) => SplitView(
@@ -277,7 +207,7 @@ class _VodScreenState extends State<VodScreen> {
         body: PosterGrid(
           count: started.length,
           opened: _openedFocus,
-          poster: (i) => _startedPoster(started[i]),
+          poster: (i) => _actions.started(context, started[i]),
         ),
       );
     }
@@ -291,7 +221,7 @@ class _VodScreenState extends State<VodScreen> {
           : PosterGrid(
               count: titles.length,
               opened: _openedFocus,
-              poster: (i) => _poster(titles[i]),
+              poster: (i) => _actions.poster(context, titles[i]),
             ),
     );
   }

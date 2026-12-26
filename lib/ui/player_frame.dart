@@ -105,14 +105,26 @@ class _PlayerFrameState extends State<PlayerFrame> {
     _hideTimer = Timer(_bannerDuration, () {
       if (_details || widget.paused) return;
       _screenFocus.requestFocus();
-      setState(() => _banner = false);
+      _setBanner(false);
     });
     final wasHidden = !_banner;
-    if (wasHidden) setState(() => _banner = true);
+    if (wasHidden) _setBanner(true);
     if (focusButtons && (wasHidden || _screenFocus.hasPrimaryFocus)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _pauseFocus.requestFocus();
       });
+    }
+  }
+
+  /// Les sous-titres montent au-dessus du bandeau.
+  EdgeInsets get _subtitlePadding =>
+      EdgeInsets.fromLTRB(16, 0, 16, _banner ? 216 : 24);
+
+  void _setBanner(bool shown) {
+    setState(() => _banner = shown);
+    if (widget.session case final session?) {
+      GlobalObjectKey<VideoState>(session).currentState
+          ?.setSubtitleViewPadding(_subtitlePadding);
     }
   }
 
@@ -173,9 +185,12 @@ class _PlayerFrameState extends State<PlayerFrame> {
                   children: [
                     ExcludeFocus(
                       child: Video(
-                        key: ObjectKey(session),
+                        key: GlobalObjectKey<VideoState>(session),
                         controller: session.video,
                         controls: null,
+                        subtitleViewConfiguration: SubtitleViewConfiguration(
+                          padding: _subtitlePadding,
+                        ),
                         // L'écran ferme et rouvre lui-même le flux.
                         pauseUponEnteringBackgroundMode: false,
                       ),
