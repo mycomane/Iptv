@@ -42,7 +42,10 @@ class XtreamProfile {
       scheme: uri.scheme,
       host: uri.host,
       port: uri.hasPort ? uri.port : null,
-      path: uri.path.replaceFirst(RegExp(r'(/player_api\.php)?/*$'), ''),
+      path: uri.path.replaceFirst(
+        RegExp(r'(/(player_api|get|xmltv|panel_api)\.php)?/*$'),
+        '',
+      ),
     );
   }
 }

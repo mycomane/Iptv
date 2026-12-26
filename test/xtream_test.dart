@@ -24,6 +24,10 @@ void main() {
       parse('http://exemple.com:80/player_api.php?username=a&password=b'),
       'http://exemple.com',
     );
+    expect(
+      parse('http://exemple.com:80/get.php?username=a&password=b&type=m3u'),
+      'http://exemple.com',
+    );
     expect(parse('http://exemple.com/iptv/'), 'http://exemple.com/iptv');
     expect(parse(''), isNull);
     expect(parse('ftp://exemple.com'), isNull);
