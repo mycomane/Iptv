@@ -52,6 +52,7 @@ Future<LiveSession> _play(FakeXtreamServer server) async {
       '/${FakeXtreamServer.password}/101.ts',
     ),
     maxBytes: ReservePolicy.maxBytes(null),
+    showVideo: false,
   );
   // Ni carte son ni écran ici, mais on décode quand même l'image.
   final mpv = session.player.platform! as NativePlayer;

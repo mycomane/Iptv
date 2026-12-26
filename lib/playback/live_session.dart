@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
@@ -10,7 +11,7 @@ import 'reserve_policy.dart';
 /// Façon d'envoyer l'image à l'écran. À comparer sur la vraie télé en 4K.
 enum VideoOutput {
   /// Rendu par le processeur graphique : le plus compatible.
-  standard('Standard', null, null),
+  standard('Standard', null, 'auto-safe'),
 
   /// Le décodeur matériel écrit directement à l'écran : le plus léger.
   direct('Direct', 'mediacodec_embed', 'mediacodec');
@@ -19,7 +20,7 @@ enum VideoOutput {
 
   final String label;
   final String? vo;
-  final String? hwdec;
+  final String hwdec;
 }
 
 /// Mesures relevées chaque seconde pendant la lecture.
@@ -32,6 +33,7 @@ class PlaybackStats {
     this.size = '',
     this.codec = '',
     this.decoder = '',
+    this.display = '',
     this.droppedFrames = 0,
   });
 
@@ -42,6 +44,7 @@ class PlaybackStats {
   final String size;
   final String codec;
   final String decoder;
+  final String display;
   final int droppedFrames;
 }
 
@@ -52,6 +55,7 @@ class LiveSession extends ChangeNotifier {
     required this.maxBytes,
     this.output = VideoOutput.standard,
     this.policy = const ReservePolicy(),
+    this.showVideo = true,
   });
 
   final Uri source;
@@ -59,7 +63,12 @@ class LiveSession extends ChangeNotifier {
   final VideoOutput output;
   final ReservePolicy policy;
 
-  final Player player = Player();
+  /// Faux dans les tests, où il n'y a pas d'écran.
+  final bool showVideo;
+
+  final Player player = Player(
+    configuration: const PlayerConfiguration(logLevel: MPVLogLevel.warn),
+  );
   late final VideoController video = VideoController(
     player,
     configuration: VideoControllerConfiguration(
@@ -72,8 +81,20 @@ class LiveSession extends ChangeNotifier {
   Timer? _timer;
   bool _disposed = false;
   bool _reading = false;
-  int _lastReceived = 0;
-  final _sinceLast = Stopwatch();
+  bool _retriedDecoder = false;
+  StreamSubscription<PlayerLog>? _logs;
+  final _clock = Stopwatch();
+  final _received = Queue<(Duration, int)>();
+
+  static const _surfaceTimeout = Duration(seconds: 3);
+  static const _rateWindow = 10;
+  static final _decoderLog = RegExp(
+    'mediacodec|hwdec|codec',
+    caseSensitive: false,
+  );
+
+  /// Dernier avertissement de mpv au sujet du décodage.
+  String? decoderMessage;
 
   RelayStatus relayStatus = RelayStatus.connecting;
   int? httpCode;
@@ -91,6 +112,12 @@ class LiveSession extends ChangeNotifier {
   NativePlayer get _mpv => player.platform! as NativePlayer;
 
   Future<void> start() async {
+    // Avant tout : `Player.open` n'attend la sortie vidéo que si elle existe
+    // déjà. Ouvert trop tôt, mpv ne trouve pas la puce de décodage et reste sur
+    // le processeur.
+    if (showVideo) await _prepareVideo();
+    if (_disposed) return;
+    _logs = player.stream.log.listen(_onLog);
     for (final MapEntry(:key, :value) in policy.mpvOptions(maxBytes).entries) {
       await _mpv.setProperty(key, value);
     }
@@ -99,8 +126,36 @@ class LiveSession extends ChangeNotifier {
     _relay = relay;
     await player.open(Media(relay.uri.toString()));
     if (_disposed) return;
-    _sinceLast.start();
+    _clock.start();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+  }
+
+  Future<void> _prepareVideo() async {
+    final controller = video;
+    await controller.platform.future;
+    if (controller.id.value != null) return;
+    final ready = Completer<void>();
+    void listener() {
+      if (controller.id.value != null && !ready.isCompleted) ready.complete();
+    }
+
+    controller.id.addListener(listener);
+    await ready.future.timeout(_surfaceTimeout, onTimeout: () {});
+    controller.id.removeListener(listener);
+  }
+
+  void _onLog(PlayerLog log) {
+    final text = '${log.prefix}: ${log.text.trim()}';
+    if (text.contains(_decoderLog)) decoderMessage = text;
+  }
+
+  /// Si mpv s'est quand même rabattu sur le processeur, on lui redemande la
+  /// puce une fois, maintenant que l'image est à l'écran.
+  Future<void> _retryHardwareDecoding(String current) async {
+    if (!showVideo || _retriedDecoder || !_started || current != 'no') return;
+    _retriedDecoder = true;
+    await _mpv.setProperty('hwdec', 'no');
+    await _mpv.setProperty('hwdec', output.hwdec);
   }
 
   void _onRelayStatus(RelayStatus status, int? code) {
@@ -134,6 +189,7 @@ class LiveSession extends ChangeNotifier {
         size: width.isEmpty ? '' : '$width × ${await read('height')}',
         codec: await read('video-format'),
         decoder: await read('hwdec-current'),
+        display: await read('current-vo'),
         droppedFrames:
             (await number('frame-drop-count') +
                     await number('decoder-frame-drop-count'))
@@ -148,6 +204,8 @@ class LiveSession extends ChangeNotifier {
       waiting = paused || (!_started && position <= 0);
       if (!waiting) _started = true;
       stats = next;
+      await _retryHardwareDecoding(next.decoder);
+      if (_disposed) return;
       notifyListeners();
     } on Object {
       // Le lecteur se ferme pendant la lecture des mesures.
@@ -157,15 +215,14 @@ class LiveSession extends ChangeNotifier {
     }
   }
 
+  /// Moyenne sur dix secondes : les serveurs envoient par à-coups.
   double _receivedMbps() {
-    final received = _relay?.receivedBytes ?? 0;
-    final seconds = _sinceLast.elapsedMicroseconds / 1e6;
-    final mbps = seconds == 0
-        ? 0.0
-        : (received - _lastReceived) * 8 / 1e6 / seconds;
-    _lastReceived = received;
-    _sinceLast.reset();
-    return mbps;
+    final now = (_clock.elapsed, _relay?.receivedBytes ?? 0);
+    _received.add(now);
+    if (_received.length > _rateWindow + 1) _received.removeFirst();
+    final first = _received.first;
+    final micros = (now.$1 - first.$1).inMicroseconds;
+    return micros == 0 ? 0 : (now.$2 - first.$2) * 8 / micros;
   }
 
   /// Ferme d'abord la connexion au fournisseur : l'abonnement n'en permet
@@ -174,6 +231,7 @@ class LiveSession extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _timer?.cancel();
+    unawaited(_logs?.cancel());
     unawaited(_relay?.close());
     unawaited(player.dispose());
     super.dispose();

@@ -320,7 +320,12 @@ class _Details extends StatelessWidget {
     final rows = {
       'Image': stats.size,
       'Format': stats.codec,
-      'Décodeur': stats.decoder,
+      'Décodeur': switch (stats.decoder) {
+        'no' => 'processeur (lent)',
+        '' => '',
+        final chip => 'puce ($chip)',
+      },
+      'Affichage': '${session.output.label} (${stats.display})',
       'Images perdues': '${stats.droppedFrames}',
       'Débit reçu': '${stats.receivedMbps.toStringAsFixed(1)} Mb/s',
       'Débit vidéo': '${stats.streamMbps.toStringAsFixed(1)} Mb/s',
@@ -333,10 +338,11 @@ class _Details extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.all(20),
       padding: const EdgeInsets.all(16),
-      width: 300,
+      width: 360,
       color: Colors.black87,
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (final MapEntry(:key, :value) in rows.entries)
             Row(
@@ -345,6 +351,8 @@ class _Details extends StatelessWidget {
                 Text(value.isEmpty ? '–' : value),
               ],
             ),
+          if (session.decoderMessage case final message?)
+            Text(message, maxLines: 3, overflow: TextOverflow.ellipsis),
         ],
       ),
     );
