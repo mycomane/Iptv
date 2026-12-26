@@ -1,5 +1,9 @@
+import 'package:drift/drift.dart' show DatabaseConnection;
+import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:iptv/catalog/catalog.dart';
+import 'package:iptv/catalog/database.dart';
 import 'package:iptv/main.dart';
 import 'package:iptv/profile/profile_store.dart';
 import 'package:iptv/ui/live_screen.dart';
@@ -35,10 +39,17 @@ class _FakeClient extends XtreamClient {
   ];
 
   @override
-  Future<List<LiveChannel>> liveChannels(LiveCategory category) async => [
-    LiveChannel(streamId: 1, name: '${category.name} A'),
-    LiveChannel(streamId: 2, name: '${category.name} B'),
-  ];
+  Future<List<LiveChannel>> liveChannels() async {
+    if (offline) throw const XtreamException('Serveur injoignable.');
+    return const [
+      LiveChannel(streamId: 1, name: 'Sports A', categoryId: '1'),
+      LiveChannel(streamId: 2, name: 'Sports B', categoryId: '1'),
+      LiveChannel(streamId: 3, name: 'Nouvelles A', categoryId: '2'),
+      LiveChannel(streamId: 4, name: 'Nouvelles B', categoryId: '2'),
+    ];
+  }
+
+  static bool offline = false;
 }
 
 String? _focusedText(WidgetTester tester) {
@@ -54,6 +65,20 @@ String? _focusedText(WidgetTester tester) {
 }
 
 void main() {
+  late Catalog catalog;
+  setUp(() {
+    _FakeClient.offline = false;
+    catalog = Catalog(
+      CatalogDatabase(
+        DatabaseConnection(
+          NativeDatabase.memory(),
+          closeStreamsSynchronously: true,
+        ),
+      ),
+    );
+  });
+  tearDown(() => catalog.close());
+
   Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
     await tester.sendKeyEvent(key);
     await tester.pumpAndSettle();
@@ -71,7 +96,7 @@ void main() {
     tvScreen(tester);
     final store = _MemoryStore();
     await tester.pumpWidget(
-      IptvApp(store: store, createClient: _FakeClient.new),
+      IptvApp(store: store, catalog: catalog, createClient: _FakeClient.new),
     );
     final fields = find.byType(TextField);
     await tester.showKeyboard(fields.at(0));
@@ -119,6 +144,7 @@ void main() {
     await tester.pumpWidget(
       IptvApp(
         store: _MemoryStore(),
+        catalog: catalog,
         initialProfile: profile,
         createClient: _FakeClient.new,
       ),
@@ -144,6 +170,7 @@ void main() {
     await tester.pumpWidget(
       IptvApp(
         store: _MemoryStore(),
+        catalog: catalog,
         initialProfile: profile,
         createClient: _FakeClient.new,
       ),
@@ -156,5 +183,54 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.text('Nouvelles'), findsOneWidget);
+  });
+
+  testWidgets('télé : recherche à la manette, sans accent ni pays', (
+    tester,
+  ) async {
+    tvScreen(tester);
+    await tester.pumpWidget(
+      IptvApp(
+        store: _MemoryStore(),
+        catalog: catalog,
+        initialProfile: profile,
+        createClient: _FakeClient.new,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.search));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'nouv');
+    await tester.pumpAndSettle();
+    expect(find.text('Nouvelles A'), findsOneWidget);
+    expect(find.text('Sports A'), findsNothing);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(_focusedText(tester), 'Nouvelles A');
+    await tester.enterText(find.byType(TextField), 'xyz');
+    await tester.pumpAndSettle();
+    expect(find.text('Aucune chaîne pour « xyz ».'), findsOneWidget);
+  });
+
+  testWidgets('serveur en panne : la copie locale reste utilisable', (
+    tester,
+  ) async {
+    tvScreen(tester);
+    _FakeClient.offline = true;
+    await catalog.replace(
+      const [LiveCategory(id: '1', name: 'Films')],
+      const [LiveChannel(streamId: 9, name: 'Ciné', categoryId: '1')],
+      DateTime.now().subtract(const Duration(days: 2)),
+    );
+    await tester.pumpWidget(
+      IptvApp(
+        store: _MemoryStore(),
+        catalog: catalog,
+        initialProfile: profile,
+        createClient: _FakeClient.new,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Ancienne liste. Serveur injoignable.'), findsOneWidget);
+    expect(_focusedText(tester), 'Films');
   });
 }

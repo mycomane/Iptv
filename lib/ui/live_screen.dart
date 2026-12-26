@@ -1,50 +1,75 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../catalog/catalog.dart';
+import '../catalog/catalog_sync.dart';
 import '../xtream/client.dart';
 import '../xtream/models.dart';
+import 'channel_tile.dart';
 import 'focus_tile.dart';
-import 'player_screen.dart';
+import 'search_screen.dart';
 
 /// Catégories et chaînes en direct : côte à côte sur la télé, l'une après
-/// l'autre sur l'iPhone.
+/// l'autre sur l'iPhone. Tout vient de la copie locale.
 class LiveScreen extends StatefulWidget {
   const LiveScreen({
     super.key,
     required this.client,
+    required this.catalog,
     required this.onEditProfile,
   });
 
   final XtreamClient client;
+  final Catalog catalog;
   final VoidCallback onEditProfile;
 
   @override
   State<LiveScreen> createState() => _LiveScreenState();
 }
 
-class _LiveScreenState extends State<LiveScreen> {
+class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
   static const _wide = 700.0;
 
-  late Future<List<LiveCategory>> _categories = widget.client.liveCategories();
+  late final _sync = CatalogSync(widget.catalog, widget.client);
+  late final _categories = widget.catalog.categories();
   LiveCategory? _selected;
-  Future<List<LiveChannel>>? _channels;
+  Stream<List<LiveChannel>>? _channels;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_sync.refreshIfOld());
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _sync.dispose();
     widget.client.close();
     super.dispose();
   }
 
+  /// La télé garde l'appli ouverte des jours : on vérifie aussi à son retour,
+  /// sauf pendant la lecture, qui a besoin de toute la connexion.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    if (ModalRoute.of(context)?.isCurrent ?? false) {
+      unawaited(_sync.refreshIfOld());
+    }
+  }
+
   void _select(LiveCategory? category) => setState(() {
     _selected = category;
-    _channels = category == null ? null : widget.client.liveChannels(category);
+    _channels = category == null ? null : widget.catalog.channels(category);
   });
 
-  void _play(LiveChannel channel) => Navigator.of(context).push(
+  void _search() => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => PlayerScreen(
-        title: channel.name,
-        source: widget.client.liveStreamUri(channel),
-      ),
+      builder: (_) =>
+          SearchScreen(catalog: widget.catalog, client: widget.client),
     ),
   );
 
@@ -64,7 +89,7 @@ class _LiveScreenState extends State<LiveScreen> {
             child: wide
                 ? Row(
                     children: [
-                      SizedBox(width: 320, child: _categoryPane()),
+                      SizedBox(width: 340, child: _categoryPane()),
                       Expanded(
                         child: selected == null
                             ? const Center(
@@ -83,21 +108,27 @@ class _LiveScreenState extends State<LiveScreen> {
     );
   }
 
-  Widget _categoryPane() => _Pane(
-    title: 'En direct',
-    action: IconButton(
-      tooltip: 'Modifier le profil',
-      onPressed: widget.onEditProfile,
-      icon: const Icon(Icons.settings),
-    ),
-    future: _categories,
-    empty: 'Aucune catégorie.',
-    onRetry: () => setState(() => _categories = widget.client.liveCategories()),
-    itemBuilder: (category, first) => FocusTile(
-      label: category.name,
-      autofocus: first,
-      selected: category.id == _selected?.id,
-      onPressed: () => _select(category),
+  Widget _categoryPane() => ListenableBuilder(
+    listenable: _sync,
+    builder: (context, _) => _Pane(
+      title: 'En direct',
+      status: _status(),
+      actions: [
+        _action(Icons.search, 'Chercher', _search),
+        _action(Icons.refresh, 'Mettre la liste à jour', _sync.refresh),
+        _action(Icons.settings, 'Modifier le profil', widget.onEditProfile),
+      ],
+      body: _sync.hasCatalog
+          ? _list(
+              _categories,
+              (category, first) => FocusTile(
+                label: category.name,
+                autofocus: first,
+                selected: category.id == _selected?.id,
+                onPressed: () => _select(category),
+              ),
+            )
+          : _firstLoad(),
     ),
   );
 
@@ -105,134 +136,150 @@ class _LiveScreenState extends State<LiveScreen> {
     key: ValueKey(category.id),
     title: category.name,
     leading: onBack == null ? null : BackButton(onPressed: onBack),
-    future: _channels!,
-    empty: 'Aucune chaîne dans cette catégorie.',
-    onRetry: () => _select(category),
-    itemBuilder: (channel, first) => FocusTile(
-      label: channel.name,
-      autofocus: first,
-      leading: _Logo(channel.logo),
-      onPressed: () => _play(channel),
-    ),
-  );
-}
-
-class _Pane<T> extends StatelessWidget {
-  const _Pane({
-    super.key,
-    required this.title,
-    required this.future,
-    required this.empty,
-    required this.onRetry,
-    required this.itemBuilder,
-    this.leading,
-    this.action,
-  });
-
-  final String title;
-  final Future<List<T>> future;
-  final String empty;
-  final VoidCallback onRetry;
-  final Widget Function(T item, bool first) itemBuilder;
-  final Widget? leading;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) => FocusTraversalGroup(
-    child: Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
-          child: Row(
-            children: [
-              ?leading,
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-              ),
-              ?action,
-            ],
-          ),
-        ),
-        Expanded(
-          child: FutureBuilder(
-            future: future,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (snapshot.error case final error?) {
-                return _Message(
-                  error is XtreamException
-                      ? error.message
-                      : 'Erreur inattendue.',
-                  onRetry: onRetry,
-                );
-              }
-              final items = snapshot.data!;
-              if (items.isEmpty) return _Message(empty);
-              return ListView.builder(
-                itemCount: items.length,
-                itemBuilder: (_, i) => itemBuilder(items[i], i == 0),
-              );
-            },
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _Message extends StatelessWidget {
-  const _Message(this.text, {this.onRetry});
-
-  final String text;
-  final VoidCallback? onRetry;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 16,
-        children: [
-          Text(text, textAlign: TextAlign.center),
-          if (onRetry != null)
-            FilledButton(
-              autofocus: true,
-              onPressed: onRetry,
-              child: const Text('Réessayer'),
-            ),
-        ],
+    body: _list(
+      _channels!,
+      (channel, first) => ChannelTile(
+        channel: channel,
+        client: widget.client,
+        autofocus: first,
       ),
     ),
   );
+
+  Widget _list<T>(
+    Stream<List<T>> items,
+    Widget Function(T item, bool first) tile,
+  ) => StreamBuilder(
+    stream: items,
+    builder: (_, snapshot) {
+      final items = snapshot.data;
+      if (items == null) return const SizedBox.shrink();
+      return ListView.builder(
+        itemCount: items.length,
+        itemBuilder: (_, i) => tile(items[i], i == 0),
+      );
+    },
+  );
+
+  /// Rien à montrer encore : première ouverture, ou premier essai manqué.
+  Widget _firstLoad() {
+    final error = _sync.error;
+    if (!_sync.ready) return const SizedBox.shrink();
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 16,
+          children: [
+            if (error == null) const CircularProgressIndicator(),
+            Text(
+              error ??
+                  'Je copie la liste des chaînes sur cet appareil. '
+                      'C’est long seulement la première fois.',
+              textAlign: TextAlign.center,
+            ),
+            if (error != null)
+              FilledButton(
+                autofocus: true,
+                onPressed: _sync.refresh,
+                child: const Text('Réessayer'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String? _status() {
+    final last = _sync.refreshedAt;
+    if (last == null) return null;
+    if (_sync.refreshing) return 'Mise à jour de la liste…';
+    if (_sync.error case final error?) return 'Ancienne liste. $error';
+    return '${_grouped(_sync.channelCount)} chaînes · ${_age(last)}';
+  }
+
+  /// « 20 002 », avec une espace insécable.
+  static String _grouped(int count) =>
+      '$count'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => '\u00A0');
+
+  static String _age(DateTime last) {
+    final age = DateTime.now().difference(last);
+    return switch (age) {
+      _ when age.inMinutes < 1 => 'à jour',
+      _ when age.inHours < 1 => 'il y a ${age.inMinutes} min',
+      _ when age.inDays < 1 => 'il y a ${age.inHours} h',
+      _ => 'il y a ${age.inDays} j',
+    };
+  }
+
+  Widget _action(IconData icon, String label, VoidCallback onPressed) =>
+      IconButton(
+        tooltip: label,
+        onPressed: onPressed,
+        icon: Icon(icon),
+        style: ButtonStyle(
+          side: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.focused)
+                ? BorderSide(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    width: 3,
+                  )
+                : null,
+          ),
+        ),
+      );
 }
 
-class _Logo extends StatelessWidget {
-  const _Logo(this.url);
+class _Pane extends StatelessWidget {
+  const _Pane({
+    super.key,
+    required this.title,
+    required this.body,
+    this.status,
+    this.leading,
+    this.actions = const [],
+  });
 
-  final String? url;
+  final String title;
+  final Widget body;
+  final String? status;
+  final Widget? leading;
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
-    const icon = Icon(Icons.live_tv, size: 28);
-    final url = this.url;
-    return SizedBox(
-      width: 48,
-      height: 32,
-      child: url == null
-          ? icon
-          : Image.network(
-              url,
-              cacheHeight: 96,
-              errorBuilder: (_, _, _) => icon,
+    final texts = Theme.of(context).textTheme;
+    return FocusTraversalGroup(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
+            child: Row(
+              children: [
+                ?leading,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: texts.headlineSmall,
+                      ),
+                      if (status case final status?)
+                        Text(status, maxLines: 2, style: texts.bodySmall),
+                    ],
+                  ),
+                ),
+                ...actions,
+              ],
             ),
+          ),
+          Expanded(child: body),
+        ],
+      ),
     );
   }
 }

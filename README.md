@@ -7,7 +7,8 @@ L'appli est livrée vide : aucun fournisseur, aucune liste.
 
 - [x] **Étape 1 : lecture d'un flux** — profil, catégories, chaînes en direct,
       lecteur à la manette, réserve et reconnexion.
-- [ ] Étape 2 : catalogue en cache (SQLite) et recherche
+- [x] **Étape 2 : catalogue en cache et recherche** — chaînes en direct dans
+      SQLite, mise à jour en arrière-plan, recherche plein texte.
 - [ ] Étape 3 : favoris
 - [ ] Étape 4 : bascule de qualité, journal de diagnostic
 - [ ] Ensuite : séries et films, accueil, synchro de la reprise, bouton Canadien
@@ -27,6 +28,16 @@ et continue d'écrire à la suite. mpv garde donc sa réserve.
   `ts_splicer.dart` les jette en se fiant à l'horloge du flux : l'image ne recule
   pas. Si le serveur n'a pas assez de rattrapage, le bout manquant est perdu et
   la réserve rapetisse d'autant.
+
+## Le catalogue
+
+Les écrans ne lisent que la copie locale (`lib/catalog/`), jamais le serveur.
+`CatalogSync` la remplace d'un coup, à l'ouverture si elle a plus de 12 h, ou à la
+demande. Si le serveur ne répond pas ou envoie une liste vide, l'ancienne reste.
+`ChannelName` retire pays et qualité du nom : « FR| TF1 4K » et « TF1 HD » ont le
+même `base_name`, ce qui servira à la bascule de qualité et aux favoris.
+
+Après un changement dans `tables.drift` : `dart run build_runner build`.
 
 ## Développer
 

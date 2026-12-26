@@ -1,0 +1,58 @@
+-- Copie locale du catalogue. Tout vient du serveur : on peut la vider et la
+-- reconstruire sans rien perdre.
+
+CREATE TABLE categories (
+  position INTEGER NOT NULL PRIMARY KEY,
+  id TEXT NOT NULL,
+  name TEXT NOT NULL
+) AS CategoryRow;
+
+CREATE TABLE channels (
+  position INTEGER NOT NULL PRIMARY KEY,
+  stream_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  -- Nom sans pays ni qualité : commun à toutes les versions d'une chaîne.
+  base_name TEXT NOT NULL,
+  quality INTEGER NOT NULL,
+  category_id TEXT,
+  logo TEXT,
+  epg_channel_id TEXT
+) AS ChannelRow;
+
+CREATE INDEX channels_by_category ON channels (category_id, position);
+
+CREATE VIRTUAL TABLE channel_search USING fts5 (
+  words,
+  tokenize = "unicode61 remove_diacritics 2",
+  prefix = '2 3'
+) AS ChannelSearchRow;
+
+CREATE TABLE refreshes (
+  id INTEGER NOT NULL PRIMARY KEY,
+  finished_at INTEGER NOT NULL
+) AS RefreshRow;
+
+usedCategories:
+  SELECT * FROM categories
+  WHERE EXISTS (SELECT 1 FROM channels WHERE category_id = categories.id)
+  ORDER BY position;
+
+channelsIn:
+  SELECT * FROM channels WHERE category_id = :category ORDER BY position;
+
+-- La chaîne cherchée d'abord, puis celles qui commencent pareil; les versions
+-- d'une même chaîne restent ensemble, la meilleure en tête.
+searchChannels:
+  SELECT channels.**, categories.name AS category_name
+  FROM channel_search
+  INNER JOIN channels ON channels.position = channel_search.rowid
+  LEFT JOIN categories ON categories.id = channels.category_id
+  WHERE channel_search MATCH :query
+  GROUP BY channels.position
+  ORDER BY channels.base_name = :base DESC,
+    substr(channels.base_name, 1, length(:base)) = :base DESC,
+    channels.base_name, channels.quality DESC, channels.position
+  LIMIT :max;
+
+lastRefresh: SELECT finished_at FROM refreshes WHERE id = 1;
+channelCount: SELECT COUNT(*) FROM channels;

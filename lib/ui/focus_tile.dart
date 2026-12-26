@@ -6,12 +6,14 @@ class FocusTile extends StatefulWidget {
     super.key,
     required this.label,
     required this.onPressed,
+    this.subtitle,
     this.leading,
     this.selected = false,
     this.autofocus = false,
   });
 
   final String label;
+  final String? subtitle;
   final VoidCallback onPressed;
   final Widget? leading;
   final bool selected;
@@ -26,7 +28,7 @@ class _FocusTileState extends State<FocusTile> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final ThemeData(colorScheme: colors, textTheme: texts) = Theme.of(context);
     final foreground = _focused ? colors.surface : colors.onSurface;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
@@ -55,12 +57,17 @@ class _FocusTileState extends State<FocusTile> {
                   const SizedBox(width: 14),
                 ],
                 Expanded(
-                  child: Text(
-                    widget.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(color: foreground),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _line(widget.label, texts.titleMedium, foreground),
+                      if (widget.subtitle case final subtitle?)
+                        _line(
+                          subtitle,
+                          texts.bodySmall,
+                          foreground.withValues(alpha: 0.7),
+                        ),
+                    ],
                   ),
                 ),
               ],
@@ -70,4 +77,11 @@ class _FocusTileState extends State<FocusTile> {
       ),
     );
   }
+
+  static Widget _line(String text, TextStyle? style, Color color) => Text(
+    text,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: style?.copyWith(color: color),
+  );
 }

@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -22,13 +24,16 @@ class XtreamClient {
 
   static const _timeout = Duration(seconds: 20);
 
+  /// La liste complète pèse plusieurs Mo, et la connexion peut faiblir.
+  static const _listTimeout = Duration(minutes: 3);
+
   final XtreamProfile profile;
   final http.Client _http;
 
   void close() => _http.close();
 
   Future<XtreamAccount> account() async {
-    final json = await _call({});
+    final json = _decode(await _call({}, _timeout));
     final info = json is Map<String, dynamic> ? json['user_info'] : null;
     if (info is! Map<String, dynamic>) {
       throw const XtreamException(
@@ -44,10 +49,9 @@ class XtreamClient {
   Future<List<LiveCategory>> liveCategories() =>
       _list({'action': 'get_live_categories'}, LiveCategory.fromJson);
 
-  Future<List<LiveChannel>> liveChannels(LiveCategory category) => _list({
-    'action': 'get_live_streams',
-    'category_id': category.id,
-  }, LiveChannel.fromJson);
+  /// Toutes les chaînes, toutes catégories confondues.
+  Future<List<LiveChannel>> liveChannels() =>
+      _list({'action': 'get_live_streams'}, LiveChannel.fromJson);
 
   /// Contient les identifiants : ne jamais l'afficher ni la journaliser.
   Uri liveStreamUri(LiveChannel channel) => _uri([
@@ -70,23 +74,42 @@ class XtreamClient {
     Map<String, String> query,
     T? Function(Map<String, dynamic>) parse,
   ) async {
-    final json = await _call(query);
+    final body = await _call(query, _listTimeout);
+    // Des dizaines de milliers d'entrées : l'interface figerait.
+    return _parseAside(body, parse);
+  }
+
+  // Statique : la fonction envoyée à l'isolat ne doit pas emporter le client.
+  static Future<List<T>> _parseAside<T>(
+    Uint8List body,
+    T? Function(Map<String, dynamic>) parse,
+  ) => Isolate.run(() {
+    final json = _decode(body);
     if (json is! List) {
       throw const XtreamException('Le serveur a envoyé une liste illisible.');
     }
     return [
       for (final item in json.whereType<Map<String, dynamic>>()) ?parse(item),
     ];
+  });
+
+  static Object? _decode(Uint8List body) {
+    try {
+      // Souvent servi sans charset : `response.body` lirait du latin-1.
+      return jsonDecode(utf8.decode(body, allowMalformed: true));
+    } on FormatException {
+      throw const XtreamException('Le serveur a envoyé une réponse illisible.');
+    }
   }
 
-  Future<Object?> _call(Map<String, String> query) async {
+  Future<Uint8List> _call(Map<String, String> query, Duration timeout) async {
     final uri = _uri(
       ['player_api.php'],
       {'username': profile.username, 'password': profile.password, ...query},
     );
     final http.Response response;
     try {
-      response = await _http.get(uri).timeout(_timeout);
+      response = await _http.get(uri).timeout(timeout);
     } on TimeoutException {
       throw const XtreamException('Le serveur met trop de temps à répondre.');
     } on Exception {
@@ -102,11 +125,6 @@ class XtreamClient {
     if (response.statusCode != 200) {
       throw XtreamException('Erreur ${response.statusCode} du serveur.');
     }
-    try {
-      // Souvent servi sans charset : `response.body` lirait du latin-1.
-      return jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true));
-    } on FormatException {
-      throw const XtreamException('Le serveur a envoyé une réponse illisible.');
-    }
+    return response.bodyBytes;
   }
 }

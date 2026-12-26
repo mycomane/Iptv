@@ -43,8 +43,9 @@ void main() {
     expect(account.maxConnections, 1);
     final categories = await client.liveCategories();
     expect(categories.map((c) => c.id), ['1', '2']);
-    final channels = await client.liveChannels(categories.first);
+    final channels = await client.liveChannels();
     expect(channels.map((c) => c.streamId), [101, 102]);
+    expect(channels.map((c) => c.categoryId), ['1', '1']);
     expect(channels.first.epgChannelId, 'test.ca');
     expect(channels.last.logo, isNull);
     expect(

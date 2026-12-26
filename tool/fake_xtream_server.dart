@@ -1,6 +1,7 @@
 // Faux serveur Xtream Codes pour le développement et les tests.
 //
-//   dart run tool/fake_xtream_server.dart <fichier.ts> <débit en octets/s> [port]
+//   dart run tool/fake_xtream_server.dart <fichier.ts> <débit en octets/s> \
+//     [port] [chaînes en plus]
 //
 // Les flux /live avancent à la vitesse réelle, comme un vrai direct : un client
 // qui se reconnecte reprend au présent et perd ce qui a passé entre-temps.
@@ -23,6 +24,9 @@ class FakeXtreamServer {
   final _clock = Stopwatch()..start();
 
   int maxConnections = 1;
+
+  /// Chaînes ajoutées pour imiter un gros fournisseur.
+  int extraChannels = 0;
   int burstSeconds = 0;
   int openLive = 0;
   int peakLive = 0;
@@ -100,6 +104,15 @@ class FakeXtreamServer {
           'epg_channel_id': null,
           'category_id': 1,
         },
+        for (var i = 0; i < extraChannels; i++)
+          {
+            'num': i + 3,
+            'name': 'FR: Chaîne ${i ~/ 4} ${['4K', 'UHD', 'FHD', 'HD'][i % 4]}',
+            'stream_id': 1000 + i,
+            'stream_icon': '',
+            'epg_channel_id': 'chaine${i ~/ 4}.fr',
+            'category_id': '2',
+          },
       ],
       _ => {
         'user_info': {
@@ -176,6 +189,7 @@ Future<void> main(List<String> args) async {
     bytesPerSecond: int.parse(args[1]),
     port: args.length > 2 ? int.parse(args[2]) : 8080,
   );
+  if (args.length > 3) server.extraChannels = int.parse(args[3]);
   stdout.writeln(
     'http://localhost:${server.port}  '
     '${FakeXtreamServer.username} / ${FakeXtreamServer.password}',

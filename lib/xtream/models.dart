@@ -93,6 +93,7 @@ class LiveChannel {
   const LiveChannel({
     required this.streamId,
     required this.name,
+    this.categoryId,
     this.logo,
     this.epgChannelId,
   });
@@ -103,6 +104,7 @@ class LiveChannel {
     return LiveChannel(
       streamId: id,
       name: asText(json['name']) ?? 'Chaîne $id',
+      categoryId: asText(json['category_id']),
       logo: asText(json['stream_icon']),
       epgChannelId: asText(json['epg_channel_id']),
     );
@@ -110,6 +112,7 @@ class LiveChannel {
 
   final int streamId;
   final String name;
+  final String? categoryId;
   final String? logo;
   final String? epgChannelId;
 }

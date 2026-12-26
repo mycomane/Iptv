@@ -1,0 +1,84 @@
+/// Ce qu'on tire du nom d'une chaîne, écrit différemment par chaque fournisseur
+/// (« FR| TF1 4K », « TF1 ᵁᴴᴰ », « [FR] TF1 FHD »).
+class ChannelName {
+  const ChannelName._(this.words, this.base, this.quality);
+
+  factory ChannelName.parse(String name) {
+    final text = _plain(name);
+    final words = _split(text);
+    final kept = _split(text.replaceFirst(_country, ''));
+    var quality = 0;
+    final base = <String>[];
+    for (final word in kept) {
+      if (_qualities[word] case final value?) {
+        if (value > quality) quality = value;
+      } else if (!_technical.contains(word)) {
+        base.add(word);
+      }
+    }
+    return ChannelName._(
+      words,
+      (base.isEmpty ? kept : base).join(' '),
+      quality,
+    );
+  }
+
+  /// Tous les mots du nom, en minuscules et sans accents.
+  final List<String> words;
+
+  /// Nom sans pays ni qualité.
+  final String base;
+
+  /// De 0 (inconnue ou SD) à 4 (4K).
+  final int quality;
+
+  static const _qualities = {
+    '8k': 4,
+    '4k': 4,
+    '2160p': 4,
+    'uhd': 3,
+    'fhd': 2,
+    '1080p': 2,
+    'hd': 1,
+    '720p': 1,
+    'sd': 0,
+  };
+
+  static const _technical = {
+    'hevc', 'h264', 'h265', 'x265', 'hdr', 'raw', //
+    '25fps', '30fps', '50fps', '60fps',
+  };
+
+  /// « fr: », « ca| », « |us| », « [fr] », « (uk) » ou « ca - ».
+  static final _country = RegExp(
+    r'^\s*(?:[|\[(]\s*[a-z]{2,3}\s*[|\])]|[a-z]{2,3}\s*[:|]|[a-z]{2}\s+-\s)',
+  );
+
+  static final _separators = RegExp(r'[^\p{L}\p{M}\p{N}+]+', unicode: true);
+
+  static List<String> _split(String text) =>
+      text.split(_separators).where((w) => w.isNotEmpty).toList();
+
+  static const _from =
+      'àáâãäåāăąçćčďđèéêëēėęěğìíîïīįıłñńňòóôõöøōőŕřśşšșťţțùúûüūůűųýÿźżž'
+      'ᴬᴮᴰᴱᴳᴴᴵᴶᴷᴸᴹᴺᴼᴾᴿᵀᵁⱽᵂ⁰¹²³⁴⁵⁶⁷⁸⁹';
+  static const _to =
+      'aaaaaaaaacccddeeeeeeeegiiiiiiilnnnoooooooorrsssstttuuuuuuuuyyzzz'
+      'abdeghijklmnoprtuvw0123456789';
+  static final _letters = {
+    for (var i = 0; i < _from.length; i++) _from.codeUnitAt(i): _to[i],
+  };
+
+  static String _plain(String text) {
+    final out = StringBuffer();
+    for (final rune in text.toLowerCase().runes) {
+      switch (_letters[rune]) {
+        case final letter?:
+          out.write(letter);
+        case null:
+          out.writeCharCode(rune);
+      }
+    }
+    return out.toString().replaceAll('œ', 'oe').replaceAll('æ', 'ae');
+  }
+}

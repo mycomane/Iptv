@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 
+import 'catalog/catalog.dart';
+import 'catalog/database.dart';
 import 'profile/profile_store.dart';
 import 'ui/live_screen.dart';
 import 'ui/profile_screen.dart';
@@ -18,18 +20,26 @@ Future<void> main() async {
     // Stockage sécurisé illisible (appli restaurée d'une copie, par exemple) :
     // on redemande les identifiants plutôt que de rester bloqué.
   }
-  runApp(IptvApp(store: store, initialProfile: profile));
+  runApp(
+    IptvApp(
+      store: store,
+      catalog: Catalog(CatalogDatabase.onDevice()),
+      initialProfile: profile,
+    ),
+  );
 }
 
 class IptvApp extends StatefulWidget {
   const IptvApp({
     super.key,
     required this.store,
+    required this.catalog,
     this.initialProfile,
     this.createClient = XtreamClient.new,
   });
 
   final ProfileStore store;
+  final Catalog catalog;
   final XtreamProfile? initialProfile;
   final XtreamClient Function(XtreamProfile) createClient;
 
@@ -40,6 +50,18 @@ class IptvApp extends StatefulWidget {
 class _IptvAppState extends State<IptvApp> {
   late XtreamProfile? _profile = widget.initialProfile;
   late bool _editing = _profile == null;
+
+  Future<void> _onSaved(XtreamProfile saved) async {
+    final old = _profile;
+    if (old?.server != saved.server || old?.username != saved.username) {
+      await widget.catalog.clear();
+    }
+    if (!mounted) return;
+    setState(() {
+      _profile = saved;
+      _editing = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -62,14 +84,12 @@ class _IptvAppState extends State<IptvApp> {
               onCancel: profile == null
                   ? null
                   : () => setState(() => _editing = false),
-              onSaved: (saved) => setState(() {
-                _profile = saved;
-                _editing = false;
-              }),
+              onSaved: _onSaved,
             )
           : LiveScreen(
               key: ObjectKey(profile),
               client: widget.createClient(profile),
+              catalog: widget.catalog,
               onEditProfile: () => setState(() => _editing = true),
             ),
     );
