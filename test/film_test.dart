@@ -142,5 +142,26 @@ void main() {
       await _seconds(1);
       expect(server.openLive, 0);
     });
+
+    test('connexion trop lente : un seul long arrêt, puis ça repart', () async {
+      final player = FilmPlayer(output: VideoOutput.standard, showVideo: false);
+      final rate = server.file!.length ~/ 120;
+      server.fileRate = rate * 3;
+      await player.open(_film(server), Duration.zero, 50 << 20);
+      await _until(() => player.started, 20);
+      server.fileRate = rate ~/ 3;
+      await _until(() => player.freezes > 0, 40);
+      await _until(() => player.session!.tooSlow, 5);
+      expect(player.session!.restartAt, 60);
+      await _seconds(10);
+      expect(player.session!.waiting, isTrue);
+      // La connexion revient : on n'attend pas la grosse réserve pour rien.
+      server.fileRate = rate * 6;
+      await _until(() => !player.session!.waiting, 20);
+      expect(player.session!.waiting, isFalse);
+      expect(player.freezes, 1);
+      player.dispose();
+      await _seconds(1);
+    });
   }, skip: missing);
 }

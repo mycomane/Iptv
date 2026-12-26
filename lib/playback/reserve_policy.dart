@@ -30,6 +30,13 @@ class ReservePolicy {
     return current;
   }
 
+  /// Réserve, en secondes, à refaire pendant un gel avant de repartir.
+  int restartFor({
+    required double receivedMbps,
+    required double streamMbps,
+    required int maxBytes,
+  }) => restart;
+
   /// Plafond mémoire : 40 % de la mémoire libre, entre 48 et 300 Mio.
   /// [availableMemory] est nul quand l'appareil ne la donne pas (iPhone).
   static int maxBytes(int? availableMemory) => availableMemory == null
@@ -63,6 +70,21 @@ class FilePolicy extends ReservePolicy {
 
   @override
   double nextSpeed({required double reserve, required double current}) => 1;
+
+  static const _slowRestart = 60;
+
+  /// Connexion plus lente que la vidéo : un arrêt long vaut mieux que dix
+  /// courts. La cible doit tenir dans la mémoire, sinon on n'en sortirait pas.
+  @override
+  int restartFor({
+    required double receivedMbps,
+    required double streamMbps,
+    required int maxBytes,
+  }) {
+    if (receivedMbps <= 0 || receivedMbps >= streamMbps * 1.1) return restart;
+    final fits = maxBytes * 8 / 1e6 / streamMbps * 0.6;
+    return fits.clamp(restart, _slowRestart).round();
+  }
 
   @override
   Map<String, String> mpvOptions(int maxBytes) => {

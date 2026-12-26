@@ -62,6 +62,9 @@ côté de l'ancienne, par lots, pour ne jamais bloquer les écrans.
 coupure la suite est redemandée à l'octet près. Un saut ferme l'ancienne
 connexion avant d'ouvrir la nouvelle.
 
+Quand la connexion est plus lente que la vidéo, `FilePolicy` refait jusqu'à
+60 s de réserve avant de repartir : un arrêt long plutôt que dix courts.
+
 `Watching` retient la position par nom de titre, saison et épisode, dans la base
 de l'usager. Elle survit donc à un changement de fournisseur.
 

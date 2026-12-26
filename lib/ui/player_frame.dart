@@ -6,6 +6,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import '../playback/playback_session.dart';
 import '../playback/relay.dart';
+import '../version.dart';
 
 typedef PlayerAction = ({String label, VoidCallback onPressed});
 
@@ -228,6 +229,12 @@ class _PlayerFrameState extends State<PlayerFrame> {
         '${widget.subject} ne répond pas (erreur ${session.httpCode}). Nouvel essai…',
       RelayStatus.interrupted => 'Connexion coupée. Nouvel essai…',
       RelayStatus.connecting => 'Connexion…',
+      RelayStatus.streaming when widget.onSeek != null && session.tooSlow =>
+        'Connexion trop lente : '
+            '${session.stats.receivedMbps.toStringAsFixed(1)} Mb/s reçus, '
+            '${session.stats.streamMbps.toStringAsFixed(1)} requis.\n'
+            'Mise en réserve : ${session.stats.reserve.round()} s '
+            'sur ${session.restartAt}',
       // Un film se charge d'un coup : le compte des secondes ne dirait rien.
       RelayStatus.streaming when widget.onSeek != null => 'Un instant…',
       RelayStatus.streaming =>
@@ -326,6 +333,7 @@ class _Details extends StatelessWidget {
   Widget build(BuildContext context) {
     final stats = session.stats;
     final rows = {
+      'Version': appVersion,
       'Image': stats.size,
       'Format': stats.codec,
       'Décodeur': switch (stats.decoder) {

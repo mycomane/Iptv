@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../playback/journal.dart';
+import '../version.dart';
 import 'focus_tile.dart';
 
 class JournalScreen extends StatelessWidget {
@@ -10,7 +11,7 @@ class JournalScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Journal des gels')),
+    appBar: AppBar(title: const Text('Journal des gels · version $appVersion')),
     body: ListenableBuilder(
       listenable: journal,
       builder: (context, _) {

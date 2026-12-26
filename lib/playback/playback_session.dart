@@ -97,6 +97,9 @@ class PlaybackSession extends ChangeNotifier {
   static const _surfaceTimeout = Duration(seconds: 3);
   static const _rateWindow = 10;
   static const _undecodedLimit = 3;
+
+  /// Mesures requises avant de juger la connexion.
+  static const _rateSamples = 5;
   static final _decoderLog = RegExp(
     'mediacodec|hwdec|codec',
     caseSensitive: false,
@@ -111,6 +114,12 @@ class PlaybackSession extends ChangeNotifier {
 
   /// La lecture attend que la réserve se remplisse.
   bool waiting = true;
+
+  /// Réserve à atteindre, en secondes, pour sortir d'un gel.
+  late int restartAt = policy.restart;
+
+  /// La connexion ne suit pas la vidéo : [restartAt] a été relevé.
+  bool get tooSlow => restartAt > policy.restart;
 
   /// Gels survenus une fois la lecture partie.
   int freezes = 0;
@@ -172,6 +181,8 @@ class PlaybackSession extends ChangeNotifier {
 
   void _onLog(PlayerLog log) {
     final text = '${log.prefix}: ${log.text.trim()}';
+    // Banal dans les MKV, et sans effet.
+    if (text.contains('missing PTS')) return;
     if (text.contains(_decoderLog)) decoderMessage = text;
   }
 
@@ -239,6 +250,20 @@ class PlaybackSession extends ChangeNotifier {
         if (_disposed) return;
       }
       stats = next;
+      // Pendant un saut, le débit mesuré ne veut encore rien dire.
+      final judged = _started && _received.length > _rateSamples;
+      final restart = judged
+          ? policy.restartFor(
+              receivedMbps: next.receivedMbps,
+              streamMbps: next.streamMbps,
+              maxBytes: maxBytes,
+            )
+          : policy.restart;
+      if (_started && restart != restartAt) {
+        restartAt = restart;
+        await _mpv.setProperty('cache-pause-wait', '$restart');
+        if (_disposed) return;
+      }
       _checkDecoder(next.decoder);
       notifyListeners();
     } on Object {
@@ -255,6 +280,7 @@ class PlaybackSession extends ChangeNotifier {
   Future<void> seek(Duration position) {
     // L'attente qui suit est voulue : ce n'est pas un gel.
     waiting = true;
+    _received.clear();
     return player.seek(position);
   }
 

@@ -138,8 +138,9 @@ class FakeXtreamServer {
         'Content-Range: bytes $from-${bytes.length - 1}/${bytes.length}\r\n'
         'Content-Length: ${bytes.length - from}\r\nConnection: close\r\n\r\n',
       );
-      final step = fileRate == 0 ? 256 * 1024 : fileRate ~/ 10;
       for (var at = from; at < bytes.length && !gone;) {
+        // Relu à chaque pas : un essai peut changer le débit en route.
+        final step = fileRate == 0 ? 256 * 1024 : fileRate ~/ 10;
         if (_currentOutage == 'close') break;
         if (_currentOutage != 'stall') {
           final end = at + step < bytes.length ? at + step : bytes.length;
