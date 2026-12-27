@@ -13,6 +13,8 @@ import 'package:iptv/hockey/hockey.dart';
 import 'package:iptv/main.dart';
 import 'package:iptv/playback/playback_session.dart';
 import 'package:iptv/profile/profile_store.dart';
+import 'package:iptv/sync/sync.dart';
+import 'package:iptv/sync/sync_server.dart';
 import 'package:iptv/trends/trends.dart';
 import 'package:iptv/ui/movie_screen.dart';
 import 'package:iptv/ui/player_button.dart';
@@ -109,6 +111,13 @@ class _FakeClient extends XtreamClient {
         ],
     },
   };
+}
+
+class _SyncKey implements SyncKey {
+  @override
+  Future<String?> load() async => null;
+  @override
+  Future<void> save(String? code) async {}
 }
 
 String? _focusedText(WidgetTester tester) {
@@ -228,6 +237,53 @@ void main() {
     expect(_focusedText(tester), startsWith('Nouvelles '));
     await press(tester, LogicalKeyboardKey.arrowLeft);
     expect(_focusedText(tester), 'Nouvelles');
+  });
+
+  testWidgets('télé : un code pour relier l’iPhone, tout à la manette', (
+    tester,
+  ) async {
+    tvScreen(tester);
+    var down = true;
+    await tester.pumpWidget(
+      IptvApp(
+        store: _MemoryStore(),
+        catalog: catalog,
+        library: library,
+        initialProfile: profile,
+        createClient: _FakeClient.new,
+        createSync: (library, server) => Sync(
+          library,
+          server,
+          store: _SyncKey(),
+          server: SyncServer(
+            httpClient: MockClient((request) async {
+              if (down) throw const SocketException('coupé');
+              return http.Response('{"notes":[],"more":false,"seq":0}', 200);
+            }),
+            url: 'http://synchro.example',
+            key: 'cle',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.devices));
+    await tester.pumpAndSettle();
+    expect(_focusedText(tester), 'Créer un code');
+    await press(tester, LogicalKeyboardKey.select);
+    expect(find.textContaining('injoignable'), findsOneWidget);
+    down = false;
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    await press(tester, LogicalKeyboardKey.select);
+    expect(find.textContaining('injoignable'), findsNothing);
+    expect(find.textContaining(RegExp(r'^(\w{4}-){4}\w{4}$')), findsOneWidget);
+    expect(_focusedText(tester), 'Terminé');
+    await press(tester, LogicalKeyboardKey.select);
+    expect(find.byIcon(Icons.devices), findsOneWidget);
+    // Ferme l'accueil : aucune minuterie ne doit rester.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
   });
 
   testWidgets('iPhone : la liste des chaînes remplace les catégories', (

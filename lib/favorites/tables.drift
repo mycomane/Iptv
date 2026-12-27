@@ -12,12 +12,14 @@ CREATE TABLE favorite_entries (
   name TEXT NOT NULL,
   epg_channel_id TEXT,
   category TEXT,
-  logo TEXT
+  logo TEXT,
+  -- Le même sur tous les appareils reliés. NULL : jamais synchronisé.
+  sync_id TEXT
 ) AS FavoriteRow;
 
 favoritesOf:
   SELECT * FROM favorite_entries
   WHERE user_profile_id = :user AND kind = 'live'
-  ORDER BY rank, id;
+  ORDER BY rank, sync_id, id;
 
 lastRank: SELECT MAX(rank) FROM favorite_entries WHERE user_profile_id = :user;

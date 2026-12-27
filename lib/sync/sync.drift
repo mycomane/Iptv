@@ -1,0 +1,20 @@
+-- Synchro : ce que les autres appareils savent déjà. En le comparant aux listes
+-- de l'usager, on trouve ce qui a changé ici.
+CREATE TABLE sync_notes (
+  note_key TEXT NOT NULL PRIMARY KEY,
+  -- NULL : retiré.
+  body TEXT,
+  at INTEGER NOT NULL,
+  -- Vrai : changé ici, pas encore envoyé.
+  dirty BOOLEAN NOT NULL
+) AS SyncNoteRow;
+
+CREATE TABLE sync_states (
+  id INTEGER NOT NULL PRIMARY KEY,
+  -- Dernier numéro reçu du serveur.
+  seen INTEGER NOT NULL
+) AS SyncStateRow;
+
+dirtyNotes: SELECT * FROM sync_notes WHERE dirty ORDER BY at LIMIT :max;
+syncSeen: SELECT seen FROM sync_states WHERE id = 1;
+clean: UPDATE sync_notes SET dirty = FALSE WHERE note_key = :key AND at = :at;

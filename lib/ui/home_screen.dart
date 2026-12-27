@@ -10,6 +10,7 @@ import '../favorites/now_playing.dart';
 import '../hockey/hockey.dart';
 import '../playback/journal.dart';
 import '../sheet/title_sheets.dart';
+import '../sync/sync.dart';
 import '../trends/trends.dart';
 import '../update/updates.dart';
 import '../version.dart';
@@ -30,6 +31,7 @@ import 'poster_grid.dart';
 import 'rows.dart';
 import 'search_screen.dart';
 import 'section.dart';
+import 'sync_screen.dart';
 import 'title_actions.dart';
 import 'touch.dart';
 import 'trends_screen.dart';
@@ -50,6 +52,7 @@ class HomeScreen extends StatefulWidget {
     this.createHockey = Hockey.new,
     this.createTrends = Trends.new,
     this.createUpdates = Updates.new,
+    this.createSync = Sync.new,
   });
 
   final XtreamClient client;
@@ -59,6 +62,7 @@ class HomeScreen extends StatefulWidget {
   final Hockey Function() createHockey;
   final Trends Function() createTrends;
   final Updates Function() createUpdates;
+  final Sync Function(LibraryDatabase, Uri) createSync;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -76,6 +80,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late final _hockey = widget.createHockey();
   late final _trends = widget.createTrends();
   late final _updates = widget.createUpdates();
+  late final _devices =
+      widget.createSync(widget.library, widget.client.profile.server)
+        ..busy = (() => !_visible)
+        ..relink = () async {
+          if (_sync.hasCatalog) await _favorites.relink();
+        };
   late final _nowPlaying = NowPlaying(widget.client);
   late final _watching = Watching(
     widget.library,
@@ -135,6 +145,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     unawaited(_trends.refreshIfOld());
     _updates.addListener(() => setState(() {}));
     unawaited(_updates.checkIfOld());
+    _devices.addListener(() => unawaited(_loadSheets()));
+    unawaited(_devices.start());
     _minute = Timer.periodic(const Duration(minutes: 1), (_) {
       if (!_visible) return;
       // L'heure avance : émission en cours, match qui approche.
@@ -142,6 +154,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       unawaited(_hockey.refreshIfOld());
       unawaited(_trends.refreshIfOld());
       unawaited(_updates.checkIfOld());
+      unawaited(_devices.run());
       _loadGuide();
     });
     unawaited(_sync.refreshIfOld());
@@ -162,6 +175,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _hockey.dispose();
     _trends.dispose();
     _updates.dispose();
+    _devices.dispose();
     _favorites.dispose();
     widget.client.close();
     super.dispose();
@@ -176,6 +190,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _awake = state == AppLifecycleState.resumed;
+    // En partant : la télé qu'on éteint pendant un film doit dire où il en est.
+    if (_awake || state == AppLifecycleState.hidden) unawaited(_devices.run());
     if (!_visible) return;
     unawaited(_sync.refreshIfOld());
     _loadGuide();
@@ -196,6 +212,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ], () => _visible),
     );
   }
+
+  /// Pour proposer l'épisode suivant d'une série regardée ailleurs, il faut la
+  /// liste de ses épisodes.
+  Future<void> _loadSheets() => _watching.loadSheets((id) async {
+    try {
+      return mounted ? await widget.client.seriesSheet(id) : null;
+    } on Exception {
+      return null;
+    }
+  });
 
   /// Une nouvelle liste de films ou de séries est arrivée.
   void _onSection(VodSync sync) {
@@ -236,6 +262,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _push(Widget screen) async {
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => screen));
+    unawaited(_devices.run());
     _loadGuide();
   }
 
@@ -363,6 +390,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               'Tendances',
               () => _push(TrendsScreen(trends: _trends)),
             ),
+            if (_devices.available)
+              HeaderAction(
+                Icons.devices,
+                'Mes appareils',
+                () => _push(SyncScreen(sync: _devices)),
+              ),
             HeaderAction(
               Icons.settings,
               'Modifier le profil',

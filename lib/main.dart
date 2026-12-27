@@ -6,6 +6,7 @@ import 'catalog/database.dart';
 import 'favorites/library_database.dart';
 import 'hockey/hockey.dart';
 import 'profile/profile_store.dart';
+import 'sync/sync.dart';
 import 'trends/trends.dart';
 import 'ui/home_screen.dart';
 import 'ui/profile_screen.dart';
@@ -48,6 +49,7 @@ class IptvApp extends StatefulWidget {
     this.createHockey = Hockey.new,
     this.createTrends = Trends.new,
     this.createUpdates = Updates.new,
+    this.createSync = Sync.new,
   });
 
   final ProfileStore store;
@@ -58,6 +60,7 @@ class IptvApp extends StatefulWidget {
   final Hockey Function() createHockey;
   final Trends Function() createTrends;
   final Updates Function() createUpdates;
+  final Sync Function(LibraryDatabase, Uri) createSync;
 
   @override
   State<IptvApp> createState() => _IptvAppState();
@@ -116,6 +119,7 @@ class _IptvAppState extends State<IptvApp> {
               createHockey: widget.createHockey,
               createTrends: widget.createTrends,
               createUpdates: widget.createUpdates,
+              createSync: widget.createSync,
               onEditProfile: () => setState(() => _editing = true),
             ),
     );

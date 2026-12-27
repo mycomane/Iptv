@@ -104,6 +104,29 @@ class Watching {
           );
   }
 
+  /// Va chercher les épisodes des séries dont le dernier regardé est terminé,
+  /// quand cet appareil ne les a jamais ouvertes.
+  Future<void> loadSheets(Future<Object?> Function(int id) fetch) async {
+    var found = false;
+    final kind = TitleKind.series.name;
+    for (final row in await _db.latestProgress(_user, kind, 20).get()) {
+      if (!row.finished || row.source != _server) continue;
+      if (_missing.contains(row.titleId)) continue;
+      if (await _catalog.seriesSheet(row.titleId) != null) continue;
+      final sheet = await fetch(row.titleId);
+      if (sheet == null) {
+        _missing.add(row.titleId);
+        continue;
+      }
+      await _catalog.saveSeriesSheet(row.titleId, sheet);
+      found = true;
+    }
+    if (found) _db.markTablesUpdated([_db.progressEntries]);
+  }
+
+  /// Séries sans réponse : on ne redemande pas avant la prochaine ouverture.
+  final _missing = <int>{};
+
   /// Progression par [VodItem.key], la plus récente d'abord.
   Stream<Map<String, Progress>> of(VodTitle title) => _db
       .progressOf(_user, VodItem.groupKeyOf(title))

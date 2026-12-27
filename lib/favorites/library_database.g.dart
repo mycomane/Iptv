@@ -3,6 +3,504 @@
 part of 'library_database.dart';
 
 // ignore_for_file: type=lint
+class SyncNotes extends Table with TableInfo<SyncNotes, SyncNoteRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  SyncNotes(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _noteKeyMeta = const VerificationMeta(
+    'noteKey',
+  );
+  late final GeneratedColumn<String> noteKey = GeneratedColumn<String>(
+    'note_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _atMeta = const VerificationMeta('at');
+  late final GeneratedColumn<int> at = GeneratedColumn<int>(
+    'at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+    'dirty',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [noteKey, body, at, dirty];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_notes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SyncNoteRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('note_key')) {
+      context.handle(
+        _noteKeyMeta,
+        noteKey.isAcceptableOrUnknown(data['note_key']!, _noteKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_noteKeyMeta);
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    }
+    if (data.containsKey('at')) {
+      context.handle(_atMeta, at.isAcceptableOrUnknown(data['at']!, _atMeta));
+    } else if (isInserting) {
+      context.missing(_atMeta);
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+        _dirtyMeta,
+        dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dirtyMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {noteKey};
+  @override
+  SyncNoteRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncNoteRow(
+      noteKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note_key'],
+      )!,
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      ),
+      at: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}at'],
+      )!,
+      dirty: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}dirty'],
+      )!,
+    );
+  }
+
+  @override
+  SyncNotes createAlias(String alias) {
+    return SyncNotes(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class SyncNoteRow extends DataClass implements Insertable<SyncNoteRow> {
+  final String noteKey;
+
+  /// NULL : retiré.
+  final String? body;
+  final int at;
+
+  /// Vrai : changé ici, pas encore envoyé.
+  final bool dirty;
+  const SyncNoteRow({
+    required this.noteKey,
+    this.body,
+    required this.at,
+    required this.dirty,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['note_key'] = Variable<String>(noteKey);
+    if (!nullToAbsent || body != null) {
+      map['body'] = Variable<String>(body);
+    }
+    map['at'] = Variable<int>(at);
+    map['dirty'] = Variable<bool>(dirty);
+    return map;
+  }
+
+  SyncNotesCompanion toCompanion(bool nullToAbsent) {
+    return SyncNotesCompanion(
+      noteKey: Value(noteKey),
+      body: body == null && nullToAbsent ? const Value.absent() : Value(body),
+      at: Value(at),
+      dirty: Value(dirty),
+    );
+  }
+
+  factory SyncNoteRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncNoteRow(
+      noteKey: serializer.fromJson<String>(json['note_key']),
+      body: serializer.fromJson<String?>(json['body']),
+      at: serializer.fromJson<int>(json['at']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'note_key': serializer.toJson<String>(noteKey),
+      'body': serializer.toJson<String?>(body),
+      'at': serializer.toJson<int>(at),
+      'dirty': serializer.toJson<bool>(dirty),
+    };
+  }
+
+  SyncNoteRow copyWith({
+    String? noteKey,
+    Value<String?> body = const Value.absent(),
+    int? at,
+    bool? dirty,
+  }) => SyncNoteRow(
+    noteKey: noteKey ?? this.noteKey,
+    body: body.present ? body.value : this.body,
+    at: at ?? this.at,
+    dirty: dirty ?? this.dirty,
+  );
+  SyncNoteRow copyWithCompanion(SyncNotesCompanion data) {
+    return SyncNoteRow(
+      noteKey: data.noteKey.present ? data.noteKey.value : this.noteKey,
+      body: data.body.present ? data.body.value : this.body,
+      at: data.at.present ? data.at.value : this.at,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncNoteRow(')
+          ..write('noteKey: $noteKey, ')
+          ..write('body: $body, ')
+          ..write('at: $at, ')
+          ..write('dirty: $dirty')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(noteKey, body, at, dirty);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncNoteRow &&
+          other.noteKey == this.noteKey &&
+          other.body == this.body &&
+          other.at == this.at &&
+          other.dirty == this.dirty);
+}
+
+class SyncNotesCompanion extends UpdateCompanion<SyncNoteRow> {
+  final Value<String> noteKey;
+  final Value<String?> body;
+  final Value<int> at;
+  final Value<bool> dirty;
+  final Value<int> rowid;
+  const SyncNotesCompanion({
+    this.noteKey = const Value.absent(),
+    this.body = const Value.absent(),
+    this.at = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SyncNotesCompanion.insert({
+    required String noteKey,
+    this.body = const Value.absent(),
+    required int at,
+    required bool dirty,
+    this.rowid = const Value.absent(),
+  }) : noteKey = Value(noteKey),
+       at = Value(at),
+       dirty = Value(dirty);
+  static Insertable<SyncNoteRow> custom({
+    Expression<String>? noteKey,
+    Expression<String>? body,
+    Expression<int>? at,
+    Expression<bool>? dirty,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (noteKey != null) 'note_key': noteKey,
+      if (body != null) 'body': body,
+      if (at != null) 'at': at,
+      if (dirty != null) 'dirty': dirty,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SyncNotesCompanion copyWith({
+    Value<String>? noteKey,
+    Value<String?>? body,
+    Value<int>? at,
+    Value<bool>? dirty,
+    Value<int>? rowid,
+  }) {
+    return SyncNotesCompanion(
+      noteKey: noteKey ?? this.noteKey,
+      body: body ?? this.body,
+      at: at ?? this.at,
+      dirty: dirty ?? this.dirty,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (noteKey.present) {
+      map['note_key'] = Variable<String>(noteKey.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (at.present) {
+      map['at'] = Variable<int>(at.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncNotesCompanion(')
+          ..write('noteKey: $noteKey, ')
+          ..write('body: $body, ')
+          ..write('at: $at, ')
+          ..write('dirty: $dirty, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class SyncStates extends Table with TableInfo<SyncStates, SyncStateRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  SyncStates(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  static const VerificationMeta _seenMeta = const VerificationMeta('seen');
+  late final GeneratedColumn<int> seen = GeneratedColumn<int>(
+    'seen',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, seen];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_states';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SyncStateRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('seen')) {
+      context.handle(
+        _seenMeta,
+        seen.isAcceptableOrUnknown(data['seen']!, _seenMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_seenMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SyncStateRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncStateRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      seen: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}seen'],
+      )!,
+    );
+  }
+
+  @override
+  SyncStates createAlias(String alias) {
+    return SyncStates(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
+  final int id;
+
+  /// Dernier numéro reçu du serveur.
+  final int seen;
+  const SyncStateRow({required this.id, required this.seen});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['seen'] = Variable<int>(seen);
+    return map;
+  }
+
+  SyncStatesCompanion toCompanion(bool nullToAbsent) {
+    return SyncStatesCompanion(id: Value(id), seen: Value(seen));
+  }
+
+  factory SyncStateRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncStateRow(
+      id: serializer.fromJson<int>(json['id']),
+      seen: serializer.fromJson<int>(json['seen']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'seen': serializer.toJson<int>(seen),
+    };
+  }
+
+  SyncStateRow copyWith({int? id, int? seen}) =>
+      SyncStateRow(id: id ?? this.id, seen: seen ?? this.seen);
+  SyncStateRow copyWithCompanion(SyncStatesCompanion data) {
+    return SyncStateRow(
+      id: data.id.present ? data.id.value : this.id,
+      seen: data.seen.present ? data.seen.value : this.seen,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncStateRow(')
+          ..write('id: $id, ')
+          ..write('seen: $seen')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, seen);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncStateRow && other.id == this.id && other.seen == this.seen);
+}
+
+class SyncStatesCompanion extends UpdateCompanion<SyncStateRow> {
+  final Value<int> id;
+  final Value<int> seen;
+  const SyncStatesCompanion({
+    this.id = const Value.absent(),
+    this.seen = const Value.absent(),
+  });
+  SyncStatesCompanion.insert({
+    this.id = const Value.absent(),
+    required int seen,
+  }) : seen = Value(seen);
+  static Insertable<SyncStateRow> custom({
+    Expression<int>? id,
+    Expression<int>? seen,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (seen != null) 'seen': seen,
+    });
+  }
+
+  SyncStatesCompanion copyWith({Value<int>? id, Value<int>? seen}) {
+    return SyncStatesCompanion(id: id ?? this.id, seen: seen ?? this.seen);
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (seen.present) {
+      map['seen'] = Variable<int>(seen.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncStatesCompanion(')
+          ..write('id: $id, ')
+          ..write('seen: $seen')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class SavedTitles extends Table with TableInfo<SavedTitles, SavedRow> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -2067,6 +2565,15 @@ class FavoriteEntries extends Table
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  static const VerificationMeta _syncIdMeta = const VerificationMeta('syncId');
+  late final GeneratedColumn<String> syncId = GeneratedColumn<String>(
+    'sync_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2079,6 +2586,7 @@ class FavoriteEntries extends Table
     epgChannelId,
     category,
     logo,
+    syncId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2161,6 +2669,12 @@ class FavoriteEntries extends Table
         logo.isAcceptableOrUnknown(data['logo']!, _logoMeta),
       );
     }
+    if (data.containsKey('sync_id')) {
+      context.handle(
+        _syncIdMeta,
+        syncId.isAcceptableOrUnknown(data['sync_id']!, _syncIdMeta),
+      );
+    }
     return context;
   }
 
@@ -2210,6 +2724,10 @@ class FavoriteEntries extends Table
         DriftSqlType.string,
         data['${effectivePrefix}logo'],
       ),
+      syncId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sync_id'],
+      ),
     );
   }
 
@@ -2235,6 +2753,9 @@ class FavoriteRow extends DataClass implements Insertable<FavoriteRow> {
   final String? epgChannelId;
   final String? category;
   final String? logo;
+
+  /// Le même sur tous les appareils reliés. NULL : jamais synchronisé.
+  final String? syncId;
   const FavoriteRow({
     required this.id,
     required this.userProfileId,
@@ -2246,6 +2767,7 @@ class FavoriteRow extends DataClass implements Insertable<FavoriteRow> {
     this.epgChannelId,
     this.category,
     this.logo,
+    this.syncId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2268,6 +2790,9 @@ class FavoriteRow extends DataClass implements Insertable<FavoriteRow> {
     if (!nullToAbsent || logo != null) {
       map['logo'] = Variable<String>(logo);
     }
+    if (!nullToAbsent || syncId != null) {
+      map['sync_id'] = Variable<String>(syncId);
+    }
     return map;
   }
 
@@ -2289,6 +2814,9 @@ class FavoriteRow extends DataClass implements Insertable<FavoriteRow> {
           ? const Value.absent()
           : Value(category),
       logo: logo == null && nullToAbsent ? const Value.absent() : Value(logo),
+      syncId: syncId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncId),
     );
   }
 
@@ -2308,6 +2836,7 @@ class FavoriteRow extends DataClass implements Insertable<FavoriteRow> {
       epgChannelId: serializer.fromJson<String?>(json['epg_channel_id']),
       category: serializer.fromJson<String?>(json['category']),
       logo: serializer.fromJson<String?>(json['logo']),
+      syncId: serializer.fromJson<String?>(json['sync_id']),
     );
   }
   @override
@@ -2324,6 +2853,7 @@ class FavoriteRow extends DataClass implements Insertable<FavoriteRow> {
       'epg_channel_id': serializer.toJson<String?>(epgChannelId),
       'category': serializer.toJson<String?>(category),
       'logo': serializer.toJson<String?>(logo),
+      'sync_id': serializer.toJson<String?>(syncId),
     };
   }
 
@@ -2338,6 +2868,7 @@ class FavoriteRow extends DataClass implements Insertable<FavoriteRow> {
     Value<String?> epgChannelId = const Value.absent(),
     Value<String?> category = const Value.absent(),
     Value<String?> logo = const Value.absent(),
+    Value<String?> syncId = const Value.absent(),
   }) => FavoriteRow(
     id: id ?? this.id,
     userProfileId: userProfileId ?? this.userProfileId,
@@ -2349,6 +2880,7 @@ class FavoriteRow extends DataClass implements Insertable<FavoriteRow> {
     epgChannelId: epgChannelId.present ? epgChannelId.value : this.epgChannelId,
     category: category.present ? category.value : this.category,
     logo: logo.present ? logo.value : this.logo,
+    syncId: syncId.present ? syncId.value : this.syncId,
   );
   FavoriteRow copyWithCompanion(FavoriteEntriesCompanion data) {
     return FavoriteRow(
@@ -2366,6 +2898,7 @@ class FavoriteRow extends DataClass implements Insertable<FavoriteRow> {
           : this.epgChannelId,
       category: data.category.present ? data.category.value : this.category,
       logo: data.logo.present ? data.logo.value : this.logo,
+      syncId: data.syncId.present ? data.syncId.value : this.syncId,
     );
   }
 
@@ -2381,7 +2914,8 @@ class FavoriteRow extends DataClass implements Insertable<FavoriteRow> {
           ..write('name: $name, ')
           ..write('epgChannelId: $epgChannelId, ')
           ..write('category: $category, ')
-          ..write('logo: $logo')
+          ..write('logo: $logo, ')
+          ..write('syncId: $syncId')
           ..write(')'))
         .toString();
   }
@@ -2398,6 +2932,7 @@ class FavoriteRow extends DataClass implements Insertable<FavoriteRow> {
     epgChannelId,
     category,
     logo,
+    syncId,
   );
   @override
   bool operator ==(Object other) =>
@@ -2412,7 +2947,8 @@ class FavoriteRow extends DataClass implements Insertable<FavoriteRow> {
           other.name == this.name &&
           other.epgChannelId == this.epgChannelId &&
           other.category == this.category &&
-          other.logo == this.logo);
+          other.logo == this.logo &&
+          other.syncId == this.syncId);
 }
 
 class FavoriteEntriesCompanion extends UpdateCompanion<FavoriteRow> {
@@ -2426,6 +2962,7 @@ class FavoriteEntriesCompanion extends UpdateCompanion<FavoriteRow> {
   final Value<String?> epgChannelId;
   final Value<String?> category;
   final Value<String?> logo;
+  final Value<String?> syncId;
   const FavoriteEntriesCompanion({
     this.id = const Value.absent(),
     this.userProfileId = const Value.absent(),
@@ -2437,6 +2974,7 @@ class FavoriteEntriesCompanion extends UpdateCompanion<FavoriteRow> {
     this.epgChannelId = const Value.absent(),
     this.category = const Value.absent(),
     this.logo = const Value.absent(),
+    this.syncId = const Value.absent(),
   });
   FavoriteEntriesCompanion.insert({
     this.id = const Value.absent(),
@@ -2449,6 +2987,7 @@ class FavoriteEntriesCompanion extends UpdateCompanion<FavoriteRow> {
     this.epgChannelId = const Value.absent(),
     this.category = const Value.absent(),
     this.logo = const Value.absent(),
+    this.syncId = const Value.absent(),
   }) : rank = Value(rank),
        streamId = Value(streamId),
        name = Value(name);
@@ -2463,6 +3002,7 @@ class FavoriteEntriesCompanion extends UpdateCompanion<FavoriteRow> {
     Expression<String>? epgChannelId,
     Expression<String>? category,
     Expression<String>? logo,
+    Expression<String>? syncId,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2475,6 +3015,7 @@ class FavoriteEntriesCompanion extends UpdateCompanion<FavoriteRow> {
       if (epgChannelId != null) 'epg_channel_id': epgChannelId,
       if (category != null) 'category': category,
       if (logo != null) 'logo': logo,
+      if (syncId != null) 'sync_id': syncId,
     });
   }
 
@@ -2489,6 +3030,7 @@ class FavoriteEntriesCompanion extends UpdateCompanion<FavoriteRow> {
     Value<String?>? epgChannelId,
     Value<String?>? category,
     Value<String?>? logo,
+    Value<String?>? syncId,
   }) {
     return FavoriteEntriesCompanion(
       id: id ?? this.id,
@@ -2501,6 +3043,7 @@ class FavoriteEntriesCompanion extends UpdateCompanion<FavoriteRow> {
       epgChannelId: epgChannelId ?? this.epgChannelId,
       category: category ?? this.category,
       logo: logo ?? this.logo,
+      syncId: syncId ?? this.syncId,
     );
   }
 
@@ -2537,6 +3080,9 @@ class FavoriteEntriesCompanion extends UpdateCompanion<FavoriteRow> {
     if (logo.present) {
       map['logo'] = Variable<String>(logo.value);
     }
+    if (syncId.present) {
+      map['sync_id'] = Variable<String>(syncId.value);
+    }
     return map;
   }
 
@@ -2552,7 +3098,8 @@ class FavoriteEntriesCompanion extends UpdateCompanion<FavoriteRow> {
           ..write('name: $name, ')
           ..write('epgChannelId: $epgChannelId, ')
           ..write('category: $category, ')
-          ..write('logo: $logo')
+          ..write('logo: $logo, ')
+          ..write('syncId: $syncId')
           ..write(')'))
         .toString();
   }
@@ -2561,10 +3108,37 @@ class FavoriteEntriesCompanion extends UpdateCompanion<FavoriteRow> {
 abstract class _$LibraryDatabase extends GeneratedDatabase {
   _$LibraryDatabase(QueryExecutor e) : super(e);
   $LibraryDatabaseManager get managers => $LibraryDatabaseManager(this);
+  late final SyncNotes syncNotes = SyncNotes(this);
+  late final SyncStates syncStates = SyncStates(this);
   late final SavedTitles savedTitles = SavedTitles(this);
   late final ProgressEntries progressEntries = ProgressEntries(this);
   late final HomeCategories homeCategories = HomeCategories(this);
   late final FavoriteEntries favoriteEntries = FavoriteEntries(this);
+  Selectable<SyncNoteRow> dirtyNotes(int max) {
+    return customSelect(
+      'SELECT * FROM sync_notes WHERE dirty ORDER BY at LIMIT ?1',
+      variables: [Variable<int>(max)],
+      readsFrom: {this.syncNotes},
+    ).asyncMap(this.syncNotes.mapFromRow);
+  }
+
+  Selectable<int> syncSeen() {
+    return customSelect(
+      'SELECT seen FROM sync_states WHERE id = 1',
+      variables: [],
+      readsFrom: {this.syncStates},
+    ).map((QueryRow row) => row.read<int>('seen'));
+  }
+
+  Future<int> clean(String key, int at) {
+    return customUpdate(
+      'UPDATE sync_notes SET dirty = FALSE WHERE note_key = ?1 AND at = ?2',
+      variables: [Variable<String>(key), Variable<int>(at)],
+      updates: {this.syncNotes},
+      updateKind: UpdateKind.update,
+    );
+  }
+
   Selectable<SavedRow> savedOf(int user, String kind) {
     return customSelect(
       'SELECT * FROM saved_titles WHERE user_profile_id = ?1 AND kind = ?2 ORDER BY added_at DESC',
@@ -2620,7 +3194,7 @@ abstract class _$LibraryDatabase extends GeneratedDatabase {
 
   Selectable<FavoriteRow> favoritesOf(int user) {
     return customSelect(
-      'SELECT * FROM favorite_entries WHERE user_profile_id = ?1 AND kind = \'live\' ORDER BY rank, id',
+      'SELECT * FROM favorite_entries WHERE user_profile_id = ?1 AND kind = \'live\' ORDER BY rank, sync_id, id',
       variables: [Variable<int>(user)],
       readsFrom: {this.favoriteEntries},
     ).asyncMap(this.favoriteEntries.mapFromRow);
@@ -2639,6 +3213,8 @@ abstract class _$LibraryDatabase extends GeneratedDatabase {
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
+    syncNotes,
+    syncStates,
     savedTitles,
     progressEntries,
     homeCategories,
@@ -2646,6 +3222,326 @@ abstract class _$LibraryDatabase extends GeneratedDatabase {
   ];
 }
 
+typedef $SyncNotesCreateCompanionBuilder = SyncNotesCompanion Function({
+  required String noteKey,
+  Value<String?> body,
+  required int at,
+  required bool dirty,
+  Value<int> rowid,
+});
+typedef $SyncNotesUpdateCompanionBuilder = SyncNotesCompanion Function({
+  Value<String> noteKey,
+  Value<String?> body,
+  Value<int> at,
+  Value<bool> dirty,
+  Value<int> rowid,
+});
+
+class $SyncNotesFilterComposer extends Composer<_$LibraryDatabase, SyncNotes> {
+  $SyncNotesFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get noteKey => $composableBuilder(
+    column: $table.noteKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $SyncNotesOrderingComposer
+    extends Composer<_$LibraryDatabase, SyncNotes> {
+  $SyncNotesOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get noteKey => $composableBuilder(
+    column: $table.noteKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $SyncNotesAnnotationComposer
+    extends Composer<_$LibraryDatabase, SyncNotes> {
+  $SyncNotesAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get noteKey =>
+      $composableBuilder(column: $table.noteKey, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<int> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+}
+
+class $SyncNotesTableManager
+    extends
+        RootTableManager<
+          _$LibraryDatabase,
+          SyncNotes,
+          SyncNoteRow,
+          $SyncNotesFilterComposer,
+          $SyncNotesOrderingComposer,
+          $SyncNotesAnnotationComposer,
+          $SyncNotesCreateCompanionBuilder,
+          $SyncNotesUpdateCompanionBuilder,
+          (
+            SyncNoteRow,
+            BaseReferences<_$LibraryDatabase, SyncNotes, SyncNoteRow>,
+          ),
+          SyncNoteRow,
+          PrefetchHooks Function()
+        > {
+  $SyncNotesTableManager(_$LibraryDatabase db, SyncNotes table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $SyncNotesFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $SyncNotesOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $SyncNotesAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> noteKey = const Value.absent(),
+                Value<String?> body = const Value.absent(),
+                Value<int> at = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SyncNotesCompanion(
+                noteKey: noteKey,
+                body: body,
+                at: at,
+                dirty: dirty,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String noteKey,
+                Value<String?> body = const Value.absent(),
+                required int at,
+                required bool dirty,
+                Value<int> rowid = const Value.absent(),
+              }) => SyncNotesCompanion.insert(
+                noteKey: noteKey,
+                body: body,
+                at: at,
+                dirty: dirty,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<SyncNotes, SyncNoteRow>(table),
+                  BaseReferences<_$LibraryDatabase, SyncNotes, SyncNoteRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $SyncNotesProcessedTableManager =
+    ProcessedTableManager<
+      _$LibraryDatabase,
+      SyncNotes,
+      SyncNoteRow,
+      $SyncNotesFilterComposer,
+      $SyncNotesOrderingComposer,
+      $SyncNotesAnnotationComposer,
+      $SyncNotesCreateCompanionBuilder,
+      $SyncNotesUpdateCompanionBuilder,
+      (SyncNoteRow, BaseReferences<_$LibraryDatabase, SyncNotes, SyncNoteRow>),
+      SyncNoteRow,
+      PrefetchHooks Function()
+    >;
+typedef $SyncStatesCreateCompanionBuilder = SyncStatesCompanion Function({
+  Value<int> id,
+  required int seen,
+});
+typedef $SyncStatesUpdateCompanionBuilder = SyncStatesCompanion Function({
+  Value<int> id,
+  Value<int> seen,
+});
+
+class $SyncStatesFilterComposer
+    extends Composer<_$LibraryDatabase, SyncStates> {
+  $SyncStatesFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get seen => $composableBuilder(
+    column: $table.seen,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $SyncStatesOrderingComposer
+    extends Composer<_$LibraryDatabase, SyncStates> {
+  $SyncStatesOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get seen => $composableBuilder(
+    column: $table.seen,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $SyncStatesAnnotationComposer
+    extends Composer<_$LibraryDatabase, SyncStates> {
+  $SyncStatesAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get seen =>
+      $composableBuilder(column: $table.seen, builder: (column) => column);
+}
+
+class $SyncStatesTableManager
+    extends
+        RootTableManager<
+          _$LibraryDatabase,
+          SyncStates,
+          SyncStateRow,
+          $SyncStatesFilterComposer,
+          $SyncStatesOrderingComposer,
+          $SyncStatesAnnotationComposer,
+          $SyncStatesCreateCompanionBuilder,
+          $SyncStatesUpdateCompanionBuilder,
+          (
+            SyncStateRow,
+            BaseReferences<_$LibraryDatabase, SyncStates, SyncStateRow>,
+          ),
+          SyncStateRow,
+          PrefetchHooks Function()
+        > {
+  $SyncStatesTableManager(_$LibraryDatabase db, SyncStates table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $SyncStatesFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $SyncStatesOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $SyncStatesAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<int> seen = const Value.absent(),
+          }) => SyncStatesCompanion(id: id, seen: seen),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required int seen,
+          }) => SyncStatesCompanion.insert(id: id, seen: seen),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<SyncStates, SyncStateRow>(table),
+                  BaseReferences<_$LibraryDatabase, SyncStates, SyncStateRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $SyncStatesProcessedTableManager =
+    ProcessedTableManager<
+      _$LibraryDatabase,
+      SyncStates,
+      SyncStateRow,
+      $SyncStatesFilterComposer,
+      $SyncStatesOrderingComposer,
+      $SyncStatesAnnotationComposer,
+      $SyncStatesCreateCompanionBuilder,
+      $SyncStatesUpdateCompanionBuilder,
+      (
+        SyncStateRow,
+        BaseReferences<_$LibraryDatabase, SyncStates, SyncStateRow>,
+      ),
+      SyncStateRow,
+      PrefetchHooks Function()
+    >;
 typedef $SavedTitlesCreateCompanionBuilder = SavedTitlesCompanion Function({
   Value<int> userProfileId,
   required String groupKey,
@@ -3610,6 +4506,7 @@ typedef $FavoriteEntriesCreateCompanionBuilder =
       Value<String?> epgChannelId,
       Value<String?> category,
       Value<String?> logo,
+      Value<String?> syncId,
     });
 typedef $FavoriteEntriesUpdateCompanionBuilder =
     FavoriteEntriesCompanion Function({
@@ -3623,6 +4520,7 @@ typedef $FavoriteEntriesUpdateCompanionBuilder =
       Value<String?> epgChannelId,
       Value<String?> category,
       Value<String?> logo,
+      Value<String?> syncId,
     });
 
 class $FavoriteEntriesFilterComposer
@@ -3681,6 +4579,11 @@ class $FavoriteEntriesFilterComposer
 
   ColumnFilters<String> get logo => $composableBuilder(
     column: $table.logo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncId => $composableBuilder(
+    column: $table.syncId,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -3743,6 +4646,11 @@ class $FavoriteEntriesOrderingComposer
     column: $table.logo,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get syncId => $composableBuilder(
+    column: $table.syncId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $FavoriteEntriesAnnotationComposer
@@ -3787,6 +4695,9 @@ class $FavoriteEntriesAnnotationComposer
 
   GeneratedColumn<String> get logo =>
       $composableBuilder(column: $table.logo, builder: (column) => column);
+
+  GeneratedColumn<String> get syncId =>
+      $composableBuilder(column: $table.syncId, builder: (column) => column);
 }
 
 class $FavoriteEntriesTableManager
@@ -3830,6 +4741,7 @@ class $FavoriteEntriesTableManager
                 Value<String?> epgChannelId = const Value.absent(),
                 Value<String?> category = const Value.absent(),
                 Value<String?> logo = const Value.absent(),
+                Value<String?> syncId = const Value.absent(),
               }) => FavoriteEntriesCompanion(
                 id: id,
                 userProfileId: userProfileId,
@@ -3841,6 +4753,7 @@ class $FavoriteEntriesTableManager
                 epgChannelId: epgChannelId,
                 category: category,
                 logo: logo,
+                syncId: syncId,
               ),
           createCompanionCallback:
               ({
@@ -3854,6 +4767,7 @@ class $FavoriteEntriesTableManager
                 Value<String?> epgChannelId = const Value.absent(),
                 Value<String?> category = const Value.absent(),
                 Value<String?> logo = const Value.absent(),
+                Value<String?> syncId = const Value.absent(),
               }) => FavoriteEntriesCompanion.insert(
                 id: id,
                 userProfileId: userProfileId,
@@ -3865,6 +4779,7 @@ class $FavoriteEntriesTableManager
                 epgChannelId: epgChannelId,
                 category: category,
                 logo: logo,
+                syncId: syncId,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -3904,6 +4819,10 @@ typedef $FavoriteEntriesProcessedTableManager =
 class $LibraryDatabaseManager {
   final _$LibraryDatabase _db;
   $LibraryDatabaseManager(this._db);
+  $SyncNotesTableManager get syncNotes =>
+      $SyncNotesTableManager(_db, _db.syncNotes);
+  $SyncStatesTableManager get syncStates =>
+      $SyncStatesTableManager(_db, _db.syncStates);
   $SavedTitlesTableManager get savedTitles =>
       $SavedTitlesTableManager(_db, _db.savedTitles);
   $ProgressEntriesTableManager get progressEntries =>

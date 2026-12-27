@@ -266,6 +266,11 @@ void main() {
       await library.customStatement('DROP TABLE progress_entries');
       await library.customStatement('DROP TABLE home_categories');
       await library.customStatement('DROP TABLE saved_titles');
+      await library.customStatement('DROP TABLE sync_notes');
+      await library.customStatement('DROP TABLE sync_states');
+      await library.customStatement(
+        'ALTER TABLE favorite_entries DROP COLUMN sync_id',
+      );
       await library.customStatement('PRAGMA user_version = 1');
       await library.close();
       final catalog = CatalogDatabase(NativeDatabase(lists));
