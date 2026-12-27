@@ -1,9 +1,9 @@
 {
-  "version": "0.9.2",
-  "commit": "acb42c5c4ca73fb2badded9c9fd5999dc767f10f",
-  "sha256": "3a0c8bdcd35a0c7ff912096a50ca2d223f00d6c8e03592b1b1f56086ac5bbea9",
+  "version": "0.9.3",
+  "commit": "a9d1e6daf83d589147045bd3602eccf7cbcd72cf",
+  "sha256": "18caa61d2253372d47b4e6393f173da530e8f1b7f11111af5e753abb51186f1a",
   "files": {
-    "arm64-v8a": "e4ec278fa4e1432353ce020bb7f32a456a7f44165a4079789792d3bf8e86a75b"
+    "arm64-v8a": "c63443605afa71f67b86256c5fcbd51cfdfd1fc0d2eb848538c79abccf0469d8"
   },
-  "notes": "Appli trois fois plus légère, et tendances en français et en anglais seulement."
+  "notes": "Nouvelle icône et nouvelle bannière."
 }
