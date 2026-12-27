@@ -1,0 +1,56 @@
+# Signe l'appli iPhone et l'envoie à TestFlight, seulement quand
+# ios/testflight.txt change. Les clés sont dans les secrets du dépôt :
+#   APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8
+name: TestFlight
+
+on:
+  push:
+    branches: [claude/brave-lovelace-fzqh3q]
+    paths: [ios/testflight.txt]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+
+env:
+  FLUTTER: 3.50.4
+
+jobs:
+  envoi:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer Flutter
+        run: |
+          git clone -q --depth 1 -b "$FLUTTER" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" pub get
+      - name: Compiler
+        run: flutter build ipa --release --no-codesign --build-number "$GITHUB_RUN_NUMBER"
+      - name: Signer et envoyer
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          key="$RUNNER_TEMP/cle.p8"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$ASC_KEY_P8" > "$key")
+          options="$RUNNER_TEMP/export.plist"
+          plutil -create xml1 "$options"
+          plutil -insert method -string app-store-connect "$options"
+          plutil -insert destination -string upload "$options"
+          plutil -insert signingStyle -string automatic "$options"
+          plutil -insert teamID -string "$APPLE_TEAM_ID" "$options"
+          xcodebuild -exportArchive \
+            -archivePath build/ios/archive/Runner.xcarchive \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$options" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$key" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"

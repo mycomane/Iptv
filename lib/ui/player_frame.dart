@@ -396,25 +396,30 @@ class _Details extends StatelessWidget {
       'Reconnexions': '${session.reconnections}',
       ...counters,
     };
+    // Sur un iPhone couché, le panneau doit finir au-dessus des boutons.
+    final low = MediaQuery.sizeOf(context).height < 500;
     return Container(
-      margin: const EdgeInsets.all(20),
-      padding: const EdgeInsets.all(16),
-      width: 360,
+      margin: EdgeInsets.all(low ? 8 : 20),
+      padding: EdgeInsets.all(low ? 10 : 16),
+      width: low ? 280 : 360,
       color: Colors.black87,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final MapEntry(:key, :value) in rows.entries)
-            Row(
-              children: [
-                Expanded(child: Text(key)),
-                Text(value.isEmpty ? '–' : value),
-              ],
-            ),
-          if (session.decoderMessage case final message?)
-            Text(message, maxLines: 3, overflow: TextOverflow.ellipsis),
-        ],
+      child: DefaultTextStyle.merge(
+        style: low ? const TextStyle(fontSize: 11, height: 1.2) : null,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final MapEntry(:key, :value) in rows.entries)
+              Row(
+                children: [
+                  Expanded(child: Text(key)),
+                  Text(value.isEmpty ? '–' : value),
+                ],
+              ),
+            if (session.decoderMessage case final message?)
+              Text(message, maxLines: 3, overflow: TextOverflow.ellipsis),
+          ],
+        ),
       ),
     );
   }
