@@ -53,4 +53,20 @@ print("  caractères hors ASCII :", sum(ord(c) > 127 for c in raw))
 print("  début du base64 attendu :", raw.startswith("LS0tLS1CRUdJTi"))
 print("  ressemble à du base64 :", bool(re.fullmatch(r"[A-Za-z0-9+/=\s]+", raw)))
 print("  ressemble à un nom de fichier :", bool(re.search(r"\.(p8|txt)$", raw)))
+try:
+    data = base64.b64decode(re.sub(r"\s", "", raw))
+except ValueError:
+    data = b""
+kinds = {
+    b"bplist": "liste Apple", b"%PDF": "PDF", b"PK": "zip", b"{\\rtf": "RTF",
+    b"\x89PNG": "image PNG", b"\xff\xd8": "image JPEG", b"<": "HTML ou XML",
+    b"-----BEGIN CERT": "certificat", b"-----BEGIN PRIV": "clé", b"-----BEGIN": "autre PEM",
+    b"\x30\x82": "certificat ou clé binaire", b"book": "signet de fichier", b"{": "JSON",
+    b"LS0t": "base64 en double",
+}
+print("  octets décodés :", len(data))
+print("  type décodé :", next((k for m, k in kinds.items() if data.startswith(m)), "inconnu"))
+print("  texte simple :", all(b in (9, 10, 13) or 32 <= b < 127 for b in data))
+print("  contient BEGIN PRIVATE KEY :", b"BEGIN PRIVATE KEY" in data)
+print("  parle de github :", b"github" in data.lower(), "/ de apple :", b"apple" in data.lower())
 sys.exit(1)
