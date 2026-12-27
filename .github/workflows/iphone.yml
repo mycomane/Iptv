@@ -19,7 +19,8 @@ env:
 
 jobs:
   appareil:
-    runs-on: macos-26
+    # Pas le même modèle que l'autre tâche : GitHub manque parfois de Mac.
+    runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4

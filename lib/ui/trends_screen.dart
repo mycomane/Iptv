@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../trends/trends.dart';
+import 'touch.dart';
 
 /// La clé qui donne accès au classement de TMDB.
 class TrendsScreen extends StatefulWidget {
@@ -67,7 +68,17 @@ class _TrendsScreenState extends State<TrendsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 14,
                   children: [
-                    Text('Tendances', style: theme.textTheme.headlineMedium),
+                    Row(
+                      children: [
+                        const ScreenBack(),
+                        Expanded(
+                          child: Text(
+                            'Tendances',
+                            style: theme.textTheme.headlineMedium,
+                          ),
+                        ),
+                      ],
+                    ),
                     Text(
                       enabled
                           ? 'Les tendances sont actives. Tu peux changer la '

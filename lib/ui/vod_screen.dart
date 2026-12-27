@@ -13,6 +13,7 @@ import 'panes.dart';
 import 'poster_grid.dart';
 import 'search_screen.dart';
 import 'title_actions.dart';
+import 'touch.dart';
 
 /// Films ou séries : ce qu'on a commencé, puis les catégories en affiches.
 class VodScreen extends StatefulWidget {
@@ -153,6 +154,7 @@ class _VodScreenState extends State<VodScreen> {
     final started = _started ?? const [];
     return Pane(
       title: _kind == TitleKind.movie ? 'Films' : 'Séries',
+      leading: const ScreenBack(),
       status: _status(),
       actions: [
         HeaderAction(Icons.search, 'Chercher', _search),

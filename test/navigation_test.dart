@@ -11,9 +11,11 @@ import 'package:iptv/catalog/database.dart';
 import 'package:iptv/favorites/library_database.dart';
 import 'package:iptv/hockey/hockey.dart';
 import 'package:iptv/main.dart';
+import 'package:iptv/playback/playback_session.dart';
 import 'package:iptv/profile/profile_store.dart';
 import 'package:iptv/trends/trends.dart';
 import 'package:iptv/ui/movie_screen.dart';
+import 'package:iptv/ui/player_frame.dart';
 import 'package:iptv/update/updates.dart';
 import 'package:iptv/ui/home_screen.dart';
 import 'package:iptv/version.dart';
@@ -247,7 +249,57 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.text('Nouvelles'), findsOneWidget);
-  });
+    // Sans bouton « Retour », une flèche ramène à l'accueil.
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Chaînes'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('iPhone : le lecteur en paysage, et une flèche pour sortir', (
+    tester,
+  ) async {
+    final asked = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'SystemChrome.setPreferredOrientations') {
+          asked.add(call.arguments);
+        }
+        return null;
+      },
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => PlayerFrame(
+                  session: null,
+                  subject: 'La chaîne',
+                  failed: false,
+                  paused: false,
+                  onTogglePause: () {},
+                  info: (_) => const SizedBox.shrink(),
+                  actions: const [],
+                  output: VideoOutput.standard,
+                  onToggleOutput: () {},
+                ),
+              ),
+            ),
+            child: const Text('Ouvrir'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Ouvrir'));
+    await tester.pumpAndSettle();
+    expect(asked.single, hasLength(2));
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Ouvrir'), findsOneWidget);
+    expect(asked.last, isEmpty);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('télé : recherche à la manette, sans accent ni pays', (
     tester,

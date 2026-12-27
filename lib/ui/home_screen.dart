@@ -28,6 +28,7 @@ import 'panes.dart';
 import 'poster_grid.dart';
 import 'search_screen.dart';
 import 'title_actions.dart';
+import 'touch.dart';
 import 'trends_screen.dart';
 import 'update_screen.dart';
 import 'vod_screen.dart';
@@ -399,14 +400,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       label: Text(label),
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.focused)
-              ? colors.onSurface
-              : colors.surfaceContainer,
+          (states) =>
+              states.highlighted ? colors.onSurface : colors.surfaceContainer,
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.focused)
-              ? colors.surface
-              : colors.onSurface,
+          (states) => states.highlighted ? colors.surface : colors.onSurface,
         ),
       ),
     );

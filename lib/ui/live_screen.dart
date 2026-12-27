@@ -9,6 +9,7 @@ import 'channel_tile.dart';
 import 'focus_tile.dart';
 import 'panes.dart';
 import 'search_screen.dart';
+import 'touch.dart';
 
 /// Catégories et chaînes en direct : côte à côte sur la télé, l'une après l'autre
 /// sur l'iPhone. Tout vient de l'appareil, jamais du serveur.
@@ -73,6 +74,7 @@ class _LiveScreenState extends State<LiveScreen> {
     listenable: widget.sync,
     builder: (context, _) => Pane(
       title: 'En direct',
+      leading: const ScreenBack(),
       status: _status(),
       actions: [
         HeaderAction(Icons.search, 'Chercher', _search),

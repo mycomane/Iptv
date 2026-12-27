@@ -7,6 +7,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../playback/playback_session.dart';
 import '../playback/relay.dart';
 import '../version.dart';
+import 'touch.dart';
 
 typedef PlayerAction = ({String label, VoidCallback onPressed});
 
@@ -68,6 +69,14 @@ class _PlayerFrameState extends State<PlayerFrame> {
   @override
   void initState() {
     super.initState();
+    if (touchOnly) {
+      unawaited(
+        SystemChrome.setPreferredOrientations(const [
+          DeviceOrientation.landscapeLeft,
+          DeviceOrientation.landscapeRight,
+        ]),
+      );
+    }
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _showBanner();
@@ -97,6 +106,7 @@ class _PlayerFrameState extends State<PlayerFrame> {
     _pauseFocus.dispose();
     _screenFocus.dispose();
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+    if (touchOnly) unawaited(SystemChrome.setPreferredOrientations(const []));
     super.dispose();
   }
 
@@ -114,6 +124,13 @@ class _PlayerFrameState extends State<PlayerFrame> {
         if (mounted) _pauseFocus.requestFocus();
       });
     }
+  }
+
+  /// Au doigt, toucher l'image cache aussi le bandeau.
+  void _onTap() {
+    if (!touchOnly || !_banner || widget.paused) return _showBanner();
+    _hideTimer?.cancel();
+    _setBanner(false);
   }
 
   /// Les sous-titres montent au-dessus du bandeau.
@@ -177,9 +194,14 @@ class _PlayerFrameState extends State<PlayerFrame> {
         onKeyEvent: _onKey,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: _showBanner,
+          onTap: _onTap,
           child: session == null
-              ? const SizedBox.expand()
+              ? const SafeArea(
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: ScreenBack(),
+                  ),
+                )
               : Stack(
                   fit: StackFit.expand,
                   children: [
@@ -206,7 +228,12 @@ class _PlayerFrameState extends State<PlayerFrame> {
                               Align(
                                 alignment: Alignment.topLeft,
                                 child: Padding(
-                                  padding: const EdgeInsets.all(20),
+                                  padding: EdgeInsets.fromLTRB(
+                                    touchOnly ? 64 : 20,
+                                    20,
+                                    20,
+                                    20,
+                                  ),
                                   child: _StatusCard(notice),
                                 ),
                               ),
@@ -218,7 +245,17 @@ class _PlayerFrameState extends State<PlayerFrame> {
                             if (_banner)
                               Align(
                                 alignment: Alignment.bottomCenter,
-                                child: _buildBanner(session),
+                                child: Listener(
+                                  onPointerDown: (_) => _showBanner(),
+                                  child: _buildBanner(session),
+                                ),
+                              ),
+                            // Toujours là si rien ne joue : il faut pouvoir
+                            // sortir d'une chaîne morte.
+                            if (_banner || session.waiting)
+                              const Align(
+                                alignment: Alignment.topLeft,
+                                child: ScreenBack(),
                               ),
                           ],
                         ),
@@ -304,7 +341,7 @@ class _PlayerFrameState extends State<PlayerFrame> {
     focusNode: focusNode,
     style: ButtonStyle(
       side: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.focused)
+        (states) => states.highlighted
             ? const BorderSide(color: Colors.white, width: 3)
             : null,
       ),

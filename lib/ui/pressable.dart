@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'touch.dart';
+
 extension ConfirmKey on LogicalKeyboardKey {
   /// La touche OK d'une manette ou d'un clavier.
   bool get isConfirm =>
@@ -77,7 +79,7 @@ class _PressableState extends State<Pressable> {
         },
         onTap: widget.onPressed,
         onLongPress: widget.onLongPress,
-        child: widget.builder(context, _focused),
+        child: widget.builder(context, _focused && !touchOnly),
       ),
     ),
   );

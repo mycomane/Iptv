@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'touch.dart';
+
 /// Un choix à gauche, son contenu à droite : côte à côte sur la télé, l'un
 /// après l'autre sur l'iPhone.
 class SplitView extends StatelessWidget {
@@ -100,7 +102,7 @@ class HeaderAction extends StatelessWidget {
     icon: Icon(icon),
     style: ButtonStyle(
       side: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.focused)
+        (states) => states.highlighted
             ? BorderSide(
                 color: Theme.of(context).colorScheme.onSurface,
                 width: 3,

@@ -5,6 +5,7 @@ import '../profile/profile_store.dart';
 import '../xtream/client.dart';
 import '../xtream/models.dart';
 import '../version.dart';
+import 'touch.dart';
 
 /// Saisie des accès Xtream. Vérifie la connexion avant d'enregistrer.
 class ProfileScreen extends StatefulWidget {
@@ -116,9 +117,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 14,
                     children: [
-                      Text(
-                        'Ton abonnement',
-                        style: theme.textTheme.headlineMedium,
+                      Row(
+                        children: [
+                          if (touchOnly && widget.onCancel != null)
+                            BackButton(onPressed: widget.onCancel),
+                          Expanded(
+                            child: Text(
+                              'Ton abonnement',
+                              style: theme.textTheme.headlineMedium,
+                            ),
+                          ),
+                        ],
                       ),
                       _field(_name, 'Nom du profil (facultatif)'),
                       _field(
@@ -174,7 +183,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   ButtonStyle _buttonStyle(ColorScheme colors) => ButtonStyle(
     padding: const WidgetStatePropertyAll(EdgeInsets.all(18)),
     side: WidgetStateProperty.resolveWith(
-      (states) => states.contains(WidgetState.focused)
+      (states) => states.highlighted
           ? BorderSide(color: colors.onSurface, width: 3)
           : null,
     ),
