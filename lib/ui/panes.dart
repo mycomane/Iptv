@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'section.dart';
 import 'touch.dart';
 
 /// Un choix à gauche, son contenu à droite : côte à côte sur la télé, l'un
@@ -169,6 +170,7 @@ class Pane extends StatelessWidget {
     required this.title,
     required this.body,
     this.status,
+    this.section,
     this.leading,
     this.footer,
     this.actions = const [],
@@ -177,6 +179,9 @@ class Pane extends StatelessWidget {
   final String title;
   final Widget body;
   final String? status;
+
+  /// Met le pictogramme de la section devant le titre.
+  final Section? section;
   final Widget? leading;
 
   /// Petite ligne toujours visible, tout en bas.
@@ -194,6 +199,11 @@ class Pane extends StatelessWidget {
             child: Row(
               children: [
                 ?leading,
+                if (section case final section?)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: Icon(section.icon, size: 32, color: section.color),
+                  ),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

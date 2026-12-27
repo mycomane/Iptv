@@ -8,6 +8,7 @@ import '../vod/watching.dart';
 import '../xtream/models.dart';
 import 'focus_tile.dart';
 import 'panes.dart';
+import 'section.dart';
 import 'poster_grid.dart';
 import 'search_screen.dart';
 import 'title_actions.dart';
@@ -140,6 +141,7 @@ class _VodScreenState extends State<VodScreen> {
     final started = _started ?? const [];
     return Pane(
       title: _kind == TitleKind.movie ? 'Films' : 'Séries',
+      section: Section.of(_kind),
       leading: const ScreenBack(),
       status: _status(),
       actions: [

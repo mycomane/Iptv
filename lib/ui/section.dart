@@ -2,18 +2,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../vod/models.dart';
 
-/// Les trois sections, chacune avec une couleur du logo. La couleur dit où l'on
+/// Les trois sections, chacune avec son pictogramme et une couleur du logo. La couleur dit où l'on
 /// est dans l'appli; le blanc, lui, dit toujours où est la manette.
 enum Section {
-  live(Color(0xFF46B8F0)),
-  series(Color(0xFFB07CFF)),
-  movies(Color(0xFFFF8A6B));
+  live(Icons.live_tv, Color(0xFF46B8F0)),
+  series(Icons.video_library, Color(0xFFB07CFF)),
+  movies(Icons.movie, Color(0xFFFF8A6B));
 
-  const Section(this.color);
+  const Section(this.icon, this.color);
 
   factory Section.of(TitleKind kind) =>
       kind == TitleKind.series ? series : movies;
 
+  final IconData icon;
   final Color color;
 }
 

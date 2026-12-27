@@ -8,6 +8,7 @@ import '../xtream/models.dart';
 import 'channel_tile.dart';
 import 'focus_tile.dart';
 import 'panes.dart';
+import 'section.dart';
 import 'search_screen.dart';
 import 'touch.dart';
 
@@ -74,6 +75,7 @@ class _LiveScreenState extends State<LiveScreen> {
     listenable: widget.sync,
     builder: (context, _) => Pane(
       title: 'En direct',
+      section: Section.live,
       leading: const ScreenBack(),
       status: _status(),
       actions: [

@@ -318,7 +318,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           children: [
             _button(
               Section.live,
-              Icons.live_tv,
               'Chaînes',
               () => _push(
                 SectionTheme(
@@ -335,13 +334,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
             _button(
               Section.series,
-              Icons.video_library,
               'Séries',
               () => _openSection(TitleKind.series),
             ),
             _button(
               Section.movies,
-              Icons.movie,
               'Films',
               () => _openSection(TitleKind.movie),
             ),
@@ -379,7 +376,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _button(
     Section section,
-    IconData icon,
     String label,
     VoidCallback onPressed, {
     bool autofocus = false,
@@ -388,7 +384,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return FilledButton.icon(
       autofocus: autofocus,
       onPressed: onPressed,
-      icon: Icon(icon),
+      icon: Icon(section.icon),
       label: Text(label),
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith(
