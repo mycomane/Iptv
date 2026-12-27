@@ -4,7 +4,7 @@ name: Clés Apple
 on:
   push:
     branches: [claude/brave-lovelace-fzqh3q]
-    paths: [.github/workflows/cles-apple.yml, tool/cle_apple.sh]
+    paths: [.github/workflows/cles-apple.yml, tool/cle_apple.*]
 
 permissions:
   contents: read
