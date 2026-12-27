@@ -162,6 +162,16 @@ class Trend {
             released.subtract(const Duration(days: 60)).millisecondsSinceEpoch;
   }
 
+  /// [base] sans l'année ni les ajouts de la fin, pour une recherche.
+  static String withoutTags(String base) {
+    final words = base.split(' ');
+    while (words.length > 1 &&
+        (_tags.contains(words.last) || _year.hasMatch(words.last))) {
+      words.removeLast();
+    }
+    return words.join(' ');
+  }
+
   static final _year = RegExp(r'^(19|20)\d\d$');
 
   /// Ce que les fournisseurs ajoutent après le titre.

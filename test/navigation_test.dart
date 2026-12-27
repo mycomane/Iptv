@@ -476,14 +476,22 @@ void main() {
 
     await press(tester, LogicalKeyboardKey.select);
     expect(_focusedText(tester), 'Continuer : S1 É2');
-    await press(tester, LogicalKeyboardKey.arrowDown);
-    await press(tester, LogicalKeyboardKey.select);
-    await press(tester, LogicalKeyboardKey.arrowRight);
     expect(find.text('Reste 30 min'), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(_focusedText(tester), 'Saison 1');
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(_focusedText(tester), 'Saison 2');
+    await press(tester, LogicalKeyboardKey.select);
+    expect(find.text('1. Épisode 2-1'), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    await press(tester, LogicalKeyboardKey.select);
+    await press(tester, LogicalKeyboardKey.arrowDown);
     expect(_focusedText(tester), startsWith('2. '));
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(_focusedText(tester), 'Continuer : S1 É2');
 
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Titre 4'), findsWidgets);

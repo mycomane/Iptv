@@ -10,6 +10,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 class FakeXtreamServer {
@@ -96,6 +97,16 @@ class FakeXtreamServer {
     }
     requests.add(uri.path);
     if (uri.path == '/player_api.php') return _api(uri, response);
+    if (uri.path.startsWith('/3/')) {
+      response.headers.contentType = ContentType.json;
+      response.write(jsonEncode(tmdb(uri)));
+      return response.close();
+    }
+    if (uri.path.startsWith('/art/')) {
+      response.headers.contentType = ContentType('image', 'png');
+      response.add(_art(uri.path));
+      return response.close();
+    }
     if (uri.path.startsWith('/live/$username/$password/')) {
       final id = int.tryParse(uri.pathSegments.last.split('.').first);
       if (dead.contains(id)) {
@@ -162,6 +173,167 @@ class FakeXtreamServer {
       openLive--;
       socket.destroy();
     }
+  }
+
+  /// Réponses de la même forme que celles de TMDB, sur les titres d'ici.
+  static Object tmdb(Uri uri) {
+    final path = uri.pathSegments.skip(1).toList();
+    final movie = path.contains('movie');
+    Map<String, Object?> title(int i) => {
+      'id': i,
+      movie ? 'title' : 'name': '${movie ? 'Film' : 'Série'} numéro $i',
+      movie ? 'release_date' : 'first_air_date': movie
+          ? '${1990 + i % 35}-11-13'
+          : '',
+    };
+    return switch (path) {
+      ['trending', ...] => {
+        'results': [for (var i = 0; i < 12; i++) title(i)],
+      },
+      ['search', _] => {
+        'results': [
+          title(
+            int.parse(
+              RegExp(r'\d+').firstMatch(uri.queryParameters['query']!)![0]!,
+            ),
+          ),
+        ],
+      },
+      ['tv', _, 'season', final season] => {
+        'episodes': [
+          for (var e = 1; e <= 3; e++)
+            {
+              'episode_number': e,
+              'name': 'Le grand départ $e',
+              'overview':
+                  'Un épisode où tout le monde part loin et revient changé, '
+                  'sauf une personne qui ne dit pas pourquoi. ',
+              'still_path': '/still$season$e.png',
+              'runtime': 42,
+            },
+        ],
+      },
+      _ => {
+        ...title(int.parse(path[1])),
+        'overview':
+            'À peine sorti de prison après vingt-cinq ans, un homme est envoyé '
+            'dans une petite ville où personne ne le connaît. Il y bâtit une '
+            'nouvelle famille, une affaire à la fois, pendant que son passé '
+            'le rattrape. Un résumé assez long pour dépasser trois lignes sur '
+            'la télé comme sur l’iPhone.',
+        'vote_average': 8.3,
+        'vote_count': 900,
+        'runtime': 104,
+        'backdrop_path': '/fond.png',
+        'origin_country': ['US'],
+        'genres': [
+          {'name': 'Crime'},
+          {'name': 'Drame'},
+        ],
+        'created_by': [
+          {'name': 'Camille Roy'},
+        ],
+        'credits': {
+          'cast': [
+            for (final (i, name) in const [
+              'Alex Tremblay',
+              'Dominique Gagnon-Lavoie',
+              'Claude Bouchard',
+              'Sacha Côté',
+              'Maxime Fortin',
+              'Andrea Morin',
+              'Charlie Pelletier',
+              'Noa Girard',
+              'Sam Ouellet',
+              'Lou Bergeron',
+            ].indexed)
+              {
+                'name': name,
+                'character': 'Le rôle ${i + 1}',
+                'profile_path': i == 3 ? null : '/visage$i.png',
+              },
+          ],
+          'crew': [
+            {'name': 'Camille Roy', 'job': 'Director'},
+          ],
+        },
+        'images': {
+          'backdrops': [
+            for (var i = 0; i < 6; i++)
+              {'file_path': '/fond$i.png', 'iso_639_1': null},
+          ],
+          'posters': [
+            {'file_path': '/affiche.png', 'iso_639_1': null},
+          ],
+        },
+        'recommendations': {
+          'results': [for (var i = 20; i < 30; i++) title(i)],
+        },
+        'content_ratings': {
+          'results': [
+            {'iso_3166_1': 'CA', 'rating': '18+'},
+          ],
+        },
+        'release_dates': {
+          'results': [
+            {
+              'iso_3166_1': 'CA',
+              'release_dates': [
+                {'certification': '13+'},
+              ],
+            },
+          ],
+        },
+      },
+    };
+  }
+
+  /// Une image inventée : des dunes sous un ciel, aux couleurs tirées du nom.
+  static Uint8List _art(String path) {
+    final tall = path.contains('affiche') || path.contains('visage');
+    final (width, height) = tall ? (240, 360) : (480, 270);
+    final seed = path.codeUnits.fold(7, (a, b) => (a * 31 + b) & 0xFFFFFF);
+    int tint(int shift) => 60 + (seed >> shift) % 150;
+    final rows = BytesBuilder();
+    for (var y = 0; y < height; y++) {
+      rows.addByte(0);
+      for (var x = 0; x < width; x++) {
+        final dune = height * (0.6 + 0.1 * sin(x / width * 6 + seed % 7));
+        final light = y < dune ? 0.5 + 0.5 * y / dune : 0.35;
+        for (final shift in [0, 5, 11]) {
+          rows.addByte((tint(shift) * light).round());
+        }
+      }
+    }
+    final png = BytesBuilder()
+      ..add(const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+    void chunk(String name, List<int> data) {
+      final body = [...name.codeUnits, ...data];
+      png
+        ..add(_int32(data.length))
+        ..add(body)
+        ..add(_int32(_crc(body)));
+    }
+
+    chunk('IHDR', [..._int32(width), ..._int32(height), 8, 2, 0, 0, 0]);
+    chunk('IDAT', zlib.encode(rows.takeBytes()));
+    chunk('IEND', const []);
+    return png.takeBytes();
+  }
+
+  static List<int> _int32(int n) => [
+    for (final shift in [24, 16, 8, 0]) n >> shift & 0xFF,
+  ];
+
+  static int _crc(List<int> data) {
+    var crc = 0xFFFFFFFF;
+    for (final byte in data) {
+      crc ^= byte;
+      for (var i = 0; i < 8; i++) {
+        crc = crc.isOdd ? crc >> 1 ^ 0xEDB88320 : crc >> 1;
+      }
+    }
+    return crc ^ 0xFFFFFFFF;
   }
 
   Map<String, Object?> _movie(int i) => {
@@ -248,6 +420,12 @@ class FakeXtreamServer {
               'Un résumé assez long pour remplir deux ou trois lignes. ' * 4,
           'genre': 'Drame',
           'duration_secs': 5400,
+          'video': {'codec_name': 'hevc', 'width': 3840},
+          'audio': {
+            'codec_name': 'eac3',
+            'channels': 6,
+            'tags': {'language': 'eng'},
+          },
         },
       },
       'get_series_info' => {
@@ -260,7 +438,7 @@ class FakeXtreamServer {
                   'id': '${9000 + s * 10 + e}',
                   'episode_num': '$e',
                   'season': s,
-                  'title': 'Le titre $e',
+                  'title': 'FR - Série 4K (2022) - S0${s}E0$e - Le titre $e',
                   'container_extension': 'mkv',
                   'info': {'duration_secs': 2520},
                 },

@@ -116,3 +116,7 @@ class LiveChannel {
   final String? logo;
   final String? epgChannelId;
 }
+
+// PHP envoie une liste vide à la place d'une carte vide.
+Map<String, dynamic> asMap(Object? value) =>
+    value is Map<String, dynamic> ? value : const {};

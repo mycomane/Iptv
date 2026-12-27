@@ -2,28 +2,29 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../sheet/title_sheet.dart';
 import '../vod/models.dart';
-import '../vod/vod_catalog.dart';
 import '../vod/watching.dart';
 import '../xtream/client.dart';
-import 'film_screen.dart';
-import 'focus_tile.dart';
+import 'episode_row.dart';
 import 'panes.dart';
+import 'pressable.dart';
+import 'rows.dart';
+import 'title_actions.dart';
+import 'title_page.dart';
 
 /// Fiche d'une série : reprendre, ou choisir une saison puis un épisode.
 class SeriesScreen extends StatefulWidget {
   const SeriesScreen({
     super.key,
     required this.series,
-    required this.client,
-    required this.catalog,
-    required this.watching,
+    required this.actions,
+    this.tmdbId,
   });
 
   final VodTitle series;
-  final XtreamClient client;
-  final VodCatalog catalog;
-  final Watching watching;
+  final TitleActions actions;
+  final int? tmdbId;
 
   @override
   State<SeriesScreen> createState() => _SeriesScreenState();
@@ -34,13 +35,17 @@ class _SeriesScreenState extends State<SeriesScreen> {
   Map<String, Progress>? _progress;
   SeriesDetails? _details;
   String? _error;
+
+  /// La saison choisie, sinon celle où l'on est rendu.
   int? _season;
-  FocusNode? _openedFocus;
+
+  /// Le bouton de chaque saison.
+  final _tabs = <int, FocusNode>{};
 
   @override
   void initState() {
     super.initState();
-    _subscription = widget.watching
+    _subscription = widget.actions.watching
         .of(widget.series)
         .listen((progress) => setState(() => _progress = progress));
     unawaited(_load());
@@ -49,41 +54,35 @@ class _SeriesScreenState extends State<SeriesScreen> {
   @override
   void dispose() {
     unawaited(_subscription?.cancel());
+    for (final tab in _tabs.values) {
+      tab.dispose();
+    }
     super.dispose();
   }
 
   /// La fiche déjà reçue tout de suite, puis la version à jour.
   Future<void> _load() async {
     setState(() => _error = null);
+    final TitleActions(:client, :catalog) = widget.actions;
     final id = widget.series.id;
-    final known = await widget.catalog.seriesSheet(id);
+    final known = await catalog.seriesSheet(id);
     if (!mounted) return;
     if (known != null) setState(() => _details = known);
     try {
-      final sheet = await widget.client.seriesSheet(id);
+      final sheet = await client.seriesSheet(id);
       final details = SeriesDetails.fromJson(sheet);
       if (details.episodes.isEmpty) {
         throw const XtreamException('Le serveur n’a envoyé aucun épisode.');
       }
-      await widget.catalog.saveSeriesSheet(id, sheet);
+      await catalog.saveSeriesSheet(id, sheet);
       if (mounted) setState(() => _details = details);
     } on XtreamException catch (e) {
       if (mounted && _details == null) setState(() => _error = e.message);
     }
   }
 
-  void _play(Episode episode) => unawaited(
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => FilmScreen(
-          item: VodItem(widget.series, episode),
-          client: widget.client,
-          catalog: widget.catalog,
-          watching: widget.watching,
-        ),
-      ),
-    ),
-  );
+  void _play(Episode episode) =>
+      widget.actions.play(context, VodItem(widget.series, episode));
 
   /// Dernier épisode commencé, ou celui qui suit le dernier terminé.
   Episode? _nextUp(SeriesDetails details, Map<String, Progress> progress) {
@@ -97,101 +96,141 @@ class _SeriesScreenState extends State<SeriesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final season = _season;
-    return SplitView(
-      left: _leftPane(),
-      right: season == null
-          ? null
-          : (onBack) => BackToOpened(
-              opened: _openedFocus,
-              child: _episodes(season, onBack),
-            ),
-      placeholder: _details == null ? '' : 'Choisis une saison.',
-      onClose: () => setState(() => _season = null),
-    );
-  }
-
-  Widget _leftPane() {
     final (details, progress) = (_details, _progress);
     final loaded = details != null && progress != null;
     final next = loaded ? _nextUp(details, progress) : null;
-    final plot = details?.plot;
-    return Pane(
-      title: widget.series.name,
-      status: widget.series.year,
-      leading: const BackButton(),
-      body: !loaded
+    final sample = details?.episodes.firstOrNull;
+    return TitlePage(
+      title: widget.series,
+      actions: widget.actions,
+      tmdbId: widget.tmdbId,
+      info: details?.info,
+      infoDone: details != null || _error != null,
+      seasons: details?.seasons.where((s) => s > 0).length ?? 0,
+      video: sample?.video,
+      audio: sample?.audio,
+      buttons: next == null
+          ? const SizedBox(height: 48)
+          : PlayButton(
+              label: progress!.isEmpty
+                  ? 'Commencer'
+                  : 'Continuer : ${next.label}',
+              icon: Icons.play_arrow,
+              autofocus: true,
+              onPressed: () => _play(next),
+            ),
+      middle: (sheet) => next == null
           ? FirstLoad(
               message: 'Je cherche les épisodes.',
               error: _error,
               onRetry: _load,
             )
-          : ListView(
+          : _episodes(sheet, details!, progress!, next),
+    );
+  }
+
+  Widget _episodes(
+    TitleSheet? sheet,
+    SeriesDetails details,
+    Map<String, Progress> progress,
+    Episode next,
+  ) {
+    final chosen = _season;
+    final season = chosen != null && details.seasons.contains(chosen)
+        ? chosen
+        : next.season;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Reveal(
+          onKeyEvent: LabeledRow.stay,
+          // On arrive sur la saison montrée, pas sur celle d'en face.
+          onEnter: () => _tabs[season]?.requestFocus(),
+          child: SizedBox(
+            height: 48,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               children: [
-                if (next != null)
-                  FocusTile(
-                    label: progress.isEmpty
-                        ? 'Commencer'
-                        : 'Continuer : ${next.label}',
-                    leading: const Icon(Icons.play_arrow),
-                    autofocus: true,
-                    onPressed: () => _play(next),
+                for (final s in details.seasons)
+                  _SeasonTab(
+                    label: s == 0 ? 'Épisodes spéciaux' : 'Saison $s',
+                    selected: s == season,
+                    focusNode: _tabs[s] ??= FocusNode(debugLabel: 'saison $s'),
+                    onPressed: () => setState(() => _season = s),
                   ),
-                for (final season in details.seasons)
-                  FocusTile(
-                    label: season == 0 ? 'Épisodes spéciaux' : 'Saison $season',
-                    selected: season == _season,
-                    onPressed: () => setState(() {
-                      _season = season;
-                      _openedFocus = FocusManager.instance.primaryFocus;
-                    }),
-                  ),
-                if (plot != null)
-                  Padding(padding: const EdgeInsets.all(20), child: Text(plot)),
               ],
             ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        EpisodeRow(
+          key: ValueKey(season),
+          series: widget.series,
+          episodes: [
+            for (final e in details.episodes)
+              if (e.season == season) e,
+          ],
+          season: season,
+          first: next.season == season ? next : null,
+          progress: progress,
+          sheet: sheet,
+          sheets: widget.actions.sheets,
+          fallback:
+              sheet?.backdrop?.url('w500') ??
+              details.info.backdrop ??
+              widget.series.poster,
+          onPlay: _play,
+        ),
+      ],
     );
   }
+}
 
-  Widget _episodes(int season, VoidCallback? onBack) {
-    final episodes = [
-      for (final e in _details!.episodes)
-        if (e.season == season) e,
-    ];
-    return Pane(
-      key: ValueKey(season),
-      title: season == 0 ? 'Épisodes spéciaux' : 'Saison $season',
-      leading: onBack == null ? null : BackButton(onPressed: onBack),
-      body: ListView.builder(
-        itemCount: episodes.length,
-        itemBuilder: (_, i) => _tile(episodes[i], first: i == 0),
-      ),
-    );
-  }
+class _SeasonTab extends StatelessWidget {
+  const _SeasonTab({
+    required this.label,
+    required this.selected,
+    required this.focusNode,
+    required this.onPressed,
+  });
 
-  Widget _tile(Episode episode, {required bool first}) {
-    final progress = _progress?[VodItem(widget.series, episode).key];
-    final started = progress != null && progress.resumeAt > Duration.zero;
-    final duration = episode.duration;
-    return FocusTile(
-      label: '${episode.number}. ${episode.title ?? 'Épisode'}',
-      subtitle: started
-          ? 'Reste ${spoken(progress.duration - progress.position)}'
-          : progress?.finished ?? false
-          ? 'Vu'
-          : duration == null
-          ? null
-          : spoken(duration),
-      trailing: progress?.finished ?? false
-          ? const Icon(Icons.check)
-          : started
-          ? SizedBox.square(
-              dimension: 22,
-              child: CircularProgressIndicator(value: progress.share),
-            )
-          : null,
-      autofocus: first,
-      onPressed: () => _play(episode),
-    );
-  }
+  final String label;
+  final bool selected;
+  final FocusNode focusNode;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+    onPressed: onPressed,
+    focusNode: focusNode,
+    builder: (context, focused) {
+      final ThemeData(colorScheme: colors, textTheme: texts) = Theme.of(
+        context,
+      );
+      return Container(
+        margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: focused
+              ? colors.onSurface
+              : selected
+              ? colors.primaryContainer
+              : null,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(
+          label,
+          style: texts.titleMedium?.copyWith(
+            color: focused
+                ? colors.surface
+                : selected
+                ? colors.onPrimaryContainer
+                : colors.onSurfaceVariant,
+          ),
+        ),
+      );
+    },
+  );
 }

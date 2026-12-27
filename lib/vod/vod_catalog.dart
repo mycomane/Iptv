@@ -8,7 +8,7 @@ import '../trends/trend.dart';
 import '../xtream/models.dart';
 import 'models.dart';
 
-typedef AvailableTrend = ({String name, List<VodTitle> versions});
+typedef AvailableTrend = ({int id, String name, List<VodTitle> versions});
 
 /// Copie locale des films et des séries.
 class VodCatalog {
@@ -100,7 +100,9 @@ class VodCatalog {
         }
       }
       final kept = trend.versionsFrom(versions.values, categories);
-      if (kept.isNotEmpty) found.add((name: trend.name, versions: kept));
+      if (kept.isNotEmpty) {
+        found.add((id: trend.id, name: trend.name, versions: kept));
+      }
     }
     return found;
   }

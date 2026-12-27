@@ -8,13 +8,17 @@ import 'package:iptv/catalog/catalog.dart';
 import 'package:iptv/catalog/database.dart';
 import 'package:iptv/favorites/library_database.dart';
 import 'package:iptv/main.dart';
+import 'package:http/http.dart' as http;
 import 'package:iptv/profile/profile_store.dart';
+import 'package:iptv/sheet/title_sheet.dart';
+import 'package:iptv/trends/trends.dart';
 import 'package:iptv/xtream/models.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 
 /// Une photo, puis le geste suivant : un texte à toucher, `<` pour revenir, `.`
-/// pour montrer les boutons du lecteur en touchant l'image, ou rien.
+/// pour montrer les boutons du lecteur en touchant l'image, `+` pour
+/// descendre dans la page, ou rien.
 const _walk = [
   ('accueil', 'Chaînes'),
   ('chaines', 'Sports'),
@@ -37,6 +41,14 @@ const _walk = [
   ('film2', ''),
   ('film2-attente', '<'),
   ('fiche4', '<'),
+  ('affiches3', '<'),
+  ('films2', '<'),
+  ('accueil3', 'Séries'),
+  ('series', 'Catégorie 10'),
+  ('affiches4', 'numéro 55'),
+  ('serie', '+'),
+  ('serie-milieu', '+'),
+  ('serie-bas', ''),
 ];
 
 /// Le simulateur partage les fichiers du Mac : on dépose ici le nom de la photo
@@ -46,8 +58,14 @@ final _request = File('/tmp/iphone_demo');
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
+  SheetImage.host = 'http://127.0.0.1:9300/art';
   runApp(
     IptvApp(
+      createTrends: () => Trends(
+        httpClient: _FakeTmdb(),
+        file: () async => throw const FileSystemException(),
+        store: const _DemoKey(),
+      ),
       store: const ProfileStore(),
       catalog: Catalog(CatalogDatabase.onDevice()),
       library: LibraryDatabase.onDevice(),
@@ -77,6 +95,12 @@ Future<void> _run() async {
       await Future<void>.delayed(const Duration(milliseconds: 200));
     }
     if (step.isEmpty) continue;
+    if (step == '+') {
+      final page = _find((w) => w is SingleChildScrollView);
+      Scrollable.of(_inside(page!)).position
+          .moveTo(Scrollable.of(_inside(page)).position.pixels + 560);
+      continue;
+    }
     if (step == '<') {
       final screen = _find((w) => w is Scaffold);
       if (screen != null) await Navigator.of(screen).maybePop();
@@ -98,6 +122,40 @@ Future<void> _run() async {
     if (box is RenderBox) _tap(box.localToGlobal(box.size.center(Offset.zero)));
   }
   _request.writeAsStringSync('fin');
+}
+
+/// Un élément à l'intérieur de la zone qui défile.
+Element _inside(Element page) {
+  var at = page;
+  while (Scrollable.maybeOf(at) == null || at.widget is! Column) {
+    late Element child;
+    at.visitChildren((e) => child = e);
+    at = child;
+  }
+  return at;
+}
+
+/// TMDB, joué par le faux serveur.
+class _FakeTmdb extends http.BaseClient {
+  final _client = http.Client();
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) => _client.send(
+    http.Request(
+      'GET',
+      request.url.replace(scheme: 'http', host: '127.0.0.1', port: 9300),
+    ),
+  );
+}
+
+class _DemoKey implements TrendsKey {
+  const _DemoKey();
+
+  @override
+  Future<String?> load() async => 'demo';
+
+  @override
+  Future<void> save(String? key) async {}
 }
 
 void _tap(Offset at) => GestureBinding.instance

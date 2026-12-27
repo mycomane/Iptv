@@ -70,6 +70,10 @@ class Episode {
     this.title,
     this.extension,
     this.duration,
+    this.plot,
+    this.image,
+    this.video,
+    this.audio,
   });
 
   final int id;
@@ -78,35 +82,123 @@ class Episode {
   final String? title;
   final String? extension;
   final Duration? duration;
+  final String? plot;
+  final String? image;
+  final String? video;
+  final String? audio;
 
   /// « S1 É3 ».
   String get label => 'S$season É$number';
 }
 
-/// Fiche d'un film, demandée à l'ouverture.
-class MovieDetails {
-  const MovieDetails({this.plot, this.genre, this.duration});
+/// Ce que le fournisseur dit d'un film ou d'une série. Souvent presque rien.
+class TitleInfo {
+  const TitleInfo({
+    this.plot,
+    this.genre,
+    this.cast,
+    this.director,
+    this.score,
+    this.duration,
+    this.backdrop,
+    this.tmdbId,
+    this.video,
+    this.audio,
+  });
 
-  factory MovieDetails.fromJson(Object? json) {
-    final info = _map(_map(json)['info']);
-    return MovieDetails(
+  factory TitleInfo.fromJson(Object? json) {
+    final info = asMap(asMap(json)['info']);
+    final score = double.tryParse('${info['rating']}') ?? 0;
+    final tmdbId = asInt(info['tmdb_id'] ?? info['tmdb']) ?? 0;
+    return TitleInfo(
       plot: asText(info['plot'] ?? info['description']),
       genre: asText(info['genre']),
+      cast: asText(info['cast'] ?? info['actors']),
+      director: asText(info['director']),
+      score: score > 0 && score <= 10 ? (score * 10).round() : null,
       duration: _duration(info),
+      backdrop: switch (info['backdrop_path']) {
+        final List<dynamic> all => all.map(_webImage).nonNulls.firstOrNull,
+        final other => _webImage(other),
+      },
+      tmdbId: tmdbId > 0 ? tmdbId : null,
+      video: _video(asMap(info['video'])),
+      audio: _audio(asMap(info['audio'])),
     );
   }
 
   final String? plot;
   final String? genre;
+  final String? cast;
+  final String? director;
+
+  /// Sur 100.
+  final int? score;
   final Duration? duration;
+  final String? backdrop;
+  final int? tmdbId;
+
+  /// « 4K, HEVC ».
+  final String? video;
+
+  /// « Anglais, Dolby Digital Plus 5.1 ».
+  final String? audio;
+
+  static String? _video(Map<String, dynamic> json) {
+    final width = asInt(json['width']) ?? 0;
+    final codec = asText(json['codec_name']);
+    final parts = [
+      if (width >= 3200)
+        '4K'
+      else if (width >= 1800)
+        'Full HD'
+      else if (width >= 1200)
+        'HD'
+      else if (width > 0)
+        'SD',
+      if (codec != null) _codecs[codec] ?? codec.toUpperCase(),
+    ];
+    return parts.isEmpty ? null : parts.join(', ');
+  }
+
+  static String? _audio(Map<String, dynamic> json) {
+    final codec = asText(json['codec_name']);
+    final language = asText(asMap(json['tags'])['language']);
+    final channels = switch (asInt(json['channels'])) {
+      8 => ' 7.1',
+      6 => ' 5.1',
+      2 => ' stéréo',
+      _ => '',
+    };
+    final parts = [
+      ?_languages[language],
+      if (codec != null) '${_codecs[codec] ?? codec.toUpperCase()}$channels',
+    ];
+    return parts.isEmpty ? null : parts.join(', ');
+  }
+
+  static const _codecs = {
+    'eac3': 'Dolby Digital Plus',
+    'ac3': 'Dolby Digital',
+    'truehd': 'Dolby TrueHD',
+  };
+  static const _languages = {
+    'eng': 'Anglais', 'en': 'Anglais', 'fre': 'Français', 'fra': 'Français', //
+    'fr': 'Français', 'spa': 'Espagnol', 'es': 'Espagnol', 'ita': 'Italien',
+    'ger': 'Allemand', 'deu': 'Allemand', 'por': 'Portugais', 'ara': 'Arabe',
+    'jpn': 'Japonais', 'kor': 'Coréen', 'tur': 'Turc', 'rus': 'Russe',
+  };
 }
 
 /// Fiche d'une série : tous ses épisodes, dans l'ordre.
 class SeriesDetails {
-  const SeriesDetails({this.plot, this.episodes = const []});
+  const SeriesDetails({
+    this.info = const TitleInfo(),
+    this.episodes = const [],
+  });
 
   factory SeriesDetails.fromJson(Object? json) {
-    final root = _map(json);
+    final root = asMap(json);
     // Une carte par saison, ou une simple liste quand les saisons se suivent.
     final seasons = switch (root['episodes']) {
       final Map<String, dynamic> map => map.entries,
@@ -119,33 +211,47 @@ class SeriesDetails {
     final episodes = <Episode>[
       for (final MapEntry(:key, :value) in seasons)
         if (value is List)
-          for (final (i, item) in value.indexed) ?_episode(_map(item), key, i),
+          for (final (i, item) in value.indexed) ?_episode(asMap(item), key, i),
     ];
     episodes.sort(
       (a, b) => a.season != b.season
           ? a.season.compareTo(b.season)
           : a.number.compareTo(b.number),
     );
-    return SeriesDetails(
-      plot: asText(_map(root['info'])['plot']),
-      episodes: episodes,
-    );
+    return SeriesDetails(info: TitleInfo.fromJson(root), episodes: episodes);
   }
 
   static Episode? _episode(Map<String, dynamic> json, String season, int i) {
     final id = asInt(json['id']);
     if (id == null) return null;
+    final info = TitleInfo.fromJson(json);
     return Episode(
       id: id,
       season: asInt(json['season']) ?? asInt(season) ?? 1,
       number: asInt(json['episode_num']) ?? i + 1,
-      title: asText(json['title']),
+      title: _episodeTitle(asText(json['title'])),
       extension: _extension(json),
-      duration: _duration(_map(json['info'])),
+      duration: info.duration,
+      plot: info.plot,
+      image: _webImage(asMap(json['info'])['movie_image']),
+      video: info.video,
+      audio: info.audio,
     );
   }
 
-  final String? plot;
+  /// « EN - La série 4K (2022) - S01E02 - Le titre » : la fin seulement.
+  static String? _episodeTitle(String? text) {
+    if (text == null) return null;
+    final code = _code.firstMatch(text);
+    return code == null ? text : asText(text.substring(code.end));
+  }
+
+  static final _code = RegExp(
+    r'\bS\d{1,3}\s*E\d{1,4}\b[\s\-:.|]*',
+    caseSensitive: false,
+  );
+
+  final TitleInfo info;
   final List<Episode> episodes;
 
   List<int> get seasons => {for (final e in episodes) e.season}.toList();
@@ -161,9 +267,10 @@ class SeriesDetails {
       .firstOrNull;
 }
 
-// PHP envoie une liste vide à la place d'une carte vide.
-Map<String, dynamic> _map(Object? value) =>
-    value is Map<String, dynamic> ? value : const {};
+String? _webImage(Object? value) {
+  final text = asText(value);
+  return text != null && text.startsWith(RegExp('https?://')) ? text : null;
+}
 
 /// Finit dans une adresse : lettres et chiffres seulement.
 String? _extension(Map<String, dynamic> json) {

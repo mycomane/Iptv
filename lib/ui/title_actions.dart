@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../sheet/title_sheets.dart';
 import '../vod/models.dart';
 import '../vod/vod_catalog.dart';
 import '../vod/watching.dart';
@@ -17,11 +18,13 @@ class TitleActions {
     required this.client,
     required this.catalog,
     required this.watching,
+    required this.sheets,
   });
 
   final XtreamClient client;
   final VodCatalog catalog;
   final Watching watching;
+  final TitleSheets sheets;
 
   Poster poster(BuildContext context, VodTitle title) => (
     title: title.name,
@@ -43,7 +46,7 @@ class TitleActions {
       progress: null,
       onPressed: () => versions.length > 1
           ? unawaited(_chooseVersion(context, trend))
-          : _open(context, versions.first),
+          : _open(context, versions.first, tmdbId: trend.id),
       onLongPress: null,
     );
   }
@@ -66,7 +69,9 @@ class TitleActions {
         ],
       ),
     );
-    if (chosen != null && context.mounted) _open(context, chosen);
+    if (chosen != null && context.mounted) {
+      _open(context, chosen, tmdbId: trend.id);
+    }
   }
 
   Poster started(BuildContext context, Progress progress) {
@@ -79,7 +84,7 @@ class TitleActions {
               : spoken(left)
         : null;
     return (
-      title: _short(progress.item.title.name),
+      title: shortName(progress.item.title.name),
       subtitle: [?episode, ?rest].join(' · '),
       image: progress.item.title.poster,
       progress: rest == null ? null : progress.share,
@@ -91,25 +96,23 @@ class TitleActions {
     );
   }
 
-  /// « EN - Titre » : ici, on sait déjà quelle version on regarde.
-  static String _short(String name) =>
-      name.replaceFirst(RegExp(r'^[A-Z0-9+]{2,5}\s*[-|:]\s+(?=\S)'), '');
+  void play(BuildContext context, VodItem item, {bool fromStart = false}) =>
+      _push(
+        context,
+        FilmScreen(
+          item: item,
+          client: client,
+          catalog: catalog,
+          watching: watching,
+          fromStart: fromStart,
+        ),
+      );
 
-  void _open(BuildContext context, VodTitle title) => _push(
+  void _open(BuildContext context, VodTitle title, {int? tmdbId}) => _push(
     context,
     title.kind == TitleKind.movie
-        ? MovieScreen(
-            movie: title,
-            client: client,
-            catalog: catalog,
-            watching: watching,
-          )
-        : SeriesScreen(
-            series: title,
-            client: client,
-            catalog: catalog,
-            watching: watching,
-          ),
+        ? MovieScreen(movie: title, actions: this, tmdbId: tmdbId)
+        : SeriesScreen(series: title, actions: this, tmdbId: tmdbId),
   );
 
   /// Un clic, et ça joue. Si le fournisseur a changé, les numéros aussi : on
@@ -124,15 +127,7 @@ class TitleActions {
         'fournisseur.',
       );
     } else if (identical(title, progress.item.title) && !progress.finished) {
-      _push(
-        context,
-        FilmScreen(
-          item: progress.item,
-          client: client,
-          catalog: catalog,
-          watching: watching,
-        ),
-      );
+      play(context, progress.item);
     } else {
       _open(context, title);
     }
@@ -147,3 +142,7 @@ class TitleActions {
         ..clearSnackBars()
         ..showSnackBar(SnackBar(content: Text(message)));
 }
+
+/// Sans « EN - » : là où l'on sait déjà quelle version on regarde.
+String shortName(String name) =>
+    name.replaceFirst(RegExp(r'^[A-Z0-9+]{2,5}\s*[-|:]\s+(?=\S)'), '');

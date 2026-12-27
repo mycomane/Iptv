@@ -66,7 +66,7 @@ class XtreamClient {
       ? _list({'action': 'get_vod_streams'}, VodTitle.movie)
       : _list({'action': 'get_series'}, VodTitle.series);
 
-  Future<MovieDetails> movieDetails(int id) async => MovieDetails.fromJson(
+  Future<TitleInfo> movieInfo(int id) async => TitleInfo.fromJson(
     _decode(await _call({'action': 'get_vod_info', 'vod_id': '$id'}, _timeout)),
   );
 

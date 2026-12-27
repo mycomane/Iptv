@@ -125,6 +125,20 @@ class Trends extends ChangeNotifier {
     _notify();
   }
 
+  /// Une autre question à TMDB. `null` sans clé ou sans réponse.
+  Future<Object?> ask(String path, Map<String, String> query) async {
+    final key = _key;
+    if (key == null) return null;
+    try {
+      final response = await _send(key, path, query);
+      return response.statusCode == 200
+          ? jsonDecode(utf8.decode(response.bodyBytes))
+          : null;
+    } on Exception {
+      return null;
+    }
+  }
+
   Future<void> _refresh(String key) async {
     final titles = <TitleKind, List<Trend>>{};
     for (final kind in TitleKind.values) {
@@ -173,13 +187,18 @@ class Trends extends ChangeNotifier {
     TitleKind kind,
     String language,
     int page,
+  ) => _send(key, 'trending/${kind == TitleKind.movie ? 'movie' : 'tv'}/week', {
+    'language': language,
+    'page': '$page',
+  });
+
+  Future<http.Response> _send(
+    String key,
+    String path,
+    Map<String, String> query,
   ) => _http
       .get(
-        Uri.https(
-          'api.themoviedb.org',
-          '/3/trending/${kind == TitleKind.movie ? 'movie' : 'tv'}/week',
-          {'api_key': key, 'language': language, 'page': '$page'},
-        ),
+        Uri.https('api.themoviedb.org', '/3/$path', {'api_key': key, ...query}),
       )
       .timeout(_timeout);
 

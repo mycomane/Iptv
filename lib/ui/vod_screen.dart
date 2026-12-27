@@ -3,10 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../vod/models.dart';
-import '../vod/vod_catalog.dart';
 import '../vod/vod_sync.dart';
 import '../vod/watching.dart';
-import '../xtream/client.dart';
 import '../xtream/models.dart';
 import 'focus_tile.dart';
 import 'panes.dart';
@@ -17,18 +15,10 @@ import 'touch.dart';
 
 /// Films ou séries : ce qu'on a commencé, puis les catégories en affiches.
 class VodScreen extends StatefulWidget {
-  const VodScreen({
-    super.key,
-    required this.sync,
-    required this.client,
-    required this.catalog,
-    required this.watching,
-  });
+  const VodScreen({super.key, required this.sync, required this.actions});
 
   final VodSync sync;
-  final XtreamClient client;
-  final VodCatalog catalog;
-  final Watching watching;
+  final TitleActions actions;
 
   @override
   State<VodScreen> createState() => _VodScreenState();
@@ -36,11 +26,7 @@ class VodScreen extends StatefulWidget {
 
 class _VodScreenState extends State<VodScreen> {
   late final TitleKind _kind = widget.sync.kind;
-  late final _actions = TitleActions(
-    client: widget.client,
-    catalog: widget.catalog,
-    watching: widget.watching,
-  );
+  late final _actions = widget.actions;
   final _continueFocus = FocusNode(debugLabel: 'continuer');
   StreamSubscription<List<Progress>>? _progress;
   List<Progress>? _started;
@@ -57,7 +43,7 @@ class _VodScreenState extends State<VodScreen> {
   void initState() {
     super.initState();
     widget.sync.addListener(_onSync);
-    _progress = widget.watching.continuing(_kind).listen(_onProgress);
+    _progress = _actions.watching.continuing(_kind).listen(_onProgress);
     unawaited(widget.sync.refreshIfOld());
     _onSync();
   }
@@ -87,14 +73,14 @@ class _VodScreenState extends State<VodScreen> {
   }
 
   Future<void> _loadCategories() async {
-    final categories = await widget.catalog.categories(_kind);
+    final categories = await _actions.catalog.categories(_kind);
     if (!mounted) return;
     setState(() => _categories = categories);
     if (_selected case final selected?) await _loadTitles(selected);
   }
 
   Future<void> _loadTitles(LiveCategory category) async {
-    final titles = await widget.catalog.titles(_kind, category);
+    final titles = await _actions.catalog.titles(_kind, category);
     if (!mounted || _selected?.id != category.id) return;
     setState(() => _titles = titles);
   }
@@ -107,7 +93,7 @@ class _VodScreenState extends State<VodScreen> {
       _openedFocus = FocusManager.instance.primaryFocus;
     });
     unawaited(_loadTitles(category));
-    unawaited(widget.watching.setHomeCategory(_kind, category.name));
+    unawaited(_actions.watching.setHomeCategory(_kind, category.name));
   }
 
   void _openContinue() => setState(() {
@@ -131,7 +117,7 @@ class _VodScreenState extends State<VodScreen> {
           ? 'Chercher un film'
           : 'Chercher une série',
       example: 'Écris un ou deux mots du titre.',
-      search: (text) => widget.catalog.search(_kind, text),
+      search: (text) => _actions.catalog.search(_kind, text),
       results: (found) => PosterGrid(
         count: found.length,
         autofocus: false,

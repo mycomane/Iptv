@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:math';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../catalog/catalog.dart';
@@ -11,6 +9,7 @@ import '../favorites/library_database.dart';
 import '../favorites/now_playing.dart';
 import '../hockey/hockey.dart';
 import '../playback/journal.dart';
+import '../sheet/title_sheets.dart';
 import '../trends/trends.dart';
 import '../update/updates.dart';
 import '../version.dart';
@@ -25,7 +24,7 @@ import 'hockey_card.dart';
 import 'journal_screen.dart';
 import 'live_screen.dart';
 import 'panes.dart';
-import 'poster_grid.dart';
+import 'rows.dart';
 import 'search_screen.dart';
 import 'title_actions.dart';
 import 'touch.dart';
@@ -63,7 +62,6 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   static const _rowLength = 20;
-  static const _side = EdgeInsets.symmetric(horizontal: 24);
 
   late final _favorites = Favorites(
     widget.library,
@@ -88,6 +86,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     client: widget.client,
     catalog: widget.catalog.vod,
     watching: _watching,
+    sheets: TitleSheets(_trends),
   );
 
   final _rows = <TitleKind, _TitleRow>{};
@@ -227,23 +226,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openSection(TitleKind kind) async {
-    await _push(
-      VodScreen(
-        sync: _sections[kind]!,
-        client: widget.client,
-        catalog: widget.catalog.vod,
-        watching: _watching,
-      ),
-    );
+    await _push(VodScreen(sync: _sections[kind]!, actions: _actions));
     if (mounted) await _loadRow(kind);
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: Focus(
-      canRequestFocus: false,
-      skipTraversal: true,
-      onKeyEvent: _onKey,
+    body: RowScreen(
       child: SafeArea(
         child: ListenableBuilder(
           listenable: _sync,
@@ -286,33 +275,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
     ),
   );
-
-  /// Haut et bas passent à la rangée voisine. Laissé à lui-même, Flutter saute
-  /// par-dessus une rangée trop courte pour se trouver en face.
-  static KeyEventResult _onKey(FocusNode screen, KeyEvent event) {
-    final down = event.logicalKey == LogicalKeyboardKey.arrowDown;
-    final up = event.logicalKey == LogicalKeyboardKey.arrowUp;
-    final from = FocusManager.instance.primaryFocus?.rect;
-    if (event is KeyUpEvent || !(down || up) || from == null) {
-      return KeyEventResult.ignored;
-    }
-    double gap(FocusNode n) =>
-        down ? n.rect.top - from.bottom : from.top - n.rect.bottom;
-    double aside(FocusNode n) => (n.rect.center.dx - from.center.dx).abs();
-    final beyond = screen.traversalDescendants.where((n) => gap(n) >= 0);
-    if (beyond.isEmpty) return KeyEventResult.handled;
-    final nearest = beyond.map(gap).reduce(min);
-    final next = beyond
-        .where((n) => gap(n) < nearest + 20)
-        .reduce((a, b) => aside(b) < aside(a) ? b : a);
-    FocusTraversalPolicy.defaultTraversalRequestFocusCallback(
-      next,
-      alignmentPolicy: down
-          ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
-          : ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-    );
-    return KeyEventResult.handled;
-  }
 
   /// Première rangée « Continuer à regarder » qui n'est pas vide.
   TitleKind? get _firstStarted =>
@@ -419,7 +381,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         children: [
           if (_sync.error case final error?)
             Padding(
-              padding: _side,
+              padding: rowSide,
               child: Text('Ancienne liste. $error', style: texts.bodySmall),
             ),
           if (_hockey.next case final game?)
@@ -434,7 +396,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             ),
           if (_favorites.items.isNotEmpty)
-            _HomeRow(
+            LabeledRow(
               title: 'Favoris',
               height: FavoritesRow.height,
               child: FavoritesRow(
@@ -442,7 +404,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 nowPlaying: _nowPlaying,
                 catalog: widget.catalog,
                 client: widget.client,
-                padding: _side,
+                padding: rowSide,
               ),
             )
           else if (_favorites.ready)
@@ -456,9 +418,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
           for (final kind in _sections.keys)
             if (_started[kind] case final started? when started.isNotEmpty)
-              _posters(
-                'Continuer à regarder · ${_name(kind)}',
-                [
+              PosterRow(
+                title: 'Continuer à regarder · ${_name(kind)}',
+                posters: [
                   for (final p in started.take(_rowLength))
                     (p.item.groupKey, _actions.started(context, p)),
                 ],
@@ -470,16 +432,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
           for (final kind in _sections.keys)
             if (_trending[kind] case final found? when found.isNotEmpty)
-              _posters('${_name(kind)} · Tendances de la semaine', [
-                for (final t in found)
-                  ('${t.versions.first.id}', _actions.trending(context, t)),
-              ]),
+              PosterRow(
+                title: '${_name(kind)} · Tendances de la semaine',
+                posters: [
+                  for (final t in found)
+                    ('${t.versions.first.id}', _actions.trending(context, t)),
+                ],
+              ),
           for (final kind in _sections.keys)
             if (_rows[kind] case final row?)
-              _posters('${_name(kind)} · ${row.category}', [
-                for (final t in row.titles)
-                  ('${t.id}', _actions.poster(context, t)),
-              ]),
+              PosterRow(
+                title: '${_name(kind)} · ${row.category}',
+                posters: [
+                  for (final t in row.titles)
+                    ('${t.id}', _actions.poster(context, t)),
+                ],
+              ),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
             child: Text(
@@ -498,89 +466,4 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
     );
   }
-
-  Widget _posters(
-    String title,
-    List<(String, Poster)> posters, {
-    bool autofocus = false,
-  }) => _HomeRow(
-    title: title,
-    height: PosterTile.size.height,
-    child: ListView.separated(
-      scrollDirection: Axis.horizontal,
-      padding: _side,
-      itemCount: posters.length,
-      separatorBuilder: (_, _) => const SizedBox(width: 14),
-      itemBuilder: (_, i) => SizedBox(
-        key: ValueKey(posters[i].$1),
-        width: PosterTile.size.width,
-        child: PosterTile(posters[i].$2, autofocus: autofocus && i == 0),
-      ),
-    ),
-  );
-}
-
-/// Un titre et une rangée. Le focus garde la rangée entière à l'écran, titre
-/// compris.
-class _HomeRow extends StatelessWidget {
-  const _HomeRow({
-    required this.title,
-    required this.height,
-    required this.child,
-  });
-
-  final String title;
-  final double height;
-  final Widget child;
-
-  /// Au bout de la rangée, on y reste : sans cela, le focus sauterait dans une
-  /// autre.
-  static KeyEventResult _onKey(FocusNode row, KeyEvent event) {
-    final right = event.logicalKey == LogicalKeyboardKey.arrowRight;
-    final left = event.logicalKey == LogicalKeyboardKey.arrowLeft;
-    final at = FocusManager.instance.primaryFocus?.rect.center.dx;
-    if (event is KeyUpEvent || !(left || right) || at == null) {
-      return KeyEventResult.ignored;
-    }
-    final more = row.traversalDescendants.any(
-      (n) => right ? n.rect.center.dx > at + 1 : n.rect.center.dx < at - 1,
-    );
-    return more ? KeyEventResult.ignored : KeyEventResult.handled;
-  }
-
-  @override
-  Widget build(BuildContext context) => Focus(
-    canRequestFocus: false,
-    skipTraversal: true,
-    onKeyEvent: _onKey,
-    onFocusChange: (focused) {
-      if (!focused) return;
-      // Après le défilement que fait déjà Flutter.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!context.mounted) return;
-        unawaited(
-          Scrollable.ensureVisible(
-            context,
-            alignment: 0.4,
-            duration: const Duration(milliseconds: 200),
-          ),
-        );
-      });
-    },
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 14, 24, 8),
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-        ),
-        SizedBox(height: height, child: child),
-      ],
-    ),
-  );
 }
