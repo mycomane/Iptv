@@ -298,7 +298,7 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.text('Ouvrir'), findsOneWidget);
-    expect(asked.last, isEmpty);
+    expect(asked.last, ['DeviceOrientation.portraitUp']);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('télé : recherche à la manette, sans accent ni pays', (

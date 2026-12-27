@@ -26,7 +26,7 @@ const _walk = [
   ('retour2', '<'),
   ('accueil2', 'Films'),
   ('films', 'Catégorie 10'),
-  ('affiches', 'numéro'),
+  ('affiches', 'numéro 55'),
   ('fiche', 'Lire'),
   ('film', '.'),
   ('film-boutons', '<'),
@@ -58,7 +58,8 @@ void main() {
 Future<void> _run() async {
   await Future<void>.delayed(const Duration(seconds: 8));
   for (final (photo, step) in _walk) {
-    await Future<void>.delayed(const Duration(seconds: 4));
+    final buttons = photo.endsWith('-boutons');
+    await Future<void>.delayed(Duration(seconds: buttons ? 1 : 4));
     _request.writeAsStringSync(photo);
     while (_request.existsSync()) {
       await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -69,7 +70,10 @@ Future<void> _run() async {
       continue;
     }
     if (step == '.') {
-      if (_find((w) => w is Text && w.data == 'Pause') != null) continue;
+      // Toucher l'image pendant que les boutons sont là les cacherait.
+      while (_find((w) => w is Text && w.data == 'Pause') != null) {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
       final view = WidgetsBinding.instance.platformDispatcher.views.first;
       _tap((view.physicalSize / view.devicePixelRatio).center(Offset.zero));
       continue;

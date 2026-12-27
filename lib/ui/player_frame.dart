@@ -69,14 +69,7 @@ class _PlayerFrameState extends State<PlayerFrame> {
   @override
   void initState() {
     super.initState();
-    if (touchOnly) {
-      unawaited(
-        SystemChrome.setPreferredOrientations(const [
-          DeviceOrientation.landscapeLeft,
-          DeviceOrientation.landscapeRight,
-        ]),
-      );
-    }
+    turnScreen(landscape: true);
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _showBanner();
@@ -106,7 +99,7 @@ class _PlayerFrameState extends State<PlayerFrame> {
     _pauseFocus.dispose();
     _screenFocus.dispose();
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
-    if (touchOnly) unawaited(SystemChrome.setPreferredOrientations(const []));
+    turnScreen(landscape: false);
     super.dispose();
   }
 

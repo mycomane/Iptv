@@ -1,8 +1,26 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Appareil sans manette ni bouton « Retour » : l'iPhone.
 bool get touchOnly => defaultTargetPlatform == TargetPlatform.iOS;
+
+/// Sur l'iPhone, les menus restent debout et l'image se couche.
+void turnScreen({required bool landscape}) {
+  if (!touchOnly) return;
+  unawaited(
+    SystemChrome.setPreferredOrientations(
+      landscape
+          ? const [
+              DeviceOrientation.landscapeLeft,
+              DeviceOrientation.landscapeRight,
+            ]
+          : const [DeviceOrientation.portraitUp],
+    ),
+  );
+}
 
 extension Highlighted on Set<WidgetState> {
   /// L'élément où se trouve la manette. Au doigt, il n'y a rien à montrer.

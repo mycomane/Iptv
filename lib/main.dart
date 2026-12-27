@@ -9,6 +9,7 @@ import 'profile/profile_store.dart';
 import 'trends/trends.dart';
 import 'ui/home_screen.dart';
 import 'ui/profile_screen.dart';
+import 'ui/touch.dart';
 import 'update/updates.dart';
 import 'xtream/client.dart';
 import 'xtream/models.dart';
@@ -76,6 +77,12 @@ class _IptvAppState extends State<IptvApp> {
       _profile = saved;
       _editing = false;
     });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    turnScreen(landscape: false);
   }
 
   @override
