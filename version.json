@@ -1,6 +1,6 @@
 {
-  "version": "0.9.0",
-  "commit": "c66819d754228ca227d45e97e1496cc01a2aa5a8",
-  "sha256": "8533822f8761fefce2aea1cf5e9fa797a55692d39949c4017c1377878b2f803d",
-  "notes": "Les mises à jour se font maintenant dans l’appli."
+  "version": "0.9.1",
+  "commit": "cf35d733d848fdb00a71325db092d10c1a42b3ba",
+  "sha256": "b133af1bcefe7ad7abc168e3227ac837860c0c682e0e966ef50ac4867c016c61",
+  "notes": "Tendances : seulement en français et en anglais."
 }
