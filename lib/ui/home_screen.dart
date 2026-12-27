@@ -24,7 +24,9 @@ import 'focus_tile.dart';
 import 'hockey_card.dart';
 import 'journal_screen.dart';
 import 'live_screen.dart';
+import 'movable_row.dart';
 import 'panes.dart';
+import 'poster_grid.dart';
 import 'rows.dart';
 import 'search_screen.dart';
 import 'title_actions.dart';
@@ -443,12 +445,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
           for (final kind in _sections.keys)
             if (_saved[kind] case final saved? when saved.isNotEmpty)
-              PosterRow(
+              LabeledRow(
                 title: 'Ma liste · ${_name(kind)}',
-                posters: [
-                  for (final s in saved)
-                    (VodItem.groupKeyOf(s.title), _actions.saved(context, s)),
-                ],
+                height: PosterTile.size.height,
+                child: MovableRow(
+                  ids: [for (final s in saved) VodItem.groupKeyOf(s.title)],
+                  width: PosterTile.size.width,
+                  gap: 14,
+                  padding: rowSide,
+                  nameOf: (i) => plainName(saved[i].title.name),
+                  removeLabel: 'Retirer de Ma liste',
+                  card: (i, actions) =>
+                      PosterTile(_actions.saved(context, saved[i], actions)),
+                  onMove: (from, to) => _myList.move(kind, from, to),
+                  onRemove: (i) => _myList.toggle(saved[i].title),
+                ),
               ),
           for (final kind in _sections.keys)
             if (_trending[kind] case final found? when found.isNotEmpty)

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../catalog/catalog.dart';
@@ -10,7 +9,7 @@ import '../favorites/now_playing.dart';
 import '../xtream/client.dart';
 import '../xtream/models.dart';
 import 'channel_tile.dart';
-import 'focus_tile.dart';
+import 'movable_row.dart';
 import 'pressable.dart';
 import 'search_screen.dart';
 import 'touch.dart';
@@ -39,36 +38,47 @@ class FavoritesRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([favorites, nowPlaying]),
-    builder: (context, _) => ListView.separated(
-      scrollDirection: Axis.horizontal,
-      padding: padding,
-      itemCount: favorites.items.length,
-      separatorBuilder: (_, _) => const SizedBox(width: 12),
-      itemBuilder: (_, i) => SizedBox(
-        key: ValueKey(favorites.items[i].id),
+    builder: (context, _) {
+      final items = favorites.items;
+      return MovableRow(
+        ids: [for (final f in items) f.id],
         width: _width,
-        child: _card(context, favorites.items[i], i),
-      ),
-      findItemIndexCallback: (key) {
-        final id = (key as ValueKey<int>).value;
-        final index = favorites.items.indexWhere((f) => f.id == id);
-        return index < 0 ? null : index;
-      },
-    ),
+        gap: 12,
+        padding: padding,
+        nameOf: (i) => items[i].channel.name,
+        removeLabel: 'Retirer des favoris',
+        card: (i, actions) => _card(context, items[i], i, actions),
+        onMove: (from, to) => favorites.move(items[from], to),
+        onRemove: (i) => favorites.remove(items[i]),
+      );
+    },
   );
 
-  Widget _card(BuildContext context, Favorite favorite, int index) => Pressable(
+  Widget _card(
+    BuildContext context,
+    Favorite favorite,
+    int index,
+    MovableCard actions,
+  ) => Pressable(
     autofocus: index == 0,
-    onPressed: () {
-      switch (favorite.state) {
-        case FavoriteState.ready:
-          playChannel(context, favorite.channel, client, catalog, favorites);
-        case FavoriteState.lost:
-          unawaited(_pick(context, favorite));
-        case FavoriteState.waiting:
-      }
-    },
-    onLongPress: () => unawaited(_menu(context, favorite, index)),
+    onPressed:
+        actions.drop ??
+        () {
+          switch (favorite.state) {
+            case FavoriteState.ready:
+              playChannel(
+                context,
+                favorite.channel,
+                client,
+                catalog,
+                favorites,
+              );
+            case FavoriteState.lost:
+              unawaited(_pick(context, favorite));
+            case FavoriteState.waiting:
+          }
+        },
+    onLongPress: actions.onLongPress,
     builder: (context, focused) {
       final ThemeData(colorScheme: colors, textTheme: texts) = Theme.of(
         context,
@@ -129,65 +139,5 @@ class FavoritesRow extends StatelessWidget {
       ),
     );
     if (channel != null) await favorites.replace(favorite, channel);
-  }
-
-  Future<void> _menu(BuildContext context, Favorite favorite, int index) async {
-    final last = favorites.items.length - 1;
-    final action = await showDialog<Future<void> Function()>(
-      context: context,
-      builder: (context) {
-        Widget option(
-          String label,
-          Future<void> Function() action, {
-          bool first = false,
-        }) => FocusTile(
-          label: label,
-          autofocus: first,
-          onPressed: () => Navigator.of(context).pop(action),
-        );
-        return SimpleDialog(
-          title: Text(favorite.channel.name),
-          children: [
-            // OK est encore enfoncé quand le menu s'ouvre : ses répétitions ne
-            // doivent rien choisir.
-            Focus(
-              canRequestFocus: false,
-              skipTraversal: true,
-              onKeyEvent: (_, event) =>
-                  event is KeyRepeatEvent && event.logicalKey.isConfirm
-                  ? KeyEventResult.handled
-                  : KeyEventResult.ignored,
-              child: Column(
-                children: [
-                  if (index > 0) ...[
-                    option(
-                      'Mettre en premier',
-                      () => favorites.move(favorite, 0),
-                      first: true,
-                    ),
-                    option(
-                      'Vers la gauche',
-                      () => favorites.move(favorite, index - 1),
-                    ),
-                  ],
-                  if (index < last)
-                    option(
-                      'Vers la droite',
-                      () => favorites.move(favorite, index + 1),
-                      first: index == 0,
-                    ),
-                  option(
-                    'Retirer des favoris',
-                    () => favorites.remove(favorite),
-                    first: last == 0,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        );
-      },
-    );
-    await action?.call();
   }
 }

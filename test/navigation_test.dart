@@ -434,10 +434,29 @@ void main() {
     expect(find.text('Émission 1'), findsOneWidget);
     await press(tester, LogicalKeyboardKey.arrowRight);
     await hold(LogicalKeyboardKey.select);
-    expect(_focusedText(tester), 'Mettre en premier');
+    expect(_focusedText(tester), 'Déplacer');
     await press(tester, LogicalKeyboardKey.select);
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    // Déjà au bout, et les autres rangées sont hors d'atteinte.
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    await press(tester, LogicalKeyboardKey.arrowDown);
     double left(String name) => tester.getTopLeft(find.text(name)).dx;
     expect(left('Sports B'), lessThan(left('Sports A')));
+    expect(_focusedText(tester), 'Sports B');
+    // Retour : la carte reprend sa place.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(left('Sports B'), greaterThan(left('Sports A')));
+    expect(_focusedText(tester), 'Sports B');
+
+    await hold(LogicalKeyboardKey.select);
+    await press(tester, LogicalKeyboardKey.select);
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    await press(tester, LogicalKeyboardKey.select);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(_focusedText(tester), 'Sports A');
+    await press(tester, LogicalKeyboardKey.arrowLeft);
     expect(_focusedText(tester), 'Sports B');
 
     await hold(LogicalKeyboardKey.select);

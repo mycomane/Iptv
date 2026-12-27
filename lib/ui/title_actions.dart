@@ -8,7 +8,9 @@ import '../vod/my_list.dart';
 import '../vod/vod_catalog.dart';
 import '../vod/watching.dart';
 import '../xtream/client.dart';
+import 'card_menu.dart';
 import 'film_screen.dart';
+import 'movable_row.dart';
 import 'movie_screen.dart';
 import 'poster_grid.dart';
 import 'series_screen.dart';
@@ -38,16 +40,25 @@ class TitleActions {
     onLongPress: () => unawaited(_toggle(context, title)),
   );
 
-  Poster saved(BuildContext context, SavedTitle saved) => (
+  Poster saved(BuildContext context, SavedTitle saved, MovableCard actions) => (
     title: shortName(saved.title.name),
     subtitle: saved.title.year,
     image: saved.title.poster,
     progress: null,
-    onPressed: () => unawaited(_openSaved(context, saved)),
-    onLongPress: () => unawaited(_toggle(context, saved.title)),
+    onPressed: actions.drop ?? () => unawaited(_openSaved(context, saved)),
+    onLongPress: actions.onLongPress,
   );
 
   Future<void> _toggle(BuildContext context, VodTitle title) async {
+    if (await myList.contains(title).first) {
+      if (!context.mounted) return;
+      final action = await cardMenu(
+        context,
+        title: plainName(title.name),
+        removeLabel: 'Retirer de Ma liste',
+      );
+      if (action != CardAction.remove) return;
+    }
     final added = await myList.toggle(title);
     if (!context.mounted) return;
     _tell(
@@ -117,11 +128,17 @@ class TitleActions {
       image: progress.item.title.poster,
       progress: rest == null ? null : progress.share,
       onPressed: () => unawaited(_resume(context, progress)),
-      onLongPress: () {
-        unawaited(watching.remove(progress.item));
-        _tell(context, '${progress.item.title.name} : retiré de la liste.');
-      },
+      onLongPress: () => unawaited(_forget(context, progress.item)),
     );
+  }
+
+  Future<void> _forget(BuildContext context, VodItem item) async {
+    final action = await cardMenu(
+      context,
+      title: plainName(item.title.name),
+      removeLabel: 'Retirer de Continuer à regarder',
+    );
+    if (action == CardAction.remove) await watching.remove(item);
   }
 
   void play(BuildContext context, VodItem item, {bool fromStart = false}) =>

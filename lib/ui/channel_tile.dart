@@ -6,6 +6,7 @@ import '../catalog/catalog.dart';
 import '../favorites/favorites.dart';
 import '../xtream/client.dart';
 import '../xtream/models.dart';
+import 'card_menu.dart';
 import 'focus_tile.dart';
 import 'player_screen.dart';
 
@@ -52,6 +53,14 @@ class ChannelTile extends StatelessWidget {
 
   Future<void> _toggle(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
+    if (favorites.contains(channel)) {
+      final action = await cardMenu(
+        context,
+        title: channel.name,
+        removeLabel: 'Retirer des favoris',
+      );
+      if (action != CardAction.remove) return;
+    }
     final added = await favorites.toggle(channel);
     messenger
       ..clearSnackBars()

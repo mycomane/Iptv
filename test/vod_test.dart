@@ -190,6 +190,24 @@ void main() {
       expect(await list.of(TitleKind.movie).first, isEmpty);
     });
 
+    test('Ma liste : ordre choisi, un nouveau passe devant', () async {
+      final list = MyList(library, catalog.vod, _old);
+      Future<List<int>> ids() async => [
+        for (final s in await list.of(TitleKind.movie).first) s.title.id,
+      ];
+      // Ajoutés dans la même milliseconde, ou presque.
+      for (final (id, name) in [(1, 'A'), (2, 'B'), (3, 'C')]) {
+        await list.toggle(_movie(id, name));
+      }
+      await list.move(TitleKind.movie, 2, 0);
+      final moved = await ids();
+      await list.move(TitleKind.movie, 0, 1);
+      expect(await ids(), [moved[1], moved[0], moved[2]]);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      await list.toggle(_movie(4, 'D'));
+      expect((await ids()).first, 4);
+    });
+
     test('épisode terminé : le suivant est proposé', () async {
       await catalog.vod.saveSeriesSheet(50, {
         'episodes': {

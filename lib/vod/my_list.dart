@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:drift/drift.dart';
 
 import '../favorites/library_database.dart';
@@ -19,7 +21,7 @@ class MyList {
   final VodCatalog _catalog;
   final String _server;
 
-  /// Le dernier ajouté d'abord.
+  /// Le dernier ajouté d'abord, sauf ceux que l'usager a déplacés.
   Stream<List<SavedTitle>> of(TitleKind kind) => _db
       .savedOf(_user, kind.name)
       .watch()
@@ -55,6 +57,23 @@ class MyList {
         );
     return true;
   });
+
+  /// Déplace un titre dans la liste de son genre. L'ordre tient dans les dates
+  /// d'ajout : on les redistribue, et un nouvel ajout passe encore devant.
+  Future<void> move(TitleKind kind, int from, int to) =>
+      _db.transaction(() async {
+        final rows = await _db.savedOf(_user, kind.name).get();
+        final order = [for (final row in rows) row.groupKey];
+        order.insert(to, order.removeAt(from));
+        var last = rows.first.addedAt + 1;
+        for (final (i, key) in order.indexed) {
+          last = min(rows[i].addedAt, last - 1);
+          await (_db.update(_db.savedTitles)..where(
+                (t) => t.userProfileId.equals(_user) & t.groupKey.equals(key),
+              ))
+              .write(SavedTitlesCompanion(addedAt: Value(last)));
+        }
+      });
 
   /// Le même titre chez le fournisseur actuel, ou `null` s'il ne l'a pas.
   Future<VodTitle?> locate(SavedTitle saved) async => saved.source == _server
