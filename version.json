@@ -1,6 +1,9 @@
 {
-  "version": "0.9.1",
-  "commit": "cf35d733d848fdb00a71325db092d10c1a42b3ba",
-  "sha256": "b133af1bcefe7ad7abc168e3227ac837860c0c682e0e966ef50ac4867c016c61",
-  "notes": "Tendances : seulement en français et en anglais."
+  "version": "0.9.2",
+  "commit": "acb42c5c4ca73fb2badded9c9fd5999dc767f10f",
+  "sha256": "3a0c8bdcd35a0c7ff912096a50ca2d223f00d6c8e03592b1b1f56086ac5bbea9",
+  "files": {
+    "arm64-v8a": "e4ec278fa4e1432353ce020bb7f32a456a7f44165a4079789792d3bf8e86a75b"
+  },
+  "notes": "Appli trois fois plus légère, et tendances en français et en anglais seulement."
 }
