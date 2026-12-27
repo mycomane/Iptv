@@ -24,8 +24,9 @@ void main() {
   });
   tearDown(() => dir.deleteSync(recursive: true));
 
-  Updates open({bool supported = true}) => Updates(
+  Updates open({bool supported = true, String? processor}) => Updates(
     supported: supported,
+    processor: () async => processor,
     folder: () async => dir,
     httpClient: MockClient((request) async {
       asked.add(request.url.path);
@@ -35,6 +36,7 @@ void main() {
                 'version': version,
                 'commit': commit,
                 'sha256': '${sha256.convert(apk)}',
+                'files': {'arm64-v8a': '${sha256.convert(apk)}'},
                 'notes': 'Du neuf',
               }),
               200,
@@ -73,6 +75,18 @@ void main() {
     expect(after.available, isNull);
     expect(file.existsSync(), isFalse);
     after.dispose();
+  });
+
+  test('prend le fichier du processeur, s’il y en a un', () async {
+    final updates = open(processor: 'arm64-v8a');
+    await updates.checkIfOld();
+    expect(await updates.download(updates.available!).last, 1);
+    expect(asked.last, '/mycomane/Iptv/$commit/tv-arm64-v8a.apk');
+    updates.dispose();
+    final other = open(processor: 'armeabi-v7a');
+    await other.checkIfOld();
+    expect(other.available!.file, 'tv.apk');
+    other.dispose();
   });
 
   test('fichier abîmé refusé; rien sur iPhone', () async {

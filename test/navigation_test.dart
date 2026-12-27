@@ -510,6 +510,7 @@ void main() {
         createClient: _FailingClient.new,
         createUpdates: () => Updates(
           supported: true,
+          processor: () async => null,
           folder: () async => throw const FileSystemException(),
           httpClient: MockClient(
             (_) async => http.Response(

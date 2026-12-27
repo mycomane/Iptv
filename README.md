@@ -85,7 +85,9 @@ demande le guide des favoris un à la fois, et jamais pendant la lecture.
 
 La télé lit `version.json` sur la branche `tv`, télécharge l'APK du commit
 indiqué, vérifie son empreinte SHA-256, puis ouvre l'installateur d'Android.
-Pour publier : `tool/publish_tv.sh <apk> "<nouveautés>"`. La branche doit rester
+`tv.apk`, en 32 bits, s'installe partout; les
+télés en 64 bits reçoivent ensuite le leur. Pour publier : `tool/build_tv.sh <dossier>`, puis
+`tool/publish_tv.sh <dossier> "<nouveautés>"`. La branche doit rester
 lisible sans compte. L'APK doit porter la même signature que l'installé.
 
 ## Les tendances

@@ -26,6 +26,17 @@ android {
         versionName = flutter.versionName
     }
 
+    // mpv arrive pour tous les processeurs : on ne garde que ceux demandés par
+    // `--target-platform`.
+    (project.findProperty("target-platform") as String?)?.split(",")?.let { wanted ->
+        packaging.jniLibs.excludes += mapOf(
+            "android-arm" to "armeabi-v7a",
+            "android-arm64" to "arm64-v8a",
+            "android-x64" to "x86_64",
+            "android-x86" to "x86",
+        ).filterKeys { it !in wanted }.values.map { "lib/$it/**" }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

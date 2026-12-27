@@ -12,9 +12,13 @@ import '../version.dart';
 
 /// Une version publiée. [commit] désigne le fichier exact, sans risque de
 /// recevoir l'ancien par le cache de GitHub.
+///
+/// [file] : `tv.apk`, en 32 bits, qui s'installe sur toutes les télés, ou celui
+/// du processeur s'il y en a un.
 typedef Release = ({
   String version,
   String commit,
+  String file,
   String sha256,
   String notes,
 });
@@ -33,10 +37,12 @@ class Updates extends ChangeNotifier {
     http.Client? httpClient,
     Future<Directory> Function()? folder,
     bool? supported,
+    Future<String?> Function()? processor,
     this._clock,
   }) : _http = httpClient ?? http.Client(),
        _folder = folder ?? getTemporaryDirectory,
-       _supported = supported ?? Platform.isAndroid;
+       _supported = supported ?? Platform.isAndroid,
+       _processor = processor ?? _deviceProcessor;
 
   static const _repository = 'mycomane/Iptv';
   static const _channel = MethodChannel('iptv/device');
@@ -46,6 +52,7 @@ class Updates extends ChangeNotifier {
   final http.Client _http;
   final Future<Directory> Function() _folder;
   final bool _supported;
+  final Future<String?> Function() _processor;
   final DateTime Function()? _clock;
   DateTime? _checkedAt;
   bool _disposed = false;
@@ -58,6 +65,9 @@ class Updates extends ChangeNotifier {
   static Uri _raw(String revision, String file) =>
       Uri.https('raw.githubusercontent.com', '/$_repository/$revision/$file');
 
+  static Future<String?> _deviceProcessor() =>
+      _channel.invokeMethod<String>('abi');
+
   Future<void> checkIfOld() async {
     final last = _checkedAt;
     if (!_supported || last != null && _now.difference(last) < _every) return;
@@ -67,7 +77,10 @@ class Updates extends ChangeNotifier {
           .get(_raw('tv', 'version.json'))
           .timeout(_timeout);
       if (response.statusCode != 200) return;
-      final release = _parse(jsonDecode(utf8.decode(response.bodyBytes)));
+      final release = _parse(
+        jsonDecode(utf8.decode(response.bodyBytes)),
+        await _processor(),
+      );
       if (release == null || _disposed) return;
       if (isNewer(release.version, appVersion)) {
         available = release;
@@ -82,7 +95,7 @@ class Updates extends ChangeNotifier {
     }
   }
 
-  static Release? _parse(Object? json) {
+  static Release? _parse(Object? json, String? processor) {
     if (json is! Map<String, dynamic>) return null;
     final (version, commit, sha) = (
       json['version'],
@@ -95,10 +108,13 @@ class Updates extends ChangeNotifier {
         sha is! String) {
       return null;
     }
+    final files = json['files'];
+    final own = files is Map<String, dynamic> ? files[processor] : null;
     return (
       version: version,
       commit: commit,
-      sha256: sha,
+      file: own is String ? 'tv-$processor.apk' : 'tv.apk',
+      sha256: own is String ? own : sha,
       notes: json['notes'] is String ? json['notes'] as String : '',
     );
   }
@@ -129,7 +145,7 @@ class Updates extends ChangeNotifier {
       }
       await file.parent.create(recursive: true);
       final response = await _http
-          .send(http.Request('GET', _raw(release.commit, 'tv.apk')))
+          .send(http.Request('GET', _raw(release.commit, release.file)))
           .timeout(_timeout);
       if (response.statusCode != 200) {
         throw UpdateException('GitHub répond ${response.statusCode}.');

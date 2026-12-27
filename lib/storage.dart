@@ -9,6 +9,10 @@ QueryExecutor openOnDevice(String name) => LazyDatabase(() async {
   final folder = await getApplicationSupportDirectory();
   return NativeDatabase.createInBackground(
     File('${folder.path}/$name.sqlite'),
-    setup: (db) => db.execute('PRAGMA journal_mode = WAL'),
+    setup: (db) => db
+      ..execute('PRAGMA journal_mode = WAL')
+      // Une grosse mise à jour de liste ne doit pas laisser un journal aussi
+      // gros sur l'appareil.
+      ..execute('PRAGMA journal_size_limit = 4194304'),
   );
 });
