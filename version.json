@@ -1,9 +1,9 @@
 {
-  "version": "0.11.1",
-  "commit": "b19f6f899424dfd0fa884e690e0cc84a8d68ca1c",
-  "sha256": "367be2dee95aaec2f58d91d002f3959795fed9ac97a399cc0df398204e846bbd",
+  "version": "0.12.0",
+  "commit": "07fec634621b96b931bde5691b2363553af82f8a",
+  "sha256": "5ffb6a042c75aa6cc9201091491b00d27293b84412713ffde26e791d48782729",
   "files": {
-    "arm64-v8a": "69fb6551b649f68883390706e554044fd11ae14b0138b3f968947d2c630ba1fe"
+    "arm64-v8a": "7714b162e14e12f08f91e46d76a62b89705b44917c666b234eab21b7efce8260"
   },
-  "notes": "Un bouton « Ma liste » dans le lecteur, pendant un film ou un épisode."
+  "notes": "Déplace tes favoris dans l’ordre que tu veux, et un menu demande avant de les retirer."
 }
