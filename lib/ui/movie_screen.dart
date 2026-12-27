@@ -87,6 +87,7 @@ class _MovieScreenState extends State<MovieScreen> {
                 primary: false,
                 onPressed: () => _play(fromStart: true),
               ),
+            MyListButton(title: widget.movie, list: widget.actions.myList),
           ],
         );
       },

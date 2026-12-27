@@ -31,7 +31,8 @@ const _walk = [
   ('accueil2', 'Films'),
   ('films', 'Catégorie 10'),
   ('affiches', 'numéro 55'),
-  ('fiche', 'Lire'),
+  ('fiche', 'Ma liste'),
+  ('fiche-liste', 'Lire'),
   ('film', '.'),
   ('film-boutons', ''),
   ('film-attente', '<'),
@@ -48,7 +49,10 @@ const _walk = [
   ('affiches4', 'numéro 55'),
   ('serie', '+'),
   ('serie-milieu', '+'),
-  ('serie-bas', ''),
+  ('serie-bas', '<'),
+  ('affiches5', '<'),
+  ('series2', '<'),
+  ('accueil4', ''),
 ];
 
 /// Le simulateur partage les fichiers du Mac : on dépose ici le nom de la photo
@@ -108,7 +112,7 @@ Future<void> _run() async {
     }
     if (step == '.') {
       // Toucher l'image pendant que les boutons sont là les cacherait.
-      while (_find((w) => w is Text && w.data == 'Pause') != null) {
+      while (_find((w) => w is Tooltip && w.message == 'Pause') != null) {
         await Future<void>.delayed(const Duration(milliseconds: 500));
       }
       final view = WidgetsBinding.instance.platformDispatcher.views.first;
@@ -117,6 +121,7 @@ Future<void> _run() async {
     }
     final target =
         _find((w) => w is Text && w.data == step) ??
+        _find((w) => w is Tooltip && w.message == step) ??
         _find((w) => w is Text && (w.data ?? '').contains(step));
     final box = target?.renderObject;
     if (box is RenderBox) _tap(box.localToGlobal(box.size.center(Offset.zero)));

@@ -7,6 +7,7 @@ import 'package:iptv/catalog/catalog.dart';
 import 'package:iptv/catalog/database.dart';
 import 'package:iptv/favorites/library_database.dart';
 import 'package:iptv/vod/models.dart';
+import 'package:iptv/vod/my_list.dart';
 import 'package:iptv/vod/watching.dart';
 import 'package:iptv/xtream/models.dart';
 
@@ -173,6 +174,22 @@ void main() {
       expect(await watching.continuing(TitleKind.movie).first, isEmpty);
     });
 
+    test('Ma liste : une œuvre une fois, et retirée au même endroit', () async {
+      final list = MyList(library, catalog.vod, _old);
+      final movie = _movie(1, 'FR - Dune', year: '2021');
+      final other = _movie(9, 'Dune 4K', year: '2021');
+      expect(await list.toggle(movie), isTrue);
+      expect(await list.contains(other).first, isTrue);
+      final saved = (await list.of(TitleKind.movie).first).single;
+      expect(saved.title.id, 1);
+      expect(await list.of(TitleKind.series).first, isEmpty);
+      // Chez un autre fournisseur, le numéro ne vaut plus rien.
+      final moved = MyList(library, catalog.vod, Uri.parse('http://autre'));
+      expect(await moved.locate(saved), isNull);
+      expect(await list.toggle(other), isFalse);
+      expect(await list.of(TitleKind.movie).first, isEmpty);
+    });
+
     test('épisode terminé : le suivant est proposé', () async {
       await catalog.vod.saveSeriesSheet(50, {
         'episodes': {
@@ -229,6 +246,8 @@ void main() {
         "VALUES (1, 42, 'TF1')",
       );
       await library.customStatement('DROP TABLE progress_entries');
+      await library.customStatement('DROP TABLE home_categories');
+      await library.customStatement('DROP TABLE saved_titles');
       await library.customStatement('PRAGMA user_version = 1');
       await library.close();
       final catalog = CatalogDatabase(NativeDatabase(lists));
@@ -258,6 +277,9 @@ void main() {
       final watching = Watching(after, afterCatalog.vod, _old);
       await watching.save(VodItem(_movie(1, 'A')), _hour ~/ 2, _hour);
       expect((await watching.continuing(TitleKind.movie).first).length, 1);
+      final list = MyList(after, afterCatalog.vod, _old);
+      expect(await list.toggle(_movie(1, 'A')), isTrue);
+      expect((await list.of(TitleKind.movie).first).length, 1);
       await afterCatalog.vod.replace(TitleKind.movie, _categories, [
         _movie(1, 'A'),
       ], DateTime.now());

@@ -7,9 +7,10 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../playback/playback_session.dart';
 import '../playback/relay.dart';
 import '../version.dart';
+import 'player_button.dart';
 import 'touch.dart';
 
-typedef PlayerAction = ({String label, VoidCallback onPressed});
+typedef PlayerAction = ({IconData icon, String label, VoidCallback onPressed});
 
 /// Cadre commun au direct et aux films : l'image, l'état de la connexion, et un
 /// bandeau qui se cache tout seul.
@@ -28,6 +29,7 @@ class PlayerFrame extends StatefulWidget {
     this.counters = const {},
     this.notice,
     this.onSeek,
+    this.onNext,
   });
 
   final PlaybackSession? session;
@@ -41,7 +43,7 @@ class PlayerFrame extends StatefulWidget {
   /// Haut du bandeau : titre, réserve ou position.
   final Widget Function(PlaybackSession session) info;
 
-  /// Boutons entre « Pause » et « Détails ».
+  /// Boutons de droite, avant « Détails ».
   final List<PlayerAction> actions;
   final VideoOutput output;
   final VoidCallback onToggleOutput;
@@ -53,6 +55,9 @@ class PlayerFrame extends StatefulWidget {
   /// Reçoit -1 ou 1 quand on recule ou avance à la manette. Nul en direct.
   final void Function(int direction)? onSeek;
 
+  /// Passe à l'épisode suivant, s'il y en a un.
+  final VoidCallback? onNext;
+
   @override
   State<PlayerFrame> createState() => _PlayerFrameState();
 }
@@ -60,7 +65,11 @@ class PlayerFrame extends StatefulWidget {
 class _PlayerFrameState extends State<PlayerFrame> {
   static const _bannerDuration = Duration(seconds: 5);
 
-  final _screenFocus = FocusNode(debugLabel: 'lecteur');
+  final _screenFocus = FocusNode(
+    debugLabel: 'lecteur',
+    // Il couvre tout l'écran : les flèches le prendraient pour un bouton.
+    skipTraversal: true,
+  );
   final _pauseFocus = FocusNode(debugLabel: 'pause');
   bool _banner = false;
   bool _details = false;
@@ -128,7 +137,7 @@ class _PlayerFrameState extends State<PlayerFrame> {
 
   /// Les sous-titres montent au-dessus du bandeau.
   EdgeInsets get _subtitlePadding =>
-      EdgeInsets.fromLTRB(16, 0, 16, _banner ? 216 : 24);
+      EdgeInsets.fromLTRB(16, 0, 16, _banner ? 176 : 24);
 
   void _setBanner(bool shown) {
     setState(() => _banner = shown);
@@ -237,6 +246,9 @@ class _PlayerFrameState extends State<PlayerFrame> {
                               ),
                             if (_banner)
                               Align(
+                                // Un message ou les détails qui arrivent avant
+                                // lui ne doivent pas le refaire.
+                                key: const ValueKey('bandeau'),
                                 alignment: Alignment.bottomCenter,
                                 child: Listener(
                                   onPointerDown: (_) => _showBanner(),
@@ -294,7 +306,9 @@ class _PlayerFrameState extends State<PlayerFrame> {
       gradient: LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [Colors.transparent, Color(0xE6000000)],
+        // Assez sombre dès le titre, même sur une image claire.
+        colors: [Colors.transparent, Color(0xA6000000), Color(0xE6000000)],
+        stops: [0, 0.35, 1],
       ),
     ),
     child: Column(
@@ -303,47 +317,81 @@ class _PlayerFrameState extends State<PlayerFrame> {
       spacing: 12,
       children: [
         widget.info(session),
-        Wrap(
-          spacing: 12,
-          runSpacing: 8,
+        Row(
+          spacing: 8,
           children: [
+            if (widget.onSeek case final seek?)
+              _button(
+                'back',
+                Icons.replay_10,
+                'Reculer de 10 s',
+                () => seek(-1),
+                named: false,
+              ),
             _button(
+              'pause',
+              widget.paused ? Icons.play_arrow : Icons.pause,
               widget.paused ? 'Reprendre' : 'Pause',
               widget.onTogglePause,
               focusNode: _pauseFocus,
+              main: true,
+              named: false,
             ),
-            for (final action in widget.actions)
-              _button(action.label, action.onPressed),
+            if (widget.onSeek case final seek?)
+              _button(
+                'forward',
+                Icons.forward_30,
+                'Avancer de 30 s',
+                () => seek(1),
+                named: false,
+              ),
+            if (widget.onNext case final next?)
+              _button('next', Icons.skip_next, 'Épisode suivant', next),
+            const Spacer(),
+            for (final (i, action) in widget.actions.indexed)
+              _button(i, action.icon, action.label, action.onPressed),
+            // Un réglage de dépannage : il ne sert qu'avec les détails.
+            if (_details &&
+                Theme.of(context).platform == TargetPlatform.android)
+              _button(
+                'image',
+                Icons.tv,
+                'Image : ${widget.output.label}',
+                widget.onToggleOutput,
+              ),
             _button(
+              'details',
+              _details ? Icons.info : Icons.info_outline,
               _details ? 'Masquer les détails' : 'Détails',
               () => setState(() => _details = !_details),
             ),
-            if (Theme.of(context).platform == TargetPlatform.android)
-              _button('Image : ${widget.output.label}', widget.onToggleOutput),
           ],
         ),
       ],
     ),
   );
 
+  /// [id] suit le bouton quand son pictogramme change ou qu'un autre arrive à
+  /// côté : la manette reste dessus.
   Widget _button(
+    Object id,
+    IconData icon,
     String label,
     VoidCallback onPressed, {
     FocusNode? focusNode,
-  }) => FilledButton.tonal(
+    bool main = false,
+    bool named = true,
+  }) => PlayerButton(
+    key: ValueKey(id),
+    icon: icon,
+    label: label,
     focusNode: focusNode,
-    style: ButtonStyle(
-      side: WidgetStateProperty.resolveWith(
-        (states) => states.highlighted
-            ? const BorderSide(color: Colors.white, width: 3)
-            : null,
-      ),
-    ),
+    main: main,
+    named: named,
     onPressed: () {
       onPressed();
       _showBanner();
     },
-    child: Text(label),
   );
 }
 

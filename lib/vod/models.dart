@@ -229,7 +229,7 @@ class SeriesDetails {
       id: id,
       season: asInt(json['season']) ?? asInt(season) ?? 1,
       number: asInt(json['episode_num']) ?? i + 1,
-      title: _episodeTitle(asText(json['title'])),
+      title: cleanTitle(asText(json['title'])),
       extension: _extension(json),
       duration: info.duration,
       plot: info.plot,
@@ -240,7 +240,7 @@ class SeriesDetails {
   }
 
   /// « EN - La série 4K (2022) - S01E02 - Le titre » : la fin seulement.
-  static String? _episodeTitle(String? text) {
+  static String? cleanTitle(String? text) {
     if (text == null) return null;
     final code = _code.firstMatch(text);
     return code == null ? text : asText(text.substring(code.end));

@@ -171,13 +171,17 @@ class _PlayerScreenState extends State<PlayerScreen>
       },
       actions: [
         (
+          icon: widget.favorites.contains(widget.channel)
+              ? Icons.star
+              : Icons.star_border,
           label: widget.favorites.contains(widget.channel)
-              ? '★ Favori'
-              : '☆ Ajouter aux favoris',
+              ? 'Retirer des favoris'
+              : 'Ajouter aux favoris',
           onPressed: () => unawaited(widget.favorites.toggle(widget.channel)),
         ),
         if (_versions.length > 1)
           (
+            icon: Icons.high_quality_outlined,
             label: _player.automatic
                 ? 'Qualité : Auto (${_quality(_player.current)})'
                 : 'Qualité : ${_quality(_player.current)}',
@@ -190,7 +194,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         children: [
           Text(
             _versions[_player.current].name,
-            style: Theme.of(context).textTheme.headlineSmall,
+            style: Theme.of(context).textTheme.titleLarge,
           ),
           Row(
             spacing: 12,

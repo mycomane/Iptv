@@ -1,0 +1,26 @@
+-- « Ma liste » : films et séries gardés pour plus tard. Donnée de l'usager :
+-- tout changement de schéma demande une migration.
+CREATE TABLE saved_titles (
+  user_profile_id INTEGER NOT NULL DEFAULT 1,
+  -- Tiré du nom, pas du numéro : survit à un changement de fournisseur.
+  group_key TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  added_at INTEGER NOT NULL,
+  -- Serveur auquel appartient title_id.
+  source TEXT NOT NULL,
+  title_id INTEGER NOT NULL,
+  title_name TEXT NOT NULL,
+  poster TEXT,
+  year TEXT,
+  extension TEXT,
+  PRIMARY KEY (user_profile_id, group_key)
+) AS SavedRow;
+
+savedOf:
+  SELECT * FROM saved_titles
+  WHERE user_profile_id = :user AND kind = :kind
+  ORDER BY added_at DESC;
+
+isSaved:
+  SELECT COUNT(*) > 0 FROM saved_titles
+  WHERE user_profile_id = :user AND group_key = :key;

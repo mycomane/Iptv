@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../sheet/title_sheets.dart';
 import '../vod/models.dart';
+import '../vod/my_list.dart';
 import '../vod/vod_catalog.dart';
 import '../vod/watching.dart';
 import '../xtream/client.dart';
@@ -18,12 +19,14 @@ class TitleActions {
     required this.client,
     required this.catalog,
     required this.watching,
+    required this.myList,
     required this.sheets,
   });
 
   final XtreamClient client;
   final VodCatalog catalog;
   final Watching watching;
+  final MyList myList;
   final TitleSheets sheets;
 
   Poster poster(BuildContext context, VodTitle title) => (
@@ -32,8 +35,33 @@ class TitleActions {
     image: title.poster,
     progress: null,
     onPressed: () => _open(context, title),
-    onLongPress: null,
+    onLongPress: () => unawaited(_toggle(context, title)),
   );
+
+  Poster saved(BuildContext context, SavedTitle saved) => (
+    title: shortName(saved.title.name),
+    subtitle: saved.title.year,
+    image: saved.title.poster,
+    progress: null,
+    onPressed: () => unawaited(_openSaved(context, saved)),
+    onLongPress: () => unawaited(_toggle(context, saved.title)),
+  );
+
+  Future<void> _toggle(BuildContext context, VodTitle title) async {
+    final added = await myList.toggle(title);
+    if (!context.mounted) return;
+    _tell(
+      context,
+      '${plainName(title.name)} : '
+      '${added ? 'ajouté à Ma liste' : 'retiré de Ma liste'}.',
+    );
+  }
+
+  Future<void> _openSaved(BuildContext context, SavedTitle saved) async {
+    final title = await myList.locate(saved);
+    if (!context.mounted) return;
+    title == null ? _missing(context, saved.title) : _open(context, title);
+  }
 
   Poster trending(BuildContext context, AvailableTrend trend) {
     final versions = trend.versions;
@@ -121,17 +149,16 @@ class TitleActions {
     final title = await watching.locate(progress);
     if (!context.mounted) return;
     if (title == null) {
-      _tell(
-        context,
-        '« ${progress.item.title.name} » est introuvable chez ce '
-        'fournisseur.',
-      );
+      _missing(context, progress.item.title);
     } else if (identical(title, progress.item.title) && !progress.finished) {
       play(context, progress.item);
     } else {
       _open(context, title);
     }
   }
+
+  static void _missing(BuildContext context, VodTitle title) =>
+      _tell(context, '« ${title.name} » est introuvable chez ce fournisseur.');
 
   static void _push(BuildContext context, Widget screen) => unawaited(
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen)),
@@ -146,3 +173,13 @@ class TitleActions {
 /// Sans « EN - » : là où l'on sait déjà quelle version on regarde.
 String shortName(String name) =>
     name.replaceFirst(RegExp(r'^[A-Z0-9+]{2,5}\s*[-|:]\s+(?=\S)'), '');
+
+/// Le titre seul, sans version, année ni pays : « Le film ».
+String plainName(String name) {
+  final short = shortName(name);
+  final plain = short.replaceFirst(
+    RegExp(r'(\s*\((?:\d{4}|[A-Z]{2})\))+\s*$'),
+    '',
+  );
+  return plain.isEmpty ? short : plain;
+}

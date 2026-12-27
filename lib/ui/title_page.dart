@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../sheet/title_sheet.dart';
 import '../vod/models.dart';
+import '../vod/my_list.dart';
 import '../vod/vod_catalog.dart';
 import 'film_screen.dart';
 import 'pictures_screen.dart';
@@ -241,12 +242,19 @@ class _TitlePageState extends State<TitlePage> {
             child: Align(
               alignment: Alignment.centerLeft,
               heightFactor: 1,
-              child: SizedBox(
-                width: size.width * 0.52,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: _head(center: false),
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: size.width * 0.52,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: _head(center: false),
+                    ),
+                  ),
+                  // Trois boutons tiennent ainsi sur une seule ligne.
+                  widget.buttons,
+                ],
               ),
             ),
           ),
@@ -281,7 +289,7 @@ class _TitlePageState extends State<TitlePage> {
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(20, height - 90, 20, 12),
-          child: Column(children: _head(center: true)),
+          child: Column(children: [..._head(center: true), widget.buttons]),
         ),
       ],
     );
@@ -388,7 +396,6 @@ class _TitlePageState extends State<TitlePage> {
       const SizedBox(height: 10),
       if (plot != null) _plot(plot),
       const SizedBox(height: 12),
-      widget.buttons,
     ];
   }
 
@@ -603,6 +610,32 @@ class PlayButton extends StatelessWidget {
         ),
       );
     },
+  );
+}
+
+/// Garde le titre dans « Ma liste », ou l'en retire.
+class MyListButton extends StatefulWidget {
+  const MyListButton({super.key, required this.title, required this.list});
+
+  final VodTitle title;
+  final MyList list;
+
+  @override
+  State<MyListButton> createState() => _MyListButtonState();
+}
+
+class _MyListButtonState extends State<MyListButton> {
+  late final _saved = widget.list.contains(widget.title);
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: _saved,
+    builder: (_, snapshot) => PlayButton(
+      label: 'Ma liste',
+      icon: snapshot.data ?? false ? Icons.check : Icons.add,
+      primary: false,
+      onPressed: () => unawaited(widget.list.toggle(widget.title)),
+    ),
   );
 }
 

@@ -111,13 +111,20 @@ class _SeriesScreenState extends State<SeriesScreen> {
       audio: sample?.audio,
       buttons: next == null
           ? const SizedBox(height: 48)
-          : PlayButton(
-              label: progress!.isEmpty
-                  ? 'Commencer'
-                  : 'Continuer : ${next.label}',
-              icon: Icons.play_arrow,
-              autofocus: true,
-              onPressed: () => _play(next),
+          : Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              children: [
+                PlayButton(
+                  label: progress!.isEmpty
+                      ? 'Commencer'
+                      : 'Continuer : ${next.label}',
+                  icon: Icons.play_arrow,
+                  autofocus: true,
+                  onPressed: () => _play(next),
+                ),
+                MyListButton(title: widget.series, list: widget.actions.myList),
+              ],
             ),
       middle: (sheet) => next == null
           ? FirstLoad(

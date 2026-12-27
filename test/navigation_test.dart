@@ -15,7 +15,9 @@ import 'package:iptv/playback/playback_session.dart';
 import 'package:iptv/profile/profile_store.dart';
 import 'package:iptv/trends/trends.dart';
 import 'package:iptv/ui/movie_screen.dart';
+import 'package:iptv/ui/player_button.dart';
 import 'package:iptv/ui/player_frame.dart';
+import 'package:iptv/ui/title_actions.dart';
 import 'package:iptv/update/updates.dart';
 import 'package:iptv/ui/home_screen.dart';
 import 'package:iptv/version.dart';
@@ -304,6 +306,38 @@ void main() {
     expect(find.text('Ouvrir'), findsOneWidget);
     expect(asked.last, ['DeviceOrientation.portraitUp']);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('bouton du lecteur : dit son nom quand la manette est dessus', (
+    tester,
+  ) async {
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    var pressed = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: PlayerButton(
+            icon: Icons.skip_next,
+            label: 'Épisode suivant',
+            focusNode: focus,
+            onPressed: () => pressed++,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Épisode suivant'), findsNothing);
+    focus.requestFocus();
+    await tester.pumpAndSettle();
+    expect(find.text('Épisode suivant'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    expect(pressed, 1);
+  });
+
+  test('titre dans le lecteur : sans version, année ni pays', () {
+    expect(plainName('EN - Le Départ (2026) (US)'), 'Le Départ');
+    expect(plainName('1917 (2019)'), '1917');
+    expect(plainName('(2019)'), '(2019)');
+  });
 
   testWidgets('télé : recherche à la manette, sans accent ni pays', (
     tester,

@@ -14,6 +14,7 @@ import '../trends/trends.dart';
 import '../update/updates.dart';
 import '../version.dart';
 import '../vod/models.dart';
+import '../vod/my_list.dart';
 import '../vod/vod_catalog.dart';
 import '../vod/vod_sync.dart';
 import '../vod/watching.dart';
@@ -78,6 +79,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     widget.catalog.vod,
     widget.client.profile.server,
   );
+  late final _myList = MyList(
+    widget.library,
+    widget.catalog.vod,
+    widget.client.profile.server,
+  );
   late final _sections = {
     for (final kind in [TitleKind.series, TitleKind.movie])
       kind: VodSync(kind, widget.catalog.vod, widget.client),
@@ -86,6 +92,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     client: widget.client,
     catalog: widget.catalog.vod,
     watching: _watching,
+    myList: _myList,
     sheets: TitleSheets(_trends),
   );
 
@@ -93,7 +100,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _trending = <TitleKind, List<AvailableTrend>>{};
   final _shownLists = <TitleKind, DateTime>{};
   final _started = <TitleKind, List<Progress>>{};
-  final _progress = <StreamSubscription<List<Progress>>>[];
+  final _saved = <TitleKind, List<SavedTitle>>{};
+  final _watched = <StreamSubscription<Object?>>[];
   late final Timer _minute;
   bool _awake = true;
 
@@ -103,7 +111,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _favorites.addListener(_onFavorites);
     for (final MapEntry(key: kind, value: sync) in _sections.entries) {
-      _progress.add(
+      _watched.add(
+        _myList.of(kind).listen((s) => setState(() => _saved[kind] = s)),
+      );
+      _watched.add(
         _watching
             .continuing(kind)
             .listen((started) => setState(() => _started[kind] = started)),
@@ -137,7 +148,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _minute.cancel();
-    for (final subscription in _progress) {
+    for (final subscription in _watched) {
       unawaited(subscription.cancel());
     }
     _sync.dispose();
@@ -429,6 +440,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     _favorites.items.isEmpty &&
                     _started.length == _sections.length &&
                     kind == _firstStarted,
+              ),
+          for (final kind in _sections.keys)
+            if (_saved[kind] case final saved? when saved.isNotEmpty)
+              PosterRow(
+                title: 'Ma liste · ${_name(kind)}',
+                posters: [
+                  for (final s in saved)
+                    (VodItem.groupKeyOf(s.title), _actions.saved(context, s)),
+                ],
               ),
           for (final kind in _sections.keys)
             if (_trending[kind] case final found? when found.isNotEmpty)

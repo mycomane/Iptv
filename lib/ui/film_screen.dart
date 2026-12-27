@@ -15,6 +15,7 @@ import '../vod/watching.dart';
 import '../xtream/client.dart';
 import 'focus_tile.dart';
 import 'player_frame.dart';
+import 'title_actions.dart';
 
 /// Lecture d'un film ou d'un épisode. Reprend où on était, retient la position,
 /// et enchaîne sur l'épisode suivant.
@@ -268,23 +269,24 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
       output: _player.output,
       onToggleOutput: _player.toggleOutput,
       onSeek: (direction) => _player.seekBy(direction < 0 ? _back : _forward),
-      counters: {'Gels': '${_player.freezes}'},
-      actions: [
-        (label: '−10 s', onPressed: () => _player.seekBy(_back)),
-        (label: '+30 s', onPressed: () => _player.seekBy(_forward)),
-        if (next != null)
-          (
-            label: 'Épisode suivant',
-            onPressed: () {
+      onNext: next == null
+          ? null
+          : () {
               _save();
               _playEpisode(next);
             },
-          ),
+      counters: {'Gels': '${_player.freezes}'},
+      actions: [
         if (player != null) ...[
           if (_real(player.state.tracks.audio, (t) => t.id).length > 1)
-            (label: 'Audio', onPressed: () => unawaited(_chooseAudio(player))),
+            (
+              icon: Icons.record_voice_over_outlined,
+              label: 'Audio',
+              onPressed: () => unawaited(_chooseAudio(player)),
+            ),
           if (_real(player.state.tracks.subtitle, (t) => t.id).isNotEmpty)
             (
+              icon: Icons.closed_caption_outlined,
               label: 'Sous-titres',
               onPressed: () => unawaited(_chooseSubtitle(player)),
             ),
@@ -302,10 +304,21 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(_item.label, style: texts.headlineSmall),
-        if (_item.episode?.title case final title?)
-          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        const SizedBox(height: 8),
+        Text(
+          plainName(_item.title.name),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: texts.titleLarge,
+        ),
+        if (_item.episode case final episode?)
+          Text(
+            [
+              episode.label,
+              ?SeriesDetails.cleanTitle(episode.title),
+            ].join(' · '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         Row(
           spacing: 12,
           children: [
@@ -314,6 +327,7 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
               // Au doigt seulement : à la manette, il retiendrait le focus.
               child: ExcludeFocus(
                 child: Slider(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                   value: total == 0 ? 0 : (at / total).clamp(0, 1),
                   secondaryTrackValue: total == 0
                       ? 0
