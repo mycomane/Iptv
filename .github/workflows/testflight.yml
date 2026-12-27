@@ -19,10 +19,20 @@ env:
 
 jobs:
   envoi:
-    runs-on: macos-26
+    # Même modèle que la tâche `appareil` : GitHub manque parfois des autres.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Vérifier les clés
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          tool/cle_apple.sh "$RUNNER_TEMP/essai.p8"
+          rm -f "$RUNNER_TEMP/essai.p8"
       - name: Installer Flutter
         run: |
           git clone -q --depth 1 -b "$FLUTTER" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
@@ -39,7 +49,7 @@ jobs:
         run: |
           key="$RUNNER_TEMP/cle.p8"
           trap 'rm -f "$key"' EXIT
-          (umask 077; printf '%s\n' "$ASC_KEY_P8" > "$key")
+          tool/cle_apple.sh "$key"
           options="$RUNNER_TEMP/export.plist"
           plutil -create xml1 "$options"
           plutil -insert method -string app-store-connect "$options"
