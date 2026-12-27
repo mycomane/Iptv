@@ -132,6 +132,7 @@ class TitleActions {
           client: client,
           catalog: catalog,
           watching: watching,
+          myList: myList,
           fromStart: fromStart,
         ),
       );

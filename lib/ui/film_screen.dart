@@ -10,6 +10,7 @@ import '../playback/journal.dart';
 import '../playback/playback_session.dart';
 import '../playback/reserve_policy.dart';
 import '../vod/models.dart';
+import '../vod/my_list.dart';
 import '../vod/vod_catalog.dart';
 import '../vod/watching.dart';
 import '../xtream/client.dart';
@@ -26,6 +27,7 @@ class FilmScreen extends StatefulWidget {
     required this.client,
     required this.catalog,
     required this.watching,
+    required this.myList,
     this.fromStart = false,
   });
 
@@ -33,6 +35,7 @@ class FilmScreen extends StatefulWidget {
   final XtreamClient client;
   final VodCatalog catalog;
   final Watching watching;
+  final MyList myList;
   final bool fromStart;
 
   @override
@@ -57,6 +60,8 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
   Timer? _saveTimer;
   Timer? _noticeTimer;
   String? _notice;
+  bool _saved = false;
+  StreamSubscription<bool>? _list;
   StreamSubscription<Tracks>? _tracks;
   PlaybackSession? _tracked;
 
@@ -69,6 +74,9 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _player.addListener(_onPlayer);
+    _list = widget.myList
+        .contains(widget.item.title)
+        .listen((saved) => setState(() => _saved = saved));
     _saveTimer = Timer.periodic(_saveEvery, (_) => _save());
     unawaited(_open(widget.item, fromStart: widget.fromStart));
     if (widget.item.episode != null) unawaited(_loadSeries());
@@ -79,6 +87,7 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _saveTimer?.cancel();
     _noticeTimer?.cancel();
+    unawaited(_list?.cancel());
     unawaited(_tracks?.cancel());
     _save();
     _player.dispose();
@@ -277,6 +286,12 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
             },
       counters: {'Gels': '${_player.freezes}'},
       actions: [
+        // Le même signe que sur la fiche.
+        (
+          icon: _saved ? Icons.check : Icons.add,
+          label: _saved ? 'Retirer de Ma liste' : 'Ajouter à Ma liste',
+          onPressed: () => unawaited(widget.myList.toggle(_item.title)),
+        ),
         if (player != null) ...[
           if (_real(player.state.tracks.audio, (t) => t.id).length > 1)
             (
