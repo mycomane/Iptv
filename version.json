@@ -1,9 +1,9 @@
 {
-  "version": "0.13.0",
-  "commit": "803a4bd30cfea80938e7248190f9c97f25b53074",
-  "sha256": "81c435f8a6e04e1bcdedbf6bc781589a7744896ad2d3568d78d9ae9cdb3ba2a1",
+  "version": "0.13.1",
+  "commit": "b6cf6f6c60cb35dcc86ca16079f05f01224585ab",
+  "sha256": "b0395ed5a2297d26176ce53d62d1f47611f85c3fea294d3fa30b10d4de0f477d",
   "files": {
-    "arm64-v8a": "307775b753f4d917d2020c2a17d515df5a7c76e7aed79c5db197c0872ec6705c"
+    "arm64-v8a": "83d162de5045fd3de0922af9d900c210ed50f67f3aca9d4f76e096df13d5aab6"
   },
-  "notes": "Les couleurs du logo : bleu pour les chaînes, violet pour les séries, corail pour les films."
+  "notes": "Un pictogramme devant chaque section, et tes chaînes favorites deviennent « Ma liste · Chaînes »."
 }
