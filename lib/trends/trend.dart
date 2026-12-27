@@ -48,6 +48,90 @@ class Trend {
     'released': released?.toIso8601String(),
   };
 
+  /// Sans traduction française, TMDB donne le nom d'origine, parfois en
+  /// japonais ou en arabe : le nom anglais se lit mieux.
+  String get name => names.firstWhere(
+    (n) => _latin.hasMatch(n) && !_otherScript.hasMatch(n),
+    orElse: () => names.first,
+  );
+
+  /// Les versions en français, puis multilingues, puis en anglais, puis sans
+  /// langue indiquée; la meilleure image d'abord. Les autres langues sont
+  /// écartées. [categories] : le nom de chaque catégorie, qui dit parfois la
+  /// langue quand le titre ne la dit pas.
+  List<VodTitle> versionsFrom(
+    Iterable<VodTitle> titles,
+    Map<String, String> categories,
+  ) {
+    final kept = [
+      for (final title in titles)
+        if (_language(title, categories[title.categoryId]) case final rank?)
+          (title: title, rank: rank, name: ChannelName.parse(title.name)),
+    ];
+    kept.sort((a, b) {
+      final byLanguage = a.rank.compareTo(b.rank);
+      return byLanguage != 0
+          ? byLanguage
+          : b.name.quality.compareTo(a.name.quality);
+    });
+    return [for (final k in kept) k.title];
+  }
+
+  int? _language(VodTitle title, String? category) {
+    final own = {for (final base in bases) ...base.split(' ')};
+    for (final (text, titled) in [
+      (title.name, true),
+      if (category != null) (category, false),
+    ]) {
+      final name = ChannelName.parse(text);
+      final marks = {
+        ?name.country,
+        ...name.words.where((w) => !titled || !own.contains(w)),
+      };
+      if (marks.any(_french.contains)) return 0;
+      if (marks.any(const {'multi', 'multisub'}.contains)) return 1;
+      if (_foreignCodes.contains(name.country) ||
+          !titled && marks.any(_foreignWords.contains)) {
+        return null;
+      }
+      if (marks.any(_english.contains)) return 2;
+      if (_otherScript.hasMatch(text)) return null;
+    }
+    return 3;
+  }
+
+  static final _latin = RegExp(r'\p{Script=Latin}|\d', unicode: true);
+  static final _otherScript = RegExp(
+    r'(?!\p{Script=Latin})\p{L}',
+    unicode: true,
+  );
+  static const _french = {
+    'fr', 'fra', 'qc', 'vf', 'vff', 'vfq', 'vostfr', 'french', //
+    'truefrench', 'france', 'francais', 'quebec',
+  };
+  static const _english = {'en', 'eng', 'us', 'uk', 'gb', 'ca', 'english'};
+
+  static const _foreignCodes = {
+    'ar', 'ara', 'tr', 'tur', 'de', 'ger', 'es', 'esp', 'spa', 'it', 'ita', //
+    'pt', 'por', 'br', 'nl', 'be', 'pl', 'pol', 'ru', 'rus', 'ro', 'gr', 'al',
+    'alb', 'bg', 'hu', 'cz', 'sk', 'se', 'sw', 'swe', 'no', 'nor', 'dk', 'da',
+    'fi', 'fin', 'ir', 'fa', 'per', 'in', 'ind', 'hi', 'hin', 'pk', 'il', 'he',
+    'jp', 'ja', 'kr', 'ko', 'cn', 'zh', 'vn', 'th', 'ku', 'mx', 'lat', 'la',
+    'ex', 'yu', 'hr', 'rs', 'sr', 'ua', 'ph', 'so', 'af', 'am',
+  };
+  static const _foreignWords = {
+    'arabic', 'arab', 'arabe', 'turkish', 'turk', 'turkey', 'german', //
+    'germany', 'deutsch', 'spanish', 'spain', 'espanol', 'latino', 'italian',
+    'italy', 'italia', 'portuguese', 'portugal', 'brazil', 'brasil', 'dutch',
+    'nederland', 'netherlands', 'polish', 'poland', 'polska', 'russian',
+    'russia', 'romanian', 'romania', 'greek', 'greece', 'albanian', 'albania',
+    'bulgarian', 'hungarian', 'czech', 'swedish', 'sweden', 'norwegian',
+    'norway', 'danish', 'denmark', 'finnish', 'finland', 'nordic', 'persian',
+    'iran', 'farsi', 'indian', 'india', 'hindi', 'bollywood', 'tamil',
+    'telugu', 'punjabi', 'pakistan', 'urdu', 'hebrew', 'israel', 'korean',
+    'chinese', 'kurdish', 'filipino',
+  };
+
   /// Les noms, écrits comme ceux de la copie locale. Le préfixe évite que
   /// « Saw: … » passe pour un pays.
   Set<String> get bases => {

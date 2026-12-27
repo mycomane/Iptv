@@ -73,8 +73,8 @@ class VodCatalog {
     return rows.isEmpty ? null : _title(kind, rows.first);
   }
 
-  /// Les [trends] que la liste contient, dans leur ordre, avec toutes leurs
-  /// versions (langue, qualité).
+  /// Les [trends] que la liste contient, dans leur ordre, avec leurs
+  /// versions en français et en anglais.
   Future<List<AvailableTrend>> available(
     TitleKind kind,
     List<Trend> trends, {
@@ -84,6 +84,9 @@ class VodCatalog {
     final found = <AvailableTrend>[];
     if (load == null) return found;
     final used = <int>{};
+    final categories = {
+      for (final c in await _db.usedTitleCategories(load).get()) c.id: c.name,
+    };
     for (final trend in trends) {
       if (found.length == limit) break;
       // Un même titre peut être rangé dans plusieurs catégories.
@@ -96,8 +99,8 @@ class VodCatalog {
           }
         }
       }
-      if (versions.isEmpty) continue;
-      found.add((name: trend.names.first, versions: [...versions.values]));
+      final kept = trend.versionsFrom(versions.values, categories);
+      if (kept.isNotEmpty) found.add((name: trend.name, versions: kept));
     }
     return found;
   }

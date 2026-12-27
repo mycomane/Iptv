@@ -171,4 +171,45 @@ void main() {
     ]);
     await catalog.close();
   });
+
+  test('nom lisible, seulement le français et l’anglais', () {
+    String shown(List<String> names) => Trend(id: 1, names: names).name;
+    expect(shown(['ブラッククローバー', 'Black Clover']), 'Black Clover');
+    expect(shown(['Eşref Rüya', 'Dreams']), 'Eşref Rüya');
+    expect(shown(['12 12 12']), '12 12 12');
+    expect(shown(['ブラック']), 'ブラック');
+
+    final trend = Trend(
+      id: 1,
+      names: const ['Emily à Paris', 'Emily in Paris'],
+    );
+    VodTitle title(int id, String name, [String? category]) => VodTitle(
+      kind: TitleKind.series,
+      id: id,
+      name: name,
+      categoryId: category,
+    );
+    final versions = trend.versionsFrom(
+      [
+        title(1, 'AR - Emily in Paris', 'us'),
+        title(2, 'Emily in Paris', 'ar'),
+        title(3, 'Emily in Paris', 'tr'),
+        title(4, 'Emily in Paris'),
+        title(5, 'EN - Emily in Paris'),
+        title(6, 'Emily in Paris (US) 4K'),
+        title(7, 'NF - Emily in Paris', 'multi'),
+        title(8, 'FR - Emily in Paris'),
+        title(9, 'Emily in Paris 4K', 'fr'),
+        title(10, 'DE| Emily in Paris'),
+      ],
+      const {
+        'us': 'US SERIES',
+        'ar': 'مسلسلات',
+        'tr': 'Turkish Series',
+        'multi': 'NETFLIX SERIES 4K [MULTI]',
+        'fr': 'FR | SÉRIES',
+      },
+    );
+    expect(versions.map((v) => v.id), [9, 8, 7, 6, 5, 4]);
+  });
 }

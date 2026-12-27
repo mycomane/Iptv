@@ -93,7 +93,8 @@ lisible sans compte. L'APK doit porter la même signature que l'installé.
 `Trends` lit le classement de la semaine de TMDB avec la clé gratuite de l'usager
 (icône « Tendances » de l'accueil), gardée dans le stockage sécurisé et jamais
 dans le dépôt. `VodCatalog.available` ne retient que les titres de la copie
-locale : même nom, en français ou en anglais, et même année à un an près.
+locale : même nom, en français ou en anglais, et même année à un an près. Les versions
+dans une autre langue sont écartées, selon leur nom ou leur catégorie.
 
 ## Le match du Canadien
 
