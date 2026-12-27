@@ -1,2 +1,2 @@
 /// La même que dans `pubspec.yaml`; un test le vérifie.
-const appVersion = '0.12.0';
+const appVersion = '0.13.0';

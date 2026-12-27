@@ -13,6 +13,7 @@ import 'film_screen.dart';
 import 'movable_row.dart';
 import 'movie_screen.dart';
 import 'poster_grid.dart';
+import 'section.dart';
 import 'series_screen.dart';
 
 /// Ce que font les affiches, à l'accueil comme dans les sections.
@@ -144,6 +145,7 @@ class TitleActions {
   void play(BuildContext context, VodItem item, {bool fromStart = false}) =>
       _push(
         context,
+        item.title.kind,
         FilmScreen(
           item: item,
           client: client,
@@ -156,6 +158,7 @@ class TitleActions {
 
   void _open(BuildContext context, VodTitle title, {int? tmdbId}) => _push(
     context,
+    title.kind,
     title.kind == TitleKind.movie
         ? MovieScreen(movie: title, actions: this, tmdbId: tmdbId)
         : SeriesScreen(series: title, actions: this, tmdbId: tmdbId),
@@ -178,9 +181,14 @@ class TitleActions {
   static void _missing(BuildContext context, VodTitle title) =>
       _tell(context, '« ${title.name} » est introuvable chez ce fournisseur.');
 
-  static void _push(BuildContext context, Widget screen) => unawaited(
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen)),
-  );
+  static void _push(BuildContext context, TitleKind kind, Widget screen) =>
+      unawaited(
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => SectionTheme(Section.of(kind), child: screen),
+          ),
+        ),
+      );
 
   static void _tell(BuildContext context, String message) =>
       ScaffoldMessenger.of(context)

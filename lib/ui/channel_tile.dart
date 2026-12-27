@@ -9,6 +9,7 @@ import '../xtream/models.dart';
 import 'card_menu.dart';
 import 'focus_tile.dart';
 import 'player_screen.dart';
+import 'section.dart';
 
 Future<void> playChannel(
   BuildContext context,
@@ -18,11 +19,14 @@ Future<void> playChannel(
   Favorites favorites,
 ) => Navigator.of(context).push(
   MaterialPageRoute<void>(
-    builder: (_) => PlayerScreen(
-      channel: channel,
-      client: client,
-      catalog: catalog,
-      favorites: favorites,
+    builder: (_) => SectionTheme(
+      Section.live,
+      child: PlayerScreen(
+        channel: channel,
+        client: client,
+        catalog: catalog,
+        favorites: favorites,
+      ),
     ),
   ),
 );

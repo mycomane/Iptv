@@ -29,6 +29,7 @@ import 'panes.dart';
 import 'poster_grid.dart';
 import 'rows.dart';
 import 'search_screen.dart';
+import 'section.dart';
 import 'title_actions.dart';
 import 'touch.dart';
 import 'trends_screen.dart';
@@ -239,7 +240,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openSection(TitleKind kind) async {
-    await _push(VodScreen(sync: _sections[kind]!, actions: _actions));
+    await _push(
+      SectionTheme(
+        Section.of(kind),
+        child: VodScreen(sync: _sections[kind]!, actions: _actions),
+      ),
+    );
     if (mounted) await _loadRow(kind);
   }
 
@@ -311,24 +317,34 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             _button(
+              Section.live,
               Icons.live_tv,
               'Chaînes',
               () => _push(
-                LiveScreen(
-                  client: widget.client,
-                  catalog: widget.catalog,
-                  sync: _sync,
-                  favorites: _favorites,
+                SectionTheme(
+                  Section.live,
+                  child: LiveScreen(
+                    client: widget.client,
+                    catalog: widget.catalog,
+                    sync: _sync,
+                    favorites: _favorites,
+                  ),
                 ),
               ),
               autofocus: nothingBelow,
             ),
             _button(
+              Section.series,
               Icons.video_library,
               'Séries',
               () => _openSection(TitleKind.series),
             ),
-            _button(Icons.movie, 'Films', () => _openSection(TitleKind.movie)),
+            _button(
+              Section.movies,
+              Icons.movie,
+              'Films',
+              () => _openSection(TitleKind.movie),
+            ),
             HeaderAction(
               Icons.search,
               'Chercher une chaîne',
@@ -362,6 +378,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _button(
+    Section section,
     IconData icon,
     String label,
     VoidCallback onPressed, {
@@ -380,6 +397,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
           (states) => states.highlighted ? colors.surface : colors.onSurface,
+        ),
+        iconColor: WidgetStateProperty.resolveWith(
+          (states) => states.highlighted ? colors.surface : section.color,
         ),
       ),
     );
@@ -409,15 +429,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             ),
           if (_favorites.items.isNotEmpty)
-            LabeledRow(
-              title: 'Favoris',
-              height: FavoritesRow.height,
-              child: FavoritesRow(
-                favorites: _favorites,
-                nowPlaying: _nowPlaying,
-                catalog: widget.catalog,
-                client: widget.client,
-                padding: rowSide,
+            SectionTheme(
+              Section.live,
+              child: LabeledRow(
+                title: 'Favoris',
+                height: FavoritesRow.height,
+                child: FavoritesRow(
+                  favorites: _favorites,
+                  nowPlaying: _nowPlaying,
+                  catalog: widget.catalog,
+                  client: widget.client,
+                  padding: rowSide,
+                ),
               ),
             )
           else if (_favorites.ready)
@@ -431,53 +454,65 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
           for (final kind in _sections.keys)
             if (_started[kind] case final started? when started.isNotEmpty)
-              PosterRow(
-                title: 'Continuer à regarder · ${_name(kind)}',
-                posters: [
-                  for (final p in started.take(_rowLength))
-                    (p.item.groupKey, _actions.started(context, p)),
-                ],
-                autofocus:
-                    _favorites.ready &&
-                    _favorites.items.isEmpty &&
-                    _started.length == _sections.length &&
-                    kind == _firstStarted,
+              SectionTheme(
+                Section.of(kind),
+                child: PosterRow(
+                  title: 'Continuer à regarder · ${_name(kind)}',
+                  posters: [
+                    for (final p in started.take(_rowLength))
+                      (p.item.groupKey, _actions.started(context, p)),
+                  ],
+                  autofocus:
+                      _favorites.ready &&
+                      _favorites.items.isEmpty &&
+                      _started.length == _sections.length &&
+                      kind == _firstStarted,
+                ),
               ),
           for (final kind in _sections.keys)
             if (_saved[kind] case final saved? when saved.isNotEmpty)
-              LabeledRow(
-                title: 'Ma liste · ${_name(kind)}',
-                height: PosterTile.size.height,
-                child: MovableRow(
-                  ids: [for (final s in saved) VodItem.groupKeyOf(s.title)],
-                  width: PosterTile.size.width,
-                  gap: 14,
-                  padding: rowSide,
-                  nameOf: (i) => plainName(saved[i].title.name),
-                  removeLabel: 'Retirer de Ma liste',
-                  card: (i, actions) =>
-                      PosterTile(_actions.saved(context, saved[i], actions)),
-                  onMove: (from, to) => _myList.move(kind, from, to),
-                  onRemove: (i) => _myList.toggle(saved[i].title),
+              SectionTheme(
+                Section.of(kind),
+                child: LabeledRow(
+                  title: 'Ma liste · ${_name(kind)}',
+                  height: PosterTile.size.height,
+                  child: MovableRow(
+                    ids: [for (final s in saved) VodItem.groupKeyOf(s.title)],
+                    width: PosterTile.size.width,
+                    gap: 14,
+                    padding: rowSide,
+                    nameOf: (i) => plainName(saved[i].title.name),
+                    removeLabel: 'Retirer de Ma liste',
+                    card: (i, actions) =>
+                        PosterTile(_actions.saved(context, saved[i], actions)),
+                    onMove: (from, to) => _myList.move(kind, from, to),
+                    onRemove: (i) => _myList.toggle(saved[i].title),
+                  ),
                 ),
               ),
           for (final kind in _sections.keys)
             if (_trending[kind] case final found? when found.isNotEmpty)
-              PosterRow(
-                title: '${_name(kind)} · Tendances de la semaine',
-                posters: [
-                  for (final t in found)
-                    ('${t.versions.first.id}', _actions.trending(context, t)),
-                ],
+              SectionTheme(
+                Section.of(kind),
+                child: PosterRow(
+                  title: '${_name(kind)} · Tendances de la semaine',
+                  posters: [
+                    for (final t in found)
+                      ('${t.versions.first.id}', _actions.trending(context, t)),
+                  ],
+                ),
               ),
           for (final kind in _sections.keys)
             if (_rows[kind] case final row?)
-              PosterRow(
-                title: '${_name(kind)} · ${row.category}',
-                posters: [
-                  for (final t in row.titles)
-                    ('${t.id}', _actions.poster(context, t)),
-                ],
+              SectionTheme(
+                Section.of(kind),
+                child: PosterRow(
+                  title: '${_name(kind)} · ${row.category}',
+                  posters: [
+                    for (final t in row.titles)
+                      ('${t.id}', _actions.poster(context, t)),
+                  ],
+                ),
               ),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
