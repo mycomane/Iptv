@@ -106,14 +106,14 @@ class _SyncScreenState extends State<SyncScreen> {
       'Ma liste et tes reprises de films et de séries peuvent suivre d’un '
       'appareil à l’autre. Ton abonnement reste sur chaque appareil.',
     ),
-    const Text('Premier appareil ?'),
+    const Text('Premier appareil ?'),
     FilledButton(
       key: const ValueKey('créer'),
       autofocus: !touchOnly,
       onPressed: _busy ? null : () => _do(widget.sync.create),
       child: Text(_busy ? 'Un instant…' : 'Créer un code'),
     ),
-    const Text('Un autre appareil montre déjà un code ?'),
+    const Text('Un autre appareil montre déjà un code ?'),
     TextField(
       controller: _code,
       enabled: !_busy,
@@ -137,7 +137,7 @@ class _SyncScreenState extends State<SyncScreen> {
   List<Widget> _on(ThemeData theme, String code) => [
     Text(
       'Sur l’autre appareil, ouvre cet écran et entre ce code. '
-      'Garde-le pour toi : il donne accès à Ma liste.',
+      'Garde-le pour toi : il donne accès à Ma liste.',
     ),
     FittedBox(
       fit: BoxFit.scaleDown,

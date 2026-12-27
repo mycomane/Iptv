@@ -280,6 +280,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) => Scaffold(
     body: RowScreen(
       child: SafeArea(
+        // Les rangées glissent jusqu'au bord, sous la barre de l'iPhone.
+        bottom: false,
         child: ListenableBuilder(
           listenable: _sync,
           builder: (context, _) => Column(
@@ -437,7 +439,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _content() {
     final texts = Theme.of(context).textTheme;
     return SingleChildScrollView(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: EdgeInsets.only(
+        bottom: 16 + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
