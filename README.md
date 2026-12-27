@@ -1,4 +1,4 @@
-# Lecteur IPTV personnel
+# Trivue (nom de travail)
 
 Lecteur Xtream Codes en Flutter, avec mpv (media_kit), pour iPhone et Android TV.
 L'appli est livrée vide : aucun fournisseur, aucune liste.

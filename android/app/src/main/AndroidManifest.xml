@@ -7,7 +7,7 @@
     <uses-feature android:name="android.software.leanback" android:required="false"/>
     <!-- Pas de copie infonuagique : les identifiants restent sur l'appareil. -->
     <application
-        android:label="Lecteur"
+        android:label="Trivue"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:banner="@drawable/banner"

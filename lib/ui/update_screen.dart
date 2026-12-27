@@ -100,7 +100,7 @@ class _UpdateScreenState extends State<UpdateScreen> {
                 else if (_done)
                   const Text(
                     'Prête. La première fois, Android demande d’autoriser '
-                    '« Lecteur » à installer des applis : active-le, puis '
+                    '« Trivue » à installer des applis : active-le, puis '
                     'reviens ici.',
                   )
                 else ...[

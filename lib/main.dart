@@ -89,7 +89,7 @@ class _IptvAppState extends State<IptvApp> {
   Widget build(BuildContext context) {
     final profile = _profile;
     return MaterialApp(
-      title: 'Lecteur',
+      title: 'Trivue',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
