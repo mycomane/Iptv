@@ -1,9 +1,9 @@
 {
-  "version": "0.9.3",
-  "commit": "a9d1e6daf83d589147045bd3602eccf7cbcd72cf",
-  "sha256": "18caa61d2253372d47b4e6393f173da530e8f1b7f11111af5e753abb51186f1a",
+  "version": "0.10.0",
+  "commit": "30347f002dc89bfe3b30dce7c6b2f1ab171393f3",
+  "sha256": "8f7c9a82442b27ee8424862d64663cc5903af2eaf3fbee733f223bbd9df41882",
   "files": {
-    "arm64-v8a": "c63443605afa71f67b86256c5fcbd51cfdfd1fc0d2eb848538c79abccf0469d8"
+    "arm64-v8a": "f242e391dcc8441fe1c1a6d8c600ee5bb229f790fd7e74f3055230ea3c7474f0"
   },
-  "notes": "Nouvelle icône et nouvelle bannière."
+  "notes": "Nouvelles fiches illustrées pour les films et les séries. L’appli s’appelle maintenant Trivue."
 }
