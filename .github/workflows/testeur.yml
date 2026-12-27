@@ -1,0 +1,28 @@
+# Crée le groupe de test interne de TestFlight (tool/testeur_apple.py).
+name: Testeur
+
+on:
+  push:
+    branches: [claude/brave-lovelace-fzqh3q]
+    paths: [tool/testeur_apple.py, .github/workflows/testeur.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  groupe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Créer le groupe et ajouter le titulaire
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/cle.p8"' EXIT
+          pip install -q "pyjwt[crypto]"
+          tool/cle_apple.sh "$RUNNER_TEMP/cle.p8"
+          python3 tool/testeur_apple.py "$RUNNER_TEMP/cle.p8"
