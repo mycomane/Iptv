@@ -1,9 +1,9 @@
 {
-  "version": "0.11.0",
-  "commit": "8125a3cd6d9f4f203eef1d718e75fcb53d5dd37c",
-  "sha256": "3ea58d7c5d2e031631e79c0730d0a50a8487504fde09faec73583cbc921f5944",
+  "version": "0.11.1",
+  "commit": "b19f6f899424dfd0fa884e690e0cc84a8d68ca1c",
+  "sha256": "367be2dee95aaec2f58d91d002f3959795fed9ac97a399cc0df398204e846bbd",
   "files": {
-    "arm64-v8a": "1245454105573aa0aa2771c9e1afdaaa406f95854bf4ce2d875cbb6418aa85a2"
+    "arm64-v8a": "69fb6551b649f68883390706e554044fd11ae14b0138b3f968947d2c630ba1fe"
   },
-  "notes": "Boutons du lecteur plus petits, avec des pictogrammes. Ma liste, pour garder des films et des séries."
+  "notes": "Un bouton « Ma liste » dans le lecteur, pendant un film ou un épisode."
 }
