@@ -57,11 +57,18 @@ class _TitlePageState extends State<TitlePage> {
   List<AvailableTrend> _similar = const [];
   bool _asked = false;
   bool _wholePlot = false;
+  final _scroll = ScrollController();
 
   @override
   void initState() {
     super.initState();
     _askOnce();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
   }
 
   @override
@@ -105,6 +112,7 @@ class _TitlePageState extends State<TitlePage> {
         children: [
           RowScreen(
             child: SingleChildScrollView(
+              controller: _scroll,
               padding: EdgeInsets.only(
                 bottom: 32 + MediaQuery.paddingOf(context).bottom,
               ),
@@ -132,24 +140,59 @@ class _TitlePageState extends State<TitlePage> {
               ),
             ),
           ),
-          if (touchOnly)
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(10),
-                child: Material(
-                  color: Colors.black45,
-                  shape: const CircleBorder(),
-                  child: BackButton(
-                    color: Colors.white,
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ),
-              ),
-            ),
+          if (touchOnly) _topBar(size),
         ],
       ),
     );
   }
+
+  /// iPhone : la flèche seule sur l'image, puis une barre avec le titre quand le
+  /// texte arrive en haut.
+  Widget _topBar(Size size) => ListenableBuilder(
+    listenable: _scroll,
+    builder: (context, back) {
+      final offset = _scroll.hasClients ? _scroll.offset : 0.0;
+      final shown = ((offset - size.height * 0.3) / 80).clamp(0.0, 1.0);
+      final ThemeData(colorScheme: colors, textTheme: texts) = Theme.of(
+        context,
+      );
+      return ColoredBox(
+        color: colors.surface.withValues(alpha: shown),
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Row(
+              children: [
+                back!,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ExcludeSemantics(
+                    child: Text(
+                      _sheet?.name ?? shortName(widget.title.name),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: texts.titleLarge?.copyWith(
+                        color: colors.onSurface.withValues(alpha: shown),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+    child: Material(
+      color: Colors.black45,
+      shape: const CircleBorder(),
+      child: BackButton(
+        color: Colors.white,
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+    ),
+  );
 
   /// Télé : le texte à gauche, l'image derrière, à droite.
   Widget _wideHead(Size size) {
