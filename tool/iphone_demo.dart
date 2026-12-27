@@ -44,7 +44,7 @@ const _walk = [
   ('affiches3', '<'),
   ('films2', '<'),
   ('accueil3', 'Séries'),
-  ('series', 'Catégorie 10'),
+  ('series', 'Catégorie 20'),
   ('affiches4', 'numéro 55'),
   ('serie', '+'),
   ('serie-milieu', '+'),
