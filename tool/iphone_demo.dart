@@ -1,6 +1,7 @@
 // L'appli branchée au faux serveur, qui se promène toute seule. Sert à voir les
 // écrans dans un iPhone simulé, sans vrai compte.
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:iptv/catalog/catalog.dart';
@@ -12,9 +13,28 @@ import 'package:iptv/xtream/models.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 
-/// Texte à toucher, ou `<` pour revenir.
-const _walk = ['Chaînes', 'Sports', 'Test Sports', '<', '<', '<', 'Films'];
-const _pause = Duration(seconds: 12);
+/// Une photo, puis le geste suivant : un texte à toucher, `<` pour revenir ou
+/// `.` pour montrer les boutons du lecteur en touchant l'image.
+const _walk = [
+  ('accueil', 'Chaînes'),
+  ('chaines', 'Sports'),
+  ('sports', 'CA: Test Sports HD'),
+  ('direct', '.'),
+  ('direct-boutons', 'Détails'),
+  ('direct-details', '<'),
+  ('retour', '<'),
+  ('retour2', '<'),
+  ('accueil2', 'Films'),
+  ('films', 'Catégorie 10'),
+  ('affiches', 'numéro'),
+  ('fiche', 'Lire'),
+  ('film', '.'),
+  ('film-boutons', '<'),
+];
+
+/// Le simulateur partage les fichiers du Mac : on dépose ici le nom de la photo
+/// à prendre, et le script l'efface quand elle est prise.
+final _request = File('/tmp/iphone_demo');
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,26 +56,36 @@ void main() {
 }
 
 Future<void> _run() async {
-  for (final step in _walk) {
-    await Future<void>.delayed(_pause);
-    debugPrint('DEMO $step');
+  await Future<void>.delayed(const Duration(seconds: 8));
+  for (final (photo, step) in _walk) {
+    await Future<void>.delayed(const Duration(seconds: 4));
+    _request.writeAsStringSync(photo);
+    while (_request.existsSync()) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
     if (step == '<') {
-      final route = _find((w) => w is Scaffold);
-      if (route != null) await Navigator.of(route).maybePop();
+      final screen = _find((w) => w is Scaffold);
+      if (screen != null) await Navigator.of(screen).maybePop();
       continue;
     }
-    final target = _find((w) => w is Text && (w.data ?? '').contains(step));
+    if (step == '.') {
+      if (_find((w) => w is Text && w.data == 'Pause') != null) continue;
+      final view = WidgetsBinding.instance.platformDispatcher.views.first;
+      _tap((view.physicalSize / view.devicePixelRatio).center(Offset.zero));
+      continue;
+    }
+    final target =
+        _find((w) => w is Text && w.data == step) ??
+        _find((w) => w is Text && (w.data ?? '').contains(step));
     final box = target?.renderObject;
-    if (box is! RenderBox) {
-      debugPrint('DEMO introuvable : $step');
-      continue;
-    }
-    final at = box.localToGlobal(box.size.center(Offset.zero));
-    GestureBinding.instance
-      ..handlePointerEvent(PointerDownEvent(pointer: 9, position: at))
-      ..handlePointerEvent(PointerUpEvent(pointer: 9, position: at));
+    if (box is RenderBox) _tap(box.localToGlobal(box.size.center(Offset.zero)));
   }
+  _request.writeAsStringSync('fin');
 }
+
+void _tap(Offset at) => GestureBinding.instance
+  ..handlePointerEvent(PointerDownEvent(pointer: 9, position: at))
+  ..handlePointerEvent(PointerUpEvent(pointer: 9, position: at));
 
 /// Le dernier en date : l'écran du dessus.
 Element? _find(bool Function(Widget) wanted) {

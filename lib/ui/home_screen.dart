@@ -446,10 +446,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             )
           else if (_favorites.ready)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(24, 16, 24, 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
               child: Text(
-                'Aucun favori. Ouvre « Chaînes », puis maintiens OK sur une '
+                'Aucun favori. Ouvre « Chaînes », puis '
+                '${touchOnly ? 'garde le doigt' : 'maintiens OK'} sur une '
                 'chaîne pour l’ajouter ici.',
               ),
             ),

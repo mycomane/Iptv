@@ -45,13 +45,14 @@ jobs:
           ffmpeg -v error -f lavfi -i testsrc=size=1280x720:rate=30 -f lavfi -i sine=440 -t 60 \
             -c:v libx264 -preset veryfast -pix_fmt yuv420p -g 60 -b:v 2M -maxrate 2M -bufsize 2M \
             -c:a aac -f mpegts essai.ts
+          ffmpeg -v error -i essai.ts -c copy -bsf:a aac_adtstoasc essai.mkv
       - name: Compiler pour le simulateur
         run: flutter build ios --simulator --debug -t tool/iphone_demo.dart
       - name: Photographier les écrans
         run: |
           mkdir -p ecrans
           rate=$(( $(stat -f %z essai.ts) / 60 ))
-          dart run tool/fake_xtream_server.dart essai.ts "$rate" 9300 40 > serveur.log 2>&1 &
+          dart run tool/fake_xtream_server.dart essai.ts "$rate" 9300 40 essai.mkv 20 > serveur.log 2>&1 &
           id=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
           phones = [d for v in json.load(sys.stdin)["devices"].values() for d in v if d["name"].startswith("iPhone")]
@@ -60,11 +61,18 @@ jobs:
           xcrun simctl bootstatus "$id" -b > /dev/null
           xcrun simctl install "$id" build/ios/iphonesimulator/Runner.app
           xcrun simctl launch --console-pty "$id" com.mycomane.iptv > appli.log 2>&1 &
-          for i in $(seq -w 1 18); do
-            sleep 6
-            xcrun simctl io "$id" screenshot "ecrans/$i.png" > /dev/null 2>&1
+          n=10
+          for i in $(seq 600); do
+            sleep 0.5
+            [ -f /tmp/iphone_demo ] || continue
+            photo=$(cat /tmp/iphone_demo)
+            [ "$photo" = fin ] && exit 0
+            [ -n "$photo" ] || continue
+            xcrun simctl io "$id" screenshot "ecrans/$n-$photo.png" > /dev/null 2>&1
+            rm /tmp/iphone_demo
+            n=$((n + 1))
           done
-          tail -60 appli.log; tail -5 serveur.log
+          tail -60 appli.log; tail -5 serveur.log; exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:

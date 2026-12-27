@@ -13,6 +13,7 @@ import 'channel_tile.dart';
 import 'focus_tile.dart';
 import 'pressable.dart';
 import 'search_screen.dart';
+import 'touch.dart';
 
 /// Les favoris en rangée, dans l'ordre choisi. Un clic joue la chaîne; un appui
 /// long ouvre le menu pour la déplacer ou la retirer.
@@ -76,7 +77,10 @@ class FavoritesRow extends StatelessWidget {
       final now = switch (favorite.state) {
         FavoriteState.ready => nowPlaying.of(favorite.channel.streamId),
         FavoriteState.waiting => 'En attente de la liste…',
-        FavoriteState.lost => 'Introuvable. OK pour choisir.',
+        FavoriteState.lost =>
+          touchOnly
+              ? 'Introuvable. Touche pour choisir.'
+              : 'Introuvable. OK pour choisir.',
       };
       return Container(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
