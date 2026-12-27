@@ -172,11 +172,11 @@ class _PlayerScreenState extends State<PlayerScreen>
       actions: [
         (
           icon: widget.favorites.contains(widget.channel)
-              ? Icons.star
-              : Icons.star_border,
+              ? Icons.check
+              : Icons.add,
           label: widget.favorites.contains(widget.channel)
-              ? 'Retirer des favoris'
-              : 'Ajouter aux favoris',
+              ? 'Retirer de Ma liste'
+              : 'Ajouter à Ma liste',
           onPressed: () => unawaited(widget.favorites.toggle(widget.channel)),
         ),
         if (_versions.length > 1)

@@ -423,10 +423,10 @@ void main() {
     await press(tester, LogicalKeyboardKey.arrowRight);
     expect(_focusedText(tester), 'Sports A');
     await hold(LogicalKeyboardKey.select);
-    expect(find.text('Sports A ajoutée aux favoris.'), findsOneWidget);
+    expect(find.text('Sports A ajoutée à Ma liste.'), findsOneWidget);
     await press(tester, LogicalKeyboardKey.arrowDown);
     await hold(LogicalKeyboardKey.select);
-    expect(find.byIcon(Icons.star), findsNWidgets(2));
+    expect(find.byIcon(Icons.check), findsNWidgets(2));
 
     await open();
     expect(find.text('Sports B'), findsOneWidget);
@@ -461,7 +461,7 @@ void main() {
 
     await hold(LogicalKeyboardKey.select);
     await press(tester, LogicalKeyboardKey.arrowDown);
-    expect(_focusedText(tester), 'Retirer des favoris');
+    expect(_focusedText(tester), 'Retirer de Ma liste');
     await press(tester, LogicalKeyboardKey.select);
     expect(find.text('Sports B'), findsNothing);
   });

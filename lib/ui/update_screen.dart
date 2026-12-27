@@ -87,7 +87,7 @@ class _UpdateScreenState extends State<UpdateScreen> {
                 Text(
                   [
                     if (widget.release.notes.isNotEmpty) widget.release.notes,
-                    'Tu as la $appVersion. Tes favoris et tes reprises restent.',
+                    'Tu as la $appVersion. Ta liste et tes reprises restent.',
                   ].join('\n'),
                 ),
                 if (error != null)

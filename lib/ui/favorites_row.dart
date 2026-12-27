@@ -46,7 +46,7 @@ class FavoritesRow extends StatelessWidget {
         gap: 12,
         padding: padding,
         nameOf: (i) => items[i].channel.name,
-        removeLabel: 'Retirer des favoris',
+        removeLabel: 'Retirer de Ma liste',
         card: (i, actions) => _card(context, items[i], i, actions),
         onMove: (from, to) => favorites.move(items[from], to),
         onRemove: (i) => favorites.remove(items[i]),

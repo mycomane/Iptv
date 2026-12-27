@@ -428,7 +428,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             SectionTheme(
               Section.live,
               child: LabeledRow(
-                title: 'Favoris',
+                title: 'Ma liste · Chaînes',
                 height: FavoritesRow.height,
                 child: FavoritesRow(
                   favorites: _favorites,
@@ -443,7 +443,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
               child: Text(
-                'Aucun favori. Ouvre « Chaînes », puis '
+                'Ma liste est vide. Ouvre « Chaînes », puis '
                 '${touchOnly ? 'garde le doigt' : 'maintiens OK'} sur une '
                 'chaîne pour l’ajouter ici.',
               ),

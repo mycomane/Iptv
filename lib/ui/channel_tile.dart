@@ -61,7 +61,7 @@ class ChannelTile extends StatelessWidget {
       final action = await cardMenu(
         context,
         title: channel.name,
-        removeLabel: 'Retirer des favoris',
+        removeLabel: 'Retirer de Ma liste',
       );
       if (action != CardAction.remove) return;
     }
@@ -72,8 +72,8 @@ class ChannelTile extends StatelessWidget {
         SnackBar(
           content: Text(
             added
-                ? '${channel.name} ajoutée aux favoris.'
-                : '${channel.name} retirée des favoris.',
+                ? '${channel.name} ajoutée à Ma liste.'
+                : '${channel.name} retirée de Ma liste.',
           ),
         ),
       );
@@ -87,7 +87,7 @@ class ChannelTile extends StatelessWidget {
       subtitle: category,
       autofocus: autofocus,
       leading: ChannelLogo(channel.logo),
-      trailing: favorites.contains(channel) ? const Icon(Icons.star) : null,
+      trailing: favorites.contains(channel) ? const Icon(Icons.check) : null,
       onPressed:
           onPicked ??
           () => playChannel(context, channel, client, catalog, favorites),
