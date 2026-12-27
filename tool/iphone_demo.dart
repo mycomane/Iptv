@@ -13,8 +13,8 @@ import 'package:iptv/xtream/models.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 
-/// Une photo, puis le geste suivant : un texte à toucher, `<` pour revenir ou
-/// `.` pour montrer les boutons du lecteur en touchant l'image.
+/// Une photo, puis le geste suivant : un texte à toucher, `<` pour revenir, `.`
+/// pour montrer les boutons du lecteur en touchant l'image, ou rien.
 const _walk = [
   ('accueil', 'Chaînes'),
   ('chaines', 'Sports'),
@@ -29,7 +29,14 @@ const _walk = [
   ('affiches', 'numéro 55'),
   ('fiche', 'Lire'),
   ('film', '.'),
-  ('film-boutons', '<'),
+  ('film-boutons', ''),
+  ('film-attente', '<'),
+  ('fiche2', '<'),
+  ('affiches2', 'numéro 50'),
+  ('fiche3', 'Lire'),
+  ('film2', ''),
+  ('film2-attente', '<'),
+  ('fiche4', '<'),
 ];
 
 /// Le simulateur partage les fichiers du Mac : on dépose ici le nom de la photo
@@ -58,12 +65,18 @@ void main() {
 Future<void> _run() async {
   await Future<void>.delayed(const Duration(seconds: 8));
   for (final (photo, step) in _walk) {
-    final buttons = photo.endsWith('-boutons');
-    await Future<void>.delayed(Duration(seconds: buttons ? 1 : 4));
+    final wait = switch (photo.split('-').last) {
+      'boutons' => 1,
+      // La rotation est-elle seulement lente ?
+      'attente' => 15,
+      _ => 4,
+    };
+    await Future<void>.delayed(Duration(seconds: wait));
     _request.writeAsStringSync(photo);
     while (_request.existsSync()) {
       await Future<void>.delayed(const Duration(milliseconds: 200));
     }
+    if (step.isEmpty) continue;
     if (step == '<') {
       final screen = _find((w) => w is Scaffold);
       if (screen != null) await Navigator.of(screen).maybePop();
