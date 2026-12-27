@@ -1,9 +1,9 @@
 {
-  "version": "0.12.0",
-  "commit": "07fec634621b96b931bde5691b2363553af82f8a",
-  "sha256": "5ffb6a042c75aa6cc9201091491b00d27293b84412713ffde26e791d48782729",
+  "version": "0.13.0",
+  "commit": "803a4bd30cfea80938e7248190f9c97f25b53074",
+  "sha256": "81c435f8a6e04e1bcdedbf6bc781589a7744896ad2d3568d78d9ae9cdb3ba2a1",
   "files": {
-    "arm64-v8a": "7714b162e14e12f08f91e46d76a62b89705b44917c666b234eab21b7efce8260"
+    "arm64-v8a": "307775b753f4d917d2020c2a17d515df5a7c76e7aed79c5db197c0872ec6705c"
   },
-  "notes": "Déplace tes favoris dans l’ordre que tu veux, et un menu demande avant de les retirer."
+  "notes": "Les couleurs du logo : bleu pour les chaînes, violet pour les séries, corail pour les films."
 }
