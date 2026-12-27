@@ -1,9 +1,9 @@
 {
-  "version": "0.10.0",
-  "commit": "30347f002dc89bfe3b30dce7c6b2f1ab171393f3",
-  "sha256": "8f7c9a82442b27ee8424862d64663cc5903af2eaf3fbee733f223bbd9df41882",
+  "version": "0.11.0",
+  "commit": "8125a3cd6d9f4f203eef1d718e75fcb53d5dd37c",
+  "sha256": "3ea58d7c5d2e031631e79c0730d0a50a8487504fde09faec73583cbc921f5944",
   "files": {
-    "arm64-v8a": "f242e391dcc8441fe1c1a6d8c600ee5bb229f790fd7e74f3055230ea3c7474f0"
+    "arm64-v8a": "1245454105573aa0aa2771c9e1afdaaa406f95854bf4ce2d875cbb6418aa85a2"
   },
-  "notes": "Nouvelles fiches illustrées pour les films et les séries. L’appli s’appelle maintenant Trivue."
+  "notes": "Boutons du lecteur plus petits, avec des pictogrammes. Ma liste, pour garder des films et des séries."
 }
