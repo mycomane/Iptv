@@ -12,6 +12,7 @@ import '../favorites/now_playing.dart';
 import '../hockey/hockey.dart';
 import '../playback/journal.dart';
 import '../trends/trends.dart';
+import '../update/updates.dart';
 import '../version.dart';
 import '../vod/models.dart';
 import '../vod/vod_catalog.dart';
@@ -19,6 +20,7 @@ import '../vod/vod_sync.dart';
 import '../vod/watching.dart';
 import '../xtream/client.dart';
 import 'favorites_row.dart';
+import 'focus_tile.dart';
 import 'hockey_card.dart';
 import 'journal_screen.dart';
 import 'live_screen.dart';
@@ -27,6 +29,7 @@ import 'poster_grid.dart';
 import 'search_screen.dart';
 import 'title_actions.dart';
 import 'trends_screen.dart';
+import 'update_screen.dart';
 import 'vod_screen.dart';
 
 typedef _TitleRow = ({String category, List<VodTitle> titles});
@@ -42,6 +45,7 @@ class HomeScreen extends StatefulWidget {
     required this.onEditProfile,
     this.createHockey = Hockey.new,
     this.createTrends = Trends.new,
+    this.createUpdates = Updates.new,
   });
 
   final XtreamClient client;
@@ -50,6 +54,7 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback onEditProfile;
   final Hockey Function() createHockey;
   final Trends Function() createTrends;
+  final Updates Function() createUpdates;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -67,6 +72,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late final _sync = CatalogSync(widget.catalog, widget.client, _favorites);
   late final _hockey = widget.createHockey();
   late final _trends = widget.createTrends();
+  late final _updates = widget.createUpdates();
   late final _nowPlaying = NowPlaying(widget.client);
   late final _watching = Watching(
     widget.library,
@@ -113,12 +119,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
     });
     unawaited(_trends.refreshIfOld());
+    _updates.addListener(() => setState(() {}));
+    unawaited(_updates.checkIfOld());
     _minute = Timer.periodic(const Duration(minutes: 1), (_) {
       if (!_visible) return;
       // L'heure avance : émission en cours, match qui approche.
       setState(() {});
       unawaited(_hockey.refreshIfOld());
       unawaited(_trends.refreshIfOld());
+      unawaited(_updates.checkIfOld());
       _loadGuide();
     });
     unawaited(_sync.refreshIfOld());
@@ -138,6 +147,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _nowPlaying.dispose();
     _hockey.dispose();
     _trends.dispose();
+    _updates.dispose();
     _favorites.dispose();
     widget.client.close();
     super.dispose();
@@ -240,6 +250,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _bar(),
+              // Même sans liste : c'est peut-être ce que la mise à jour corrige.
+              if (_updates.available case final release?)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: FocusTile(
+                      label: 'Mise à jour ${release.version}',
+                      subtitle: release.notes,
+                      leading: const Icon(Icons.system_update, size: 32),
+                      onPressed: () => _push(
+                        UpdateScreen(updates: _updates, release: release),
+                      ),
+                    ),
+                  ),
+                ),
               Expanded(
                 child: _sync.hasCatalog
                     ? _content()

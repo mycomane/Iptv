@@ -14,6 +14,7 @@ import 'package:iptv/main.dart';
 import 'package:iptv/profile/profile_store.dart';
 import 'package:iptv/trends/trends.dart';
 import 'package:iptv/ui/movie_screen.dart';
+import 'package:iptv/update/updates.dart';
 import 'package:iptv/ui/home_screen.dart';
 import 'package:iptv/version.dart';
 import 'package:iptv/vod/models.dart';
@@ -497,6 +498,40 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
   });
 
+  testWidgets('mise à jour offerte même sans liste', (tester) async {
+    tvScreen(tester);
+    await tester.runAsync(catalog.clear);
+    await tester.pumpWidget(
+      IptvApp(
+        store: _MemoryStore(),
+        catalog: catalog,
+        library: library,
+        initialProfile: profile,
+        createClient: _FailingClient.new,
+        createUpdates: () => Updates(
+          supported: true,
+          folder: () async => throw const FileSystemException(),
+          httpClient: MockClient(
+            (_) async => http.Response(
+              '{"version": "99.0.0", "commit": "${'c' * 40}", "sha256": "x",'
+              '"notes": "Du neuf"}',
+              200,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Réessayer'), findsOneWidget);
+    await tester.tap(find.text('Mise à jour 99.0.0'));
+    await tester.pumpAndSettle();
+    expect(find.text('Version 99.0.0'), findsOneWidget);
+    expect(find.text('Pas assez de place sur cet appareil.'), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    await press(tester, LogicalKeyboardKey.select);
+    expect(find.byType(HomeScreen), findsOneWidget);
+  });
+
   testWidgets('tendances : la clé, la rangée, le choix de la version', (
     tester,
   ) async {
@@ -556,6 +591,14 @@ void main() {
     await press(tester, LogicalKeyboardKey.select);
     expect(find.byType(MovieScreen), findsOneWidget);
   });
+}
+
+class _FailingClient extends _FakeClient {
+  _FailingClient(super.profile);
+
+  @override
+  Future<List<LiveCategory>> liveCategories() async =>
+      throw const XtreamException('Serveur injoignable.');
 }
 
 class _MemoryTrendsKey implements TrendsKey {

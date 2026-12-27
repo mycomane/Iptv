@@ -20,6 +20,7 @@ L'appli est livrée vide : aucun fournisseur, aucune liste.
       un clic
 - [x] **Étape 8 : tendances** — films et séries populaires cette semaine, seulement
       ceux que le fournisseur offre
+- [x] **Étape 9 : mises à jour** — la télé télécharge et installe la nouvelle version
 - [ ] Ensuite : synchro de la reprise
 
 ## Comment la réserve fonctionne
@@ -79,6 +80,13 @@ de l'usager. Elle survit donc à un changement de fournisseur.
 `HomeScreen` se dessine à partir de la copie locale. Les rangées de séries et de
 films montrent la dernière catégorie ouverte dans chaque section. `NowPlaying`
 demande le guide des favoris un à la fois, et jamais pendant la lecture.
+
+## Les mises à jour
+
+La télé lit `version.json` sur la branche `tv`, télécharge l'APK du commit
+indiqué, vérifie son empreinte SHA-256, puis ouvre l'installateur d'Android.
+Pour publier : `tool/publish_tv.sh <apk> "<nouveautés>"`. La branche doit rester
+lisible sans compte. L'APK doit porter la même signature que l'installé.
 
 ## Les tendances
 
