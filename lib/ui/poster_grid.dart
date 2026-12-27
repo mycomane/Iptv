@@ -175,6 +175,8 @@ class PosterImage extends StatelessWidget {
         fit: BoxFit.cover,
         // Les affiches d'origine sont énormes, et la mémoire va à la réserve.
         cacheHeight: 360,
+        // Une affiche lente à venir ne laisse pas un trou.
+        frameBuilder: (_, child, frame, _) => frame == null ? missing : child,
         errorBuilder: (_, _, _) => missing,
       ),
       null => missing,

@@ -53,6 +53,9 @@ class TitlePage extends StatefulWidget {
 class _TitlePageState extends State<TitlePage> {
   static const _maxSimilar = 20;
 
+  /// Plus court, ce n'est pas la durée d'un film.
+  static const _shortest = Duration(minutes: 10);
+
   TitleSheet? _sheet;
   List<AvailableTrend> _similar = const [];
   bool _asked = false;
@@ -311,7 +314,13 @@ class _TitlePageState extends State<TitlePage> {
     final logo = sheet?.logo;
     final plot = sheet?.plot ?? info?.plot;
     final score = sheet?.score ?? info?.score;
-    final duration = info?.duration ?? sheet?.duration;
+    // Certains fournisseurs écrivent des minutes là où l'on attend des secondes.
+    final duration =
+        sheet?.duration ??
+        switch (info?.duration) {
+          final own? when own >= _shortest => own,
+          _ => null,
+        };
     final seasons = widget.seasons;
     final genres = sheet?.genres ?? const [];
     final facts = [

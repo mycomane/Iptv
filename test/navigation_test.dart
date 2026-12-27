@@ -94,6 +94,10 @@ class _FakeClient extends XtreamClient {
   ];
 
   @override
+  Future<TitleInfo> movieInfo(int id) async =>
+      const TitleInfo(duration: Duration(seconds: 172));
+
+  @override
   Future<Object?> seriesSheet(int id) async => {
     'episodes': {
       for (final season in ['1', '2'])
@@ -651,6 +655,8 @@ void main() {
     await press(tester, LogicalKeyboardKey.arrowDown);
     await press(tester, LogicalKeyboardKey.select);
     expect(find.byType(MovieScreen), findsOneWidget);
+    // 172 « secondes » : le fournisseur voulait dire des minutes.
+    expect(find.textContaining('2 min'), findsNothing);
   });
 }
 

@@ -115,7 +115,7 @@ class _EpisodeRowState extends State<EpisodeRow> {
     final progress = widget.progress[VodItem(widget.series, episode).key];
     final finished = progress?.finished ?? false;
     final started = progress != null && progress.resumeAt > Duration.zero;
-    final duration = episode.duration ?? sheet?.duration;
+    final duration = sheet?.duration ?? episode.duration;
     final name = sheet?.name ?? episode.title ?? 'Épisode';
     final plot = sheet?.plot ?? episode.plot;
     final state = started
