@@ -25,6 +25,24 @@ class FakeCloud {
       <String, ({List<int> seq, Map<String, List<Object>> notes})>{};
   final seen = StringBuffer();
   bool down = false;
+
+  /// Carnets ouverts sur le vrai serveur, à effacer après l'essai.
+  final tokens = <String>{};
+
+  Future<void> clean() async {
+    for (final token in tokens) {
+      final answer = await http.post(
+        Uri.parse('$real/rest/v1/rpc/trivue_effacer'),
+        headers: {
+          'apikey': Platform.environment['SYNC_TEST_KEY'] ?? '',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({'p_token': token}),
+      );
+      expect(answer.statusCode, 204);
+    }
+  }
+
   static final real = Platform.environment['SYNC_TEST_URL'];
 
   SyncServer connect() => SyncServer(
@@ -32,6 +50,7 @@ class FakeCloud {
       if (down) throw const SocketException('coupé');
       seen.writeln(request.body);
       if (real case final url?) {
+        tokens.add((jsonDecode(request.body) as Map)['p_token'] as String);
         return http.post(
           Uri.parse('$url${request.url.path}'),
           headers: {
@@ -173,6 +192,7 @@ void main() {
     phone = Device(cloud);
   });
   tearDown(() async {
+    await cloud.clean();
     await tv.close();
     await phone.close();
   });
