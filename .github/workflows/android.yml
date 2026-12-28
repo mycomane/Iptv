@@ -4,6 +4,10 @@ name: Android
 
 on:
   workflow_dispatch:
+    inputs:
+      api:
+        description: Version d'Android (30 pour l'ancien écran d'ouverture)
+        default: '34'
   push:
     branches: [claude/brave-lovelace-fzqh3q]
     paths: [lib/**, android/**, pubspec.*, tool/iphone_demo.dart, .github/workflows/android.yml]
@@ -12,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android
+  group: android-${{ inputs.api || 34 }}
   cancel-in-progress: true
 
 env:
@@ -33,7 +37,7 @@ jobs:
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           bin="$ANDROID_HOME/cmdline-tools/latest/bin"
-          image='system-images;android-34;google_apis;x86_64'
+          image='system-images;android-${{ inputs.api || 34 }};google_apis;x86_64'
           yes 2> /dev/null | "$bin/sdkmanager" --install "$image" emulator platform-tools > /dev/null
           echo no | "$bin/avdmanager" create avd -n essai -k "$image" -d pixel_6
           nohup "$ANDROID_HOME/emulator/emulator" -avd essai -no-window -no-audio -no-boot-anim \
