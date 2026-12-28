@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import '../cast/ts_segmenter.dart';
 import 'relay.dart';
 import 'ts_splicer.dart';
 
@@ -13,7 +14,8 @@ import 'ts_splicer.dart';
 /// il garde sa réserve et la lecture se poursuit. Le relais ferme toujours
 /// l'ancienne connexion avant d'en ouvrir une autre.
 class LiveRelay implements Relay {
-  LiveRelay._(this._server, this._source, this.onStatus);
+  LiveRelay._(this._server, this._source, this.onStatus, bool replays)
+    : _history = replays ? TsSegmenter(minSeconds: 0) : null;
 
   static const _connectTimeout = Duration(seconds: 8);
   static const _silenceTimeout = Duration(seconds: 10);
@@ -47,6 +49,19 @@ class LiveRelay implements Relay {
   final _playerArrived = Completer<void>();
   TsSplicer _splicer = TsSplicer();
 
+  /// Ce que mpv a reçu sans l'avoir encore joué. Changer sa façon de dessiner
+  /// lui fait jeter sa réserve d'images : on la lui redonne d'ici.
+  final TsSegmenter? _history;
+  final _kept = <TsSegment>[];
+
+  /// Durée jouée avant le premier morceau gardé.
+  double _keptFrom = 0;
+
+  /// Où mpv a commencé, sur la même échelle.
+  double _base = 0;
+  double _lastPlayed = 0;
+  bool _replaying = false;
+
   @override
   int receivedBytes = 0;
 
@@ -67,9 +82,10 @@ class LiveRelay implements Relay {
   static Future<LiveRelay> start(
     Uri source, {
     void Function(RelayStatus status, int? httpCode) onStatus = _ignore,
+    bool replays = false,
   }) async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    final relay = LiveRelay._(server, source, onStatus);
+    final relay = LiveRelay._(server, source, onStatus, replays);
     server.listen((request) => unawaited(relay._serve(request)));
     return relay;
   }
@@ -79,6 +95,29 @@ class LiveRelay implements Relay {
     _ahead = [];
     _maxAhead = maxBytes;
     _startPump();
+  }
+
+  /// À dire chaque seconde : ce qui est joué n'est plus gardé.
+  void played(double position) {
+    if (_replaying) return;
+    // La position d'avant : la toute dernière peut déjà avoir sauté.
+    _trim(_base + _lastPlayed);
+    _lastPlayed = position;
+  }
+
+  void _trim(double time) {
+    while (_kept.isNotEmpty && _keptFrom + _kept.first.seconds <= time) {
+      _keptFrom += _kept.removeAt(0).seconds;
+    }
+  }
+
+  /// mpv va rouvrir le flux : il le reprendra à [position], à l'image complète
+  /// qui précède. Faux s'il n'y a rien à redonner.
+  bool replay(double position) {
+    if (_closed || _kept.isEmpty) return false;
+    _trim(_base + position);
+    _replaying = true;
+    return true;
   }
 
   @override
@@ -109,7 +148,7 @@ class LiveRelay implements Relay {
     void detach() {
       if (!identical(_player, player)) return;
       _player = null;
-      stopReceiving();
+      if (!_replaying) stopReceiving();
     }
 
     player.listen((_) {}, onError: (_) => detach(), onDone: detach);
@@ -118,6 +157,16 @@ class LiveRelay implements Relay {
       'HTTP/1.1 200 OK\r\nContent-Type: video/mp2t\r\n'
       'Connection: close\r\n\r\n',
     );
+    if (_replaying) {
+      _replaying = false;
+      _base = _keptFrom;
+      _lastPlayed = 0;
+      for (final segment in _kept) {
+        player.add(segment.bytes);
+      }
+      player.add(_history!.pending);
+      return;
+    }
     final ahead = _ahead;
     if (ahead == null) return _startPump();
     // La réception est déjà en cours : elle continue vers mpv.
@@ -134,14 +183,25 @@ class LiveRelay implements Relay {
 
   /// Attend mpv : quand sa réserve est pleine, on cesse de recevoir.
   Future<void> _deliver(Uint8List data) async {
+    if (_history case final history?) {
+      final first = _kept.isEmpty && _keptFrom == 0;
+      _kept.addAll(history.add(data));
+      if (first && _kept.isNotEmpty) _keptFrom = history.lead;
+    }
     if (_ahead case final ahead?) {
       ahead.add(data);
       _aheadBytes += data.length;
       if (_aheadBytes >= _maxAhead) await _playerArrived.future;
       return;
     }
-    _player?.add(data);
-    await _player?.flush();
+    final player = _player;
+    try {
+      player?.add(data);
+      await player?.flush();
+    } on Object {
+      // mpv rouvre le flux : la suite ira au suivant.
+      if (!_replaying && identical(player, _player)) rethrow;
+    }
   }
 
   Future<void> _pump(int generation) async {

@@ -233,6 +233,55 @@ void main() {
     await server.stop();
   }, skip: missing);
 
+  test(
+    'petite fenêtre : l’image garde sa réserve, sans rouvrir la chaîne',
+    () async {
+      final server = await _server(burst: 20, length: 90);
+      await _seconds(20);
+      final session = PlaybackSession(
+        openRelay: () => LiveRelay.start(_channel(server, 101), replays: true),
+        maxBytes: ReservePolicy.maxBytes(null),
+        showVideo: false,
+      );
+      await session.start();
+      await Future<void>.delayed(const Duration(seconds: 8));
+      final mpv = session.player.platform! as NativePlayer;
+      Future<double> position() async =>
+          double.tryParse(await mpv.getProperty('time-pos')) ?? 0;
+      expect(session.started, isTrue);
+      // Aller, puis retour en grand.
+      for (var i = 0; i < 2; i++) {
+        final before = session.stats.reserve;
+        expect(before, greaterThan(10));
+        // Ce que fait VideoOutput.swift.
+        final at = await position();
+        await mpv.setProperty('vid', 'no');
+        await mpv.setProperty('vid', '1');
+        final clock = Stopwatch()..start();
+        await session.redrawn(at);
+        while (await position() <= 0 && clock.elapsed.inSeconds < 10) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+        expect(clock.elapsedMilliseconds, lessThan(1500));
+        await Future<void>.delayed(const Duration(seconds: 6));
+        expect(session.waiting, isFalse);
+        expect(session.stats.reserve, closeTo(before, 3));
+        expect(await position(), greaterThan(4));
+        expect(
+          double.parse(await mpv.getProperty('estimated-vf-fps')),
+          closeTo(25, 1),
+        );
+      }
+      expect(session.freezes, 0);
+      expect(session.reconnections, 0);
+      expect(server.peakLive, 1);
+      expect(server.requests.where((r) => r.contains('/live/')), hasLength(1));
+      session.dispose();
+      await server.stop();
+    },
+    skip: _missingTool(),
+  );
+
   test('version refusée : on garde celle qui joue', () async {
     final server = await _server(burst: 12);
     await _seconds(12);

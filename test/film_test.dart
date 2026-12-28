@@ -150,6 +150,25 @@ void main() {
       expect(server.openLive, 0);
     });
 
+    test('petite fenêtre : le film reprend au même endroit', () async {
+      final player = FilmPlayer(output: VideoOutput.standard, showVideo: false);
+      server.fileRate = server.file!.length ~/ 120 * 6;
+      await player.open(_film(server), const Duration(seconds: 20), 50 << 20);
+      await _until(() => player.started, 20);
+      await _seconds(4);
+      final mpv = player.session!.player.platform! as NativePlayer;
+      final at = double.parse(await mpv.getProperty('time-pos'));
+      // Ce que fait VideoOutput.swift.
+      await mpv.setProperty('vid', 'no');
+      await mpv.setProperty('vid', '1');
+      player.redrawn(at);
+      await _seconds(12);
+      expect(player.freezes, 0);
+      expect(player.position.inSeconds, inInclusiveRange(at + 6, at + 13));
+      player.dispose();
+      await _seconds(1);
+    });
+
     test('connexion trop lente : un seul long arrêt, puis ça repart', () async {
       final player = FilmPlayer(output: VideoOutput.standard, showVideo: false);
       final rate = server.file!.length ~/ 120;

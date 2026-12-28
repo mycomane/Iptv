@@ -32,6 +32,10 @@ final class PictureInPicture: NSObject {
   private let lock = NSLock()
   private var target: AVSampleBufferDisplayLayer?
 
+  /// Un délai accordé par iOS : l'échange de rendu coupe le son un instant, et
+  /// iOS endort une appli muette.
+  private var grace = UIBackgroundTaskIdentifier.invalid
+
   /// Vrai quand la puce graphique est interdite ou inutile.
   var reduced: Bool { open || background }
 
@@ -137,6 +141,22 @@ final class PictureInPicture: NSObject {
     controller?.invalidatePlaybackState()
   }
 
+  /// mpv a jeté ses images d'avance en changeant de rendu. Depuis n'importe
+  /// quel fil.
+  func redrawn(_ position: String?) {
+    // Encore à l'ouverture : reprendre du début de ce qui est gardé.
+    let position = position.flatMap(Double.init) ?? 0
+    DispatchQueue.main.async {
+      self.channel?.invokeMethod("redrawn", arguments: position)
+    }
+  }
+
+  private func endGrace() {
+    guard grace != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(grace)
+    grace = .invalid
+  }
+
   /// Depuis n'importe quel fil.
   func show(_ pixels: CVPixelBuffer) {
     lock.lock()
@@ -166,6 +186,13 @@ final class PictureInPicture: NSObject {
 
   @objc private func didEnterBackground() {
     background = true
+    if open {
+      Casting.shared.stayAwake(true)
+      endGrace()
+      grace = UIApplication.shared.beginBackgroundTask { [weak self] in
+        self?.endGrace()
+      }
+    }
     // Avant de rendre la main à iOS : après, un seul appel à la puce graphique
     // ferme l'appli.
     for output in outputs.allObjects { output.reduceNow() }
@@ -173,6 +200,8 @@ final class PictureInPicture: NSObject {
 
   @objc private func didBecomeActive() {
     background = false
+    Casting.shared.endAwake()
+    endGrace()
     if open { controller?.stopPictureInPicture() }
     restore()
   }
@@ -208,6 +237,7 @@ extension PictureInPicture: AVPictureInPictureControllerDelegate {
 
   private func closed() {
     open = false
+    if background { Casting.shared.endAwake() }
     restore()
     // Fermée depuis une autre appli : il n'y a plus rien à regarder.
     channel?.invokeMethod("closed", arguments: background)

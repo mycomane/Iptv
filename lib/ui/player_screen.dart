@@ -58,6 +58,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     },
     onSkip: (_) {},
     onClosed: _player.close,
+    onRedrawn: _player.redrawn,
   );
 
   final _caster = Caster.onDevice();

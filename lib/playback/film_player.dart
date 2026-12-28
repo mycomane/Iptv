@@ -149,6 +149,10 @@ class FilmPlayer extends ChangeNotifier {
     }
   }
 
+  /// Voir [PlaybackSession.redrawn].
+  void redrawn(double position) =>
+      unawaited(session?.redrawn(position, paused: paused));
+
   void _watch(PlaybackSession session) {
     if (session.undecodable) return _recover(session);
     if (!session.started) return;

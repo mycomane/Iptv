@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'live_relay.dart';
 import 'relay.dart';
 import 'reserve_policy.dart';
 
@@ -252,6 +253,9 @@ class PlaybackSession extends ChangeNotifier {
         if (_disposed) return;
       }
       stats = next;
+      if (_relay case final LiveRelay relay when !_replaying) {
+        relay.played(position);
+      }
       // Pendant un saut, le débit mesuré ne veut encore rien dire.
       final judged = _started && _received.length > _rateSamples;
       final restart = judged
@@ -273,6 +277,26 @@ class PlaybackSession extends ChangeNotifier {
       if (!_disposed) rethrow;
     } finally {
       _reading = false;
+    }
+  }
+
+  bool _replaying = false;
+
+  /// mpv vient de changer sa façon de dessiner, à [position], et a jeté ses
+  /// images d'avance. En direct, elles seraient perdues : on les lui redonne.
+  Future<void> redrawn(double position, {bool paused = false}) async {
+    waiting = true;
+    _received.clear();
+    final relay = _relay;
+    if (_disposed || relay is! LiveRelay || !relay.replay(position)) return;
+    _replaying = true;
+    try {
+      // Tout est déjà sur l'appareil : inutile d'attendre.
+      await _mpv.setProperty('cache-pause-initial', 'no');
+      if (_disposed) return;
+      await player.open(Media('${relay.uri}'), play: !paused);
+    } finally {
+      _replaying = false;
     }
   }
 

@@ -125,6 +125,21 @@ class LivePlayer extends ChangeNotifier {
     _notify();
   }
 
+  /// Voir [PlaybackSession.redrawn].
+  void redrawn(double position) =>
+      unawaited(session?.redrawn(position, paused: paused));
+
+  static Future<LiveRelay> _relay(
+    Uri source, {
+    void Function(RelayStatus status, int? httpCode)? onStatus,
+  }) {
+    // Seul l'iPhone change de rendu en route, pour la petite fenêtre.
+    final replays = defaultTargetPlatform == TargetPlatform.iOS;
+    return onStatus == null
+        ? LiveRelay.start(source, replays: replays)
+        : LiveRelay.start(source, onStatus: onStatus, replays: replays);
+  }
+
   void toggleOutput() {
     _chipFailures = 0;
     output = output == VideoOutput.standard
@@ -138,7 +153,7 @@ class LivePlayer extends ChangeNotifier {
     final opening = _opening;
     final source = _versions[_current];
     final next = session = PlaybackSession(
-      openRelay: () async => received ?? await LiveRelay.start(source),
+      openRelay: () async => received ?? await _relay(source),
       maxBytes: maxBytes,
       output: output,
       policy: policy,
@@ -220,7 +235,7 @@ class LivePlayer extends ChangeNotifier {
     _dropNext();
     await Future<void>.delayed(_releaseDelay);
     _nextRefused = false;
-    final relay = await LiveRelay.start(
+    final relay = await _relay(
       _versions[index],
       onStatus: (status, _) {
         if (status == RelayStatus.refused) _nextRefused = true;

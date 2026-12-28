@@ -13,6 +13,8 @@ final class Casting: NSObject {
   private var browser: NetServiceBrowser?
   private var services = [NetService]()
   private var silence: AVAudioPlayer?
+  private var watch: Timer?
+  private var casting = false
   private var player: AVPlayer?
   private var observations = [NSKeyValueObservation]()
   private var onTv: Timer?
@@ -38,7 +40,8 @@ final class Casting: NSObject {
     case "route":
       result(route)
     case "awake":
-      stayAwake(call.arguments as? Bool ?? false)
+      casting = call.arguments as? Bool ?? false
+      stayAwake(casting)
       result(nil)
     case "load":
       guard let text = call.arguments as? String, let url = URL(string: text)
@@ -75,7 +78,9 @@ final class Casting: NSObject {
 
   /// iOS endort une appli en arrière-plan qui ne joue rien; la télé perdrait
   /// alors la vidéo que l'iPhone lui sert.
-  private func stayAwake(_ on: Bool) {
+  func stayAwake(_ on: Bool) {
+    watch?.invalidate()
+    watch = nil
     silence?.stop()
     silence = nil
     guard on else { return }
@@ -105,6 +110,18 @@ final class Casting: NSObject {
     silence = try? AVAudioPlayer(data: wav)
     silence?.numberOfLoops = -1
     silence?.play()
+    // mpv, en rouvrant le son, peut l'arrêter.
+    watch = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) {
+      [weak self] _ in
+      guard let silence = self?.silence, !silence.isPlaying else { return }
+      self?.openSession()
+      silence.play()
+    }
+  }
+
+  /// Fin de la petite fenêtre; une télé peut encore avoir besoin de nous.
+  func endAwake() {
+    if !casting && silence != nil { stayAwake(false) }
   }
 
   private func openSession() {

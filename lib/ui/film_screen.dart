@@ -63,6 +63,7 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
     },
     onSkip: _player.seekBy,
     onClosed: _leave,
+    onRedrawn: _player.redrawn,
   );
   late VodItem _item = widget.item;
   SeriesDetails? _series;

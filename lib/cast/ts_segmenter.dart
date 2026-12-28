@@ -29,6 +29,13 @@ class TsSegmenter {
   int? _videoPid;
   BytesBuilder? _current;
   int _start = 0;
+  int? _firstTime;
+
+  /// Durée passée avant le premier morceau, faute d'image complète.
+  double lead = 0;
+
+  /// Le morceau en cours, pas encore terminé.
+  Uint8List get pending => _current?.toBytes() ?? Uint8List(0);
 
   /// Rend les morceaux terminés par ces octets.
   List<TsSegment> add(List<int> chunk) {
@@ -74,10 +81,14 @@ class TsSegmenter {
   TsSegment? _onImage(Uint8List p, int at) {
     final time = _time(p, at);
     if (time == null) return null;
+    _firstTime ??= time;
     final key = _isKey(p, at);
     final current = _current;
     if (current == null) {
-      if (key) _begin(time);
+      if (key) {
+        lead = _signed(time - _firstTime!) / 90000;
+        _begin(time);
+      }
       return null;
     }
     final seconds = _signed(time - _start) / 90000;
@@ -145,15 +156,20 @@ class TsSegmenter {
         p[i + 4] >> 1;
   }
 
-  static bool _isKey(Uint8List p, int at) {
+  bool _isKey(Uint8List p, int at) {
     final marked = p[3] & 0x20 != 0 && p[4] > 0 && p[5] & 0x40 != 0;
     if (marked) return true;
     // Beaucoup d'émetteurs oublient la marque : une image complète est alors
     // précédée des réglages de l'image (SPS).
     for (var i = at + 9 + p[at + 8]; i + 3 < _packet; i++) {
       if (p[i] != 0 || p[i + 1] != 0 || p[i + 2] != 1) continue;
-      final type = p[i + 3] & 0x1F;
-      if (type == 5 || type == 7) return true;
+      if (video == TsVideo.hevc) {
+        final type = p[i + 3] >> 1 & 0x3F;
+        if (type >= 16 && type <= 21 || type == 32) return true;
+      } else if (video == TsVideo.h264) {
+        final type = p[i + 3] & 0x1F;
+        if (type == 5 || type == 7) return true;
+      }
     }
     return false;
   }

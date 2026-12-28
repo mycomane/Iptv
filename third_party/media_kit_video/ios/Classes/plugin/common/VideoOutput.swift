@@ -95,10 +95,12 @@ public class VideoOutput: NSObject {
     guard let hardware = hardware, small == nil else { return }
     let track = property("vid") ?? "auto"
     decoder = property("hwdec") ?? decoder
+    let position = property("time-pos")
     mpv_set_property_string(handle, "vid", "no")
     hardware.detach()
     startSmall()
     mpv_set_property_string(handle, "vid", track == "no" ? "auto" : track)
+    PictureInPicture.shared.redrawn(position)
   }
 
   /// Revient à la puce graphique.
@@ -109,6 +111,7 @@ public class VideoOutput: NSObject {
       defer { that.switching.unlock() }
       guard let small = that.small else { return }
       let track = that.property("vid") ?? "auto"
+      let position = that.property("time-pos")
       mpv_set_property_string(that.handle, "vid", "no")
       small.dispose()
       that.small = nil
@@ -117,6 +120,7 @@ public class VideoOutput: NSObject {
       mpv_set_property_string(that.handle, "hwdec", that.decoder)
       mpv_set_property_string(
         that.handle, "vid", track == "no" ? "auto" : track)
+      PictureInPicture.shared.redrawn(position)
     }
   }
 

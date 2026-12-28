@@ -9,6 +9,7 @@ class FloatingWindow extends ChangeNotifier {
     required this.onPlaying,
     required this.onSkip,
     required this.onClosed,
+    this.onRedrawn,
   }) {
     if (defaultTargetPlatform != TargetPlatform.iOS) return;
     _current = this;
@@ -27,6 +28,9 @@ class FloatingWindow extends ChangeNotifier {
 
   /// Fermée pendant qu'on est dans une autre appli.
   final VoidCallback onClosed;
+
+  /// mpv a changé sa façon de dessiner, à cette position en secondes.
+  final void Function(double position)? onRedrawn;
 
   bool available = false;
   bool open = false;
@@ -56,6 +60,8 @@ class FloatingWindow extends ChangeNotifier {
         open = false;
         notifyListeners();
         if (elsewhere) onClosed();
+      case ('redrawn', final double position):
+        onRedrawn?.call(position);
       case ('playing', final bool playing):
         onPlaying(playing);
       case ('skip', final double seconds):
