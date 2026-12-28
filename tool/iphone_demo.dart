@@ -122,18 +122,30 @@ Future<void> _run() async {
       while (_find((w) => w is Tooltip && w.message == 'Pause') != null) {
         await Future<void>.delayed(const Duration(milliseconds: 500));
       }
-      final view = WidgetsBinding.instance.platformDispatcher.views.first;
-      _tap((view.physicalSize / view.devicePixelRatio).center(Offset.zero));
+      _tapImage();
       continue;
     }
-    final target =
-        _find((w) => w is Text && w.data == step) ??
-        _find((w) => w is Tooltip && w.message == step) ??
-        _find((w) => w is Text && (w.data ?? '').contains(step));
+    var target = _named(step);
+    if (target == null) {
+      // Un Mac lent : les boutons du lecteur se sont cachés entre-temps.
+      _tapImage();
+      await Future<void>.delayed(const Duration(seconds: 1));
+      target = _named(step);
+    }
     final box = target?.renderObject;
     if (box is RenderBox) _tap(box.localToGlobal(box.size.center(Offset.zero)));
   }
   _request.writeAsStringSync('fin');
+}
+
+Element? _named(String step) =>
+    _find((w) => w is Text && w.data == step) ??
+    _find((w) => w is Tooltip && w.message == step) ??
+    _find((w) => w is Text && (w.data ?? '').contains(step));
+
+void _tapImage() {
+  final view = WidgetsBinding.instance.platformDispatcher.views.first;
+  _tap((view.physicalSize / view.devicePixelRatio).center(Offset.zero));
 }
 
 /// Un élément à l'intérieur de la zone qui défile.
