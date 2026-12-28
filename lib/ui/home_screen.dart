@@ -399,91 +399,106 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _favorites.items.isEmpty &&
         _started.length == _sections.length &&
         _firstStarted == null;
+    final sections = [
+      _button(
+        Section.live,
+        tr('Chaînes', 'Channels'),
+        () => _push(
+          SectionTheme(
+            Section.live,
+            child: LiveScreen(
+              client: widget.client,
+              catalog: widget.catalog,
+              sync: _sync,
+              favorites: _favorites,
+            ),
+          ),
+        ),
+        autofocus: nothingBelow,
+      ),
+      _button(
+        Section.series,
+        tr('Séries', 'Series'),
+        () => _openSection(TitleKind.series),
+      ),
+      _button(
+        Section.movies,
+        tr('Films', 'Movies'),
+        () => _openSection(TitleKind.movie),
+      ),
+    ];
+    final tools = [
+      HeaderAction(
+        Icons.search,
+        tr('Chercher une chaîne', 'Search channels'),
+        () => _push(
+          ChannelSearchScreen(
+            catalog: widget.catalog,
+            client: widget.client,
+            favorites: _favorites,
+          ),
+        ),
+      ),
+      HeaderAction(
+        Icons.monitor_heart_outlined,
+        tr('Journal des gels', 'Freeze log'),
+        () => _push(JournalScreen(journal: Journal.instance)),
+      ),
+      if (_store case final store?) ...[
+        HeaderAction(
+          Icons.sports,
+          tr('Équipe favorite', 'Favorite team'),
+          () => _push(TeamScreen(team: _team)),
+        ),
+        HeaderAction(
+          Icons.workspace_premium_outlined,
+          tr('Trivue à vie', 'Trivue for life'),
+          () => _push(ShopScreen(storefront: store)),
+        ),
+        HeaderAction(
+          Icons.account_circle_outlined,
+          tr('Mon compte', 'My account'),
+          () => _push(AccountScreen(storefront: store)),
+        ),
+      ] else
+        HeaderAction(
+          Icons.trending_up,
+          'Tendances',
+          () => _push(TrendsScreen(trends: _trends)),
+        ),
+      if (_store == null && _devices.available)
+        HeaderAction(
+          Icons.devices,
+          tr('Mes appareils', 'My devices'),
+          () => _push(SyncScreen(sync: _devices)),
+        ),
+      HeaderAction(
+        Icons.settings,
+        tr('Modifier le profil', 'Edit profile'),
+        widget.onEditProfile,
+      ),
+    ];
+    // Sur un téléphone : les sections sur une ligne, les outils sur l'autre.
+    Widget line(List<Widget> buttons) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(spacing: 10, children: buttons),
+    );
     return FocusTraversalGroup(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 4),
-        child: Wrap(
-          spacing: 10,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            _button(
-              Section.live,
-              tr('Chaînes', 'Channels'),
-              () => _push(
-                SectionTheme(
-                  Section.live,
-                  child: LiveScreen(
-                    client: widget.client,
-                    catalog: widget.catalog,
-                    sync: _sync,
-                    favorites: _favorites,
-                  ),
-                ),
+        child: MediaQuery.sizeOf(context).width < 600
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [line(sections), line(tools)],
+              )
+            : Wrap(
+                spacing: 10,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [...sections, ...tools],
               ),
-              autofocus: nothingBelow,
-            ),
-            _button(
-              Section.series,
-              tr('Séries', 'Series'),
-              () => _openSection(TitleKind.series),
-            ),
-            _button(
-              Section.movies,
-              tr('Films', 'Movies'),
-              () => _openSection(TitleKind.movie),
-            ),
-            HeaderAction(
-              Icons.search,
-              tr('Chercher une chaîne', 'Search channels'),
-              () => _push(
-                ChannelSearchScreen(
-                  catalog: widget.catalog,
-                  client: widget.client,
-                  favorites: _favorites,
-                ),
-              ),
-            ),
-            HeaderAction(
-              Icons.monitor_heart_outlined,
-              tr('Journal des gels', 'Freeze log'),
-              () => _push(JournalScreen(journal: Journal.instance)),
-            ),
-            if (_store case final store?) ...[
-              HeaderAction(
-                Icons.sports,
-                tr('Équipe favorite', 'Favorite team'),
-                () => _push(TeamScreen(team: _team)),
-              ),
-              HeaderAction(
-                Icons.workspace_premium_outlined,
-                tr('Trivue à vie', 'Trivue for life'),
-                () => _push(ShopScreen(storefront: store)),
-              ),
-              HeaderAction(
-                Icons.account_circle_outlined,
-                tr('Mon compte', 'My account'),
-                () => _push(AccountScreen(storefront: store)),
-              ),
-            ] else
-              HeaderAction(
-                Icons.trending_up,
-                'Tendances',
-                () => _push(TrendsScreen(trends: _trends)),
-              ),
-            if (_store == null && _devices.available)
-              HeaderAction(
-                Icons.devices,
-                tr('Mes appareils', 'My devices'),
-                () => _push(SyncScreen(sync: _devices)),
-              ),
-            HeaderAction(
-              Icons.settings,
-              tr('Modifier le profil', 'Edit profile'),
-              widget.onEditProfile,
-            ),
-          ],
-        ),
       ),
     );
   }
