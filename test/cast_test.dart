@@ -1,0 +1,344 @@
+// De la chaîne jusqu'à la télé : découpage vérifié par ffmpeg, puis un faux
+// Chromecast qui parle le vrai protocole.
+@Timeout(Duration(minutes: 2))
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:iptv/cast/cast_server.dart';
+import 'package:iptv/cast/cast_target.dart';
+import 'package:iptv/cast/caster.dart';
+import 'package:iptv/cast/google_cast.dart';
+import 'package:iptv/cast/ts_segmenter.dart';
+
+import '../tool/fake_xtream_server.dart';
+
+Future<Uint8List> _ts(String codec, [String more = '']) async {
+  final dir = Directory.systemTemp.createTempSync('cast');
+  final file = '${dir.path}/a.ts';
+  final result = await Process.run('ffmpeg', [
+    ...'-v error -f lavfi -i testsrc=size=320x180:rate=25'.split(' '),
+    ...'-f lavfi -i sine=440 -t 40 -c:v $codec -g 50 -c:a aac'.split(' '),
+    ...more.split(' ').where((s) => s.isNotEmpty),
+    file,
+  ]);
+  expect(result.exitCode, 0, reason: '${result.stderr}');
+  final bytes = File(file).readAsBytesSync();
+  dir.deleteSync(recursive: true);
+  return bytes;
+}
+
+Future<String> _probe(String input, List<String> args) async {
+  final result = await Process.run('ffprobe', [
+    ...'-v error -of csv=p=0'.split(' '),
+    ...args,
+    input,
+  ]);
+  expect(result.stderr, isEmpty);
+  return result.stdout as String;
+}
+
+void main() {
+  final hasFfmpeg = Process.runSync('which', ['ffmpeg']).exitCode == 0;
+
+  test(
+    'morceaux : chacun commence sur une image complète, rien de perdu',
+    () async {
+      // Avec et sans la marque « image complète » dans les paquets.
+      final marked = await _ts('libx264 -preset ultrafast');
+      final bare = Uint8List.fromList(marked);
+      for (var i = 0; i < bare.length; i += 188) {
+        if (bare[i + 3] & 0x20 != 0 && bare[i + 4] > 0) bare[i + 5] &= 0xBF;
+      }
+      for (final ts in [marked, bare]) {
+        final segmenter = TsSegmenter();
+        final segments = <TsSegment>[];
+        for (var i = 0; i < ts.length; i += 1000) {
+          segments.addAll(
+            segmenter.add(
+              ts.sublist(i, i + 1000 > ts.length ? ts.length : i + 1000),
+            ),
+          );
+        }
+        expect(segmenter.video, TsVideo.h264);
+        expect(segments, hasLength(9));
+        final dir = Directory.systemTemp.createTempSync('cast');
+        var frames = 0;
+        for (final (i, s) in segments.indexed) {
+          expect(s.seconds, closeTo(4, 0.05));
+          final file = File('${dir.path}/$i.ts')..writeAsBytesSync(s.bytes);
+          final types = await _probe(file.path, [
+            ...'-select_streams v -show_entries frame=pict_type'.split(' '),
+          ]);
+          final list = types.trim().split('\n');
+          expect(list.first, startsWith('I'));
+          frames += list.length;
+        }
+        expect(frames, 9 * 100);
+        dir.deleteSync(recursive: true);
+      }
+    },
+    skip: !hasFfmpeg,
+  );
+
+  test('l’iPhone sert la chaîne en HLS, lisible par un vrai lecteur', () async {
+    final ts = await _ts('libx264 -preset ultrafast');
+    final source = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    source.listen((r) async {
+      r.response.add(ts);
+      await r.response.flush();
+      // Un direct ne finit pas.
+    });
+    final server = await CastServer.start(
+      Uri.parse('http://127.0.0.1:${source.port}/'),
+      '127.0.0.1',
+    );
+    expect(await server.ready, TsVideo.h264);
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final client = HttpClient();
+    final response = await (await client.getUrl(server.uri)).close();
+    expect(response.headers.value('access-control-allow-origin'), '*');
+    final playlist = await utf8.decodeStream(response);
+    expect(playlist, contains('#EXT-X-MEDIA-SEQUENCE:1'));
+    expect('.ts'.allMatches(playlist), hasLength(8));
+    final wrong = await (await client.getUrl(
+      server.uri.replace(path: '/autre/live.m3u8'),
+    )).close();
+    expect(wrong.statusCode, 404);
+    final decoded = await Process.run('ffmpeg', [
+      ...'-v error -i ${server.uri} -t 8 -f null -'.split(' '),
+    ]);
+    expect(decoded.exitCode, 0);
+    expect(decoded.stderr, isEmpty);
+    client.close(force: true);
+    await server.close();
+    await source.close(force: true);
+  }, skip: !hasFfmpeg);
+
+  test('une image HEVC est reconnue tout de suite', () async {
+    final ts = await _ts('libx265 -preset ultrafast -x265-params log-level=0');
+    final segmenter = TsSegmenter()..add(ts.sublist(0, 188 * 20));
+    expect(segmenter.video, TsVideo.hevc);
+  }, skip: !hasFfmpeg);
+
+  test('Chromecast : lance, charge, pause, arrêt', () async {
+    final tv = await _FakeChromecast.start();
+    final states = <CastState>[];
+    final cast = GoogleCast('127.0.0.1', port: tv.port, name: 'Salon')
+      ..onState = states.add;
+    final uri = Uri.parse('http://192.168.0.9:1234/x/live.m3u8');
+    await cast.load(uri, 'Chaîne été');
+    await tv.until(() => states.contains(CastState.playing));
+    expect(tv.loaded!['contentId'], '$uri');
+    expect((tv.loaded!['metadata'] as Map)['title'], 'Chaîne été');
+    cast.pause();
+    await tv.until(() => states.last == CastState.paused);
+    cast.play();
+    await tv.until(() => states.last == CastState.playing);
+    await cast.stop();
+    await tv.until(() => tv.log.last == 'STOP');
+    expect(tv.log, [
+      'CONNECT',
+      'LAUNCH',
+      'CONNECT',
+      'LOAD',
+      'PAUSE',
+      'PLAY',
+      'STOP',
+    ]);
+    await tv.close();
+  });
+
+  test('Chromecast : vidéo refusée, télé débranchée, télé absente', () async {
+    final tv = await _FakeChromecast.start()
+      ..refuses = true;
+    final states = <CastState>[];
+    var cast = GoogleCast('127.0.0.1', port: tv.port, name: 'Salon')
+      ..onState = states.add;
+    final uri = Uri.parse('http://192.168.0.9/x');
+    await cast.load(uri, 'a');
+    await tv.until(() => states.lastOrNull == CastState.failed);
+    await cast.stop();
+
+    tv.refuses = false;
+    states.clear();
+    cast = GoogleCast('127.0.0.1', port: tv.port, name: 'Salon')
+      ..onState = states.add;
+    await cast.load(uri, 'a');
+    await tv.until(() => states.lastOrNull == CastState.playing);
+    await tv.close();
+    await tv.until(() => states.last == CastState.ended);
+
+    states.clear();
+    cast = GoogleCast('127.0.0.1', port: tv.port, name: 'Salon')
+      ..onState = states.add;
+    await cast.load(uri, 'a');
+    expect(states, [CastState.failed]);
+  });
+
+  test(
+    'de la chaîne à la télé : passe la version HEVC, une connexion',
+    () async {
+      final hevc = await _ts(
+        'libx265 -preset ultrafast -x265-params log-level=0',
+      );
+      final h264 = await _ts('libx264 -preset ultrafast');
+      final uhd = await FakeXtreamServer.start(
+        ts: hevc,
+        bytesPerSecond: hevc.length ~/ 40,
+      );
+      // Un vrai fournisseur donne quelques secondes d'avance.
+      final hd = await FakeXtreamServer.start(
+        ts: h264,
+        bytesPerSecond: h264.length ~/ 4,
+      );
+      CastSource source(FakeXtreamServer s, String label) => (
+        uri: Uri.parse('http://127.0.0.1:${s.port}/live/demo/secret/1.ts'),
+        label: label,
+      );
+      final tv = await _FakeChromecast.start();
+      final awake = <bool>[];
+      final caster = Caster(
+        host: () async => '127.0.0.1',
+        awake: (on) async => awake.add(on),
+      );
+      GoogleCast target() =>
+          GoogleCast('127.0.0.1', port: tv.port, name: 'Salon');
+      await caster.start(target(), [
+        source(uhd, '4K'),
+        source(hd, 'HD'),
+      ], 'Sports');
+      await tv.until(() => caster.state == CastState.playing);
+      expect(caster.label, 'HD');
+      expect(caster.message, 'Sur Salon');
+      expect(uhd.openLive, 0);
+      expect(hd.peakLive, 1);
+      // La télé ne voit jamais l'abonnement.
+      final given = tv.loaded!['contentId'] as String;
+      expect(given, isNot(contains('secret')));
+      final decoded = await Process.run('ffmpeg', [
+        ...'-v error -i $given -t 6 -f null -'.split(' '),
+      ]);
+      expect(decoded.stderr, isEmpty);
+      caster.togglePause();
+      await tv.until(() => caster.state == CastState.paused);
+      await caster.stop();
+      expect(caster.active, isFalse);
+      expect(awake, [true, false]);
+      await tv.until(() => hd.openLive == 0);
+
+      // Rien que du HEVC : on le dit.
+      await caster.start(target(), [source(uhd, '4K')], 'Sports');
+      expect(caster.error, contains('HEVC'));
+      await caster.stop();
+      caster.dispose();
+      await tv.close();
+      await uhd.stop();
+      await hd.stop();
+    },
+    skip: !hasFfmpeg,
+  );
+}
+
+class _FakeChromecast {
+  _FakeChromecast._(this._server, this._dir);
+
+  final SecureServerSocket _server;
+  final Directory _dir;
+  final _sockets = <SecureSocket>[];
+  final log = <String>[];
+  Map<String, dynamic>? loaded;
+  bool refuses = false;
+
+  int get port => _server.port;
+
+  static Future<_FakeChromecast> start() async {
+    final dir = Directory.systemTemp.createTempSync('tv');
+    final made = await Process.run('openssl', [
+      ...'req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=tv'.split(' '),
+      ...'-keyout ${dir.path}/k.pem -out ${dir.path}/c.pem'.split(' '),
+    ]);
+    expect(made.exitCode, 0);
+    final server = await SecureServerSocket.bind(
+      InternetAddress.loopbackIPv4,
+      0,
+      SecurityContext()
+        ..useCertificateChain('${dir.path}/c.pem')
+        ..usePrivateKey('${dir.path}/k.pem'),
+    );
+    final tv = _FakeChromecast._(server, dir);
+    server.listen(tv._serve);
+    return tv;
+  }
+
+  Future<void> until(bool Function() done) async {
+    for (var i = 0; i < 100 && !done(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    expect(done(), isTrue, reason: '$log');
+  }
+
+  Future<void> close() async {
+    for (final s in _sockets) {
+      s.destroy();
+    }
+    await _server.close();
+    if (_dir.existsSync()) _dir.deleteSync(recursive: true);
+  }
+
+  void _serve(SecureSocket socket) {
+    _sockets.add(socket);
+    var rest = Uint8List(0);
+    void send(String space, Map<String, Object?> message) => socket.add(
+      GoogleCast.encode(
+        'tv',
+        '*',
+        'urn:x-cast:com.google.cast.$space',
+        jsonEncode(message),
+      ),
+    );
+    void status(String state) => send('media', {
+      'type': 'MEDIA_STATUS',
+      'status': [
+        {'mediaSessionId': 7, 'playerState': state},
+      ],
+    });
+    socket.listen((data) {
+      final (messages, left) = GoogleCast.decode(
+        Uint8List.fromList([...rest, ...data]),
+      );
+      rest = left;
+      for (final (_, text) in messages) {
+        final m = jsonDecode(text) as Map<String, dynamic>;
+        final type = m['type'] as String;
+        if (type == 'PING') continue;
+        log.add(type);
+        switch (type) {
+          case 'LAUNCH':
+            send('receiver', {
+              'type': 'RECEIVER_STATUS',
+              'status': {
+                'applications': [
+                  {'appId': m['appId'], 'transportId': 't1', 'sessionId': 's1'},
+                ],
+              },
+            });
+          case 'LOAD' when refuses:
+            send('media', {'type': 'LOAD_FAILED'});
+          case 'LOAD':
+            loaded = m['media'] as Map<String, dynamic>;
+            status('BUFFERING');
+            status('PLAYING');
+          case 'PAUSE':
+            expect(m['mediaSessionId'], 7);
+            status('PAUSED');
+          case 'PLAY':
+            status('PLAYING');
+        }
+      }
+    }, onError: (_) {});
+  }
+}

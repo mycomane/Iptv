@@ -29,6 +29,7 @@ public class MediaKitVideoPlugin: NSObject, FlutterPlugin {
     )
     registrar.addMethodCallDelegate(instance, channel: channel)
     PictureInPicture.shared.attach(messenger: binaryMessenger)
+    Casting.shared.attach(registrar: registrar)
   }
 
   private let channel: FlutterMethodChannel

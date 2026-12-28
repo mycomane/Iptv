@@ -63,6 +63,14 @@ class FloatingWindow extends ChangeNotifier {
     }
   }
 
+  /// Pendant que l'image est sur une télé, il n'y a rien à faire flotter.
+  Future<void> suspend() async {
+    await _call<void>('disable');
+    available = false;
+  }
+
+  Future<void> resume() => _enable();
+
   Future<void> start() => _call<bool>('start');
 
   /// À demander quand l'appli passe en arrière-plan : la petite fenêtre a-t-elle

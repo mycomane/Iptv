@@ -2,9 +2,10 @@
 
 Copie de [media_kit_video 2.0.1](https://pub.dev/packages/media_kit_video)
 (licence MIT), sans son exemple. Seul l'iPhone change, pour l'image dans
-l'image :
+l'image et l'envoi à une télé :
 
 - `ios/Classes/plugin/PictureInPicture.swift` et `SmallRenderer.swift` : ajoutés;
+- `Casting.swift` : ajouté, AirPlay et recherche des Chromecast;
 - `VideoOutput.swift`, `TextureHW.swift` et `MediaKitVideoPlugin.swift` :
   passages marqués « Trivue ».
 

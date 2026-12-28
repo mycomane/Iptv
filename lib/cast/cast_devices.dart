@@ -1,0 +1,94 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+import 'cast_target.dart';
+import 'google_cast.dart';
+
+/// Les télés autour de l'iPhone. La partie iOS est dans Casting.swift.
+class CastDevices extends ChangeNotifier {
+  CastDevices._() {
+    if (supported) _channel.setMethodCallHandler(_onCall);
+  }
+
+  static final instance = CastDevices._();
+  static const _channel = MethodChannel('trivue/cast');
+
+  static bool get supported => defaultTargetPlatform == TargetPlatform.iOS;
+
+  final _chromecasts = <String, ({String name, String host, int port})>{};
+
+  /// Télé AirPlay choisie dans la liste d'Apple.
+  String? airPlay;
+  _AirPlay? _playing;
+
+  List<({String name, String host, int port})> get chromecasts =>
+      _chromecasts.values.toList()..sort((a, b) => a.name.compareTo(b.name));
+
+  Future<void> look() async {
+    _chromecasts.clear();
+    airPlay = await _call<String>('route');
+    notifyListeners();
+    await _call<void>('browse', true);
+  }
+
+  Future<void> stopLooking() => _call<void>('browse', false);
+
+  /// Garde l'appli éveillée en arrière-plan : c'est elle qui sert la vidéo.
+  Future<void> stayAwake(bool on) => _call<void>('awake', on);
+
+  CastTarget chromecast(({String name, String host, int port}) tv) =>
+      GoogleCast(tv.host, port: tv.port, name: tv.name);
+
+  CastTarget airPlayTarget() => _playing = _AirPlay(name: airPlay ?? 'AirPlay');
+
+  static Future<T?> _call<T>(String method, [Object? arguments]) async {
+    if (!supported) return null;
+    try {
+      return await _channel.invokeMethod<T>(method, arguments);
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  Future<void> _onCall(MethodCall call) async {
+    switch ((call.method, call.arguments)) {
+      case ('found', final Map<Object?, Object?> tv):
+        _chromecasts[tv['id']! as String] = (
+          name: tv['name']! as String,
+          host: tv['host']! as String,
+          port: tv['port']! as int,
+        );
+        notifyListeners();
+      case ('lost', final String id):
+        _chromecasts.remove(id);
+        notifyListeners();
+      case ('route', final String? name):
+        if (name == airPlay) return;
+        airPlay = name;
+        notifyListeners();
+      case ('state', final String state):
+        _playing?.tell(CastState.values.byName(state));
+    }
+  }
+}
+
+/// Le lecteur d'Apple, qui passe lui-même la vidéo à la télé.
+class _AirPlay extends CastTarget {
+  _AirPlay({required super.name});
+
+  @override
+  Future<void> load(Uri uri, String title) =>
+      CastDevices._call<void>('load', '$uri');
+
+  @override
+  void play() => CastDevices._call<void>('play');
+
+  @override
+  void pause() => CastDevices._call<void>('pause');
+
+  @override
+  Future<void> stop() {
+    onState = null;
+    return CastDevices._call<void>('stop');
+  }
+}

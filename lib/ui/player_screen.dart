@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../cast/cast_devices.dart';
+import '../cast/caster.dart';
 import '../catalog/catalog.dart';
 import '../catalog/channel_name.dart';
 import '../catalog/channel_versions.dart';
@@ -15,6 +17,7 @@ import '../playback/playback_session.dart';
 import '../playback/reserve_policy.dart';
 import '../xtream/client.dart';
 import '../xtream/models.dart';
+import 'cast_ui.dart';
 import 'focus_tile.dart';
 import 'player_frame.dart';
 
@@ -57,6 +60,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     onClosed: _player.close,
   );
 
+  final _caster = Caster.onDevice();
+  bool _casting = false;
+
   /// Mêmes positions que dans [_player].
   late List<LiveChannel> _versions = [widget.channel];
   int _switches = 0;
@@ -70,6 +76,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     WidgetsBinding.instance.addObserver(this);
     _player.addListener(_onPlayer);
     _floating.addListener(_onPlayer);
+    _caster.addListener(_onCast);
     unawaited(_open());
     unawaited(_findVersions());
   }
@@ -78,13 +85,15 @@ class _PlayerScreenState extends State<PlayerScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _noticeTimer?.cancel();
+    _caster.dispose();
     _floating.dispose();
     _player.dispose();
     super.dispose();
   }
 
   Future<void> _onBackground() async {
-    if (await _floating.holds() || !mounted) return;
+    // La télé continue; c'est l'iPhone qui lui sert la vidéo.
+    if (_casting || await _floating.holds() || !mounted) return;
     // Revenu entre-temps ?
     final state = WidgetsBinding.instance.lifecycleState;
     if (state != AppLifecycleState.resumed) _player.close();
@@ -96,9 +105,35 @@ class _PlayerScreenState extends State<PlayerScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) unawaited(_onBackground());
-    if (state == AppLifecycleState.resumed && _player.session == null) {
+    if (state == AppLifecycleState.resumed &&
+        _player.session == null &&
+        !_casting) {
       unawaited(_open());
     }
+  }
+
+  Future<void> _sendToTv() async {
+    final target = await chooseTv(context);
+    if (target == null || !mounted) return;
+    setState(() => _casting = true);
+    _player.close();
+    await _floating.suspend();
+    final from = _player.current;
+    await _caster.start(target, [
+      for (final (i, v) in _versions.indexed.skip(from))
+        (uri: widget.client.liveStreamUri(v), label: _quality(i)),
+    ], _versions[from].name);
+  }
+
+  /// La télé s'arrête : l'image revient ici.
+  void _onCast() {
+    if (!mounted) return;
+    setState(() {});
+    if (!_casting || _caster.active) return;
+    _casting = false;
+    unawaited(_floating.resume());
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state == null || state == AppLifecycleState.resumed) unawaited(_open());
   }
 
   Future<void> _open() async {
@@ -177,64 +212,71 @@ class _PlayerScreenState extends State<PlayerScreen>
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.favorites,
-    builder: (context, _) => PlayerFrame(
-      session: _player.session,
-      subject: 'La chaîne',
-      failed: _player.failed,
-      paused: _player.paused,
-      onTogglePause: _player.togglePause,
-      notice: _notice,
-      output: _player.output,
-      onToggleOutput: _player.toggleOutput,
-      floating: _floating,
-      counters: {
-        'Gels': '${_player.freezes}',
-        'Bascules': '${_player.switches}',
-      },
-      actions: [
-        (
-          icon: widget.favorites.contains(widget.channel)
-              ? Icons.check
-              : Icons.add,
-          label: widget.favorites.contains(widget.channel)
-              ? 'Retirer de Ma liste'
-              : 'Ajouter à Ma liste',
-          onPressed: () => unawaited(widget.favorites.toggle(widget.channel)),
-        ),
-        if (_versions.length > 1)
-          (
-            icon: Icons.high_quality_outlined,
-            label: _player.automatic
-                ? 'Qualité : Auto (${_quality(_player.current)})'
-                : 'Qualité : ${_quality(_player.current)}',
-            onPressed: () => unawaited(_chooseQuality()),
-          ),
-      ],
-      info: (session) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 12,
-        children: [
-          Text(
-            _versions[_player.current].name,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          Row(
-            spacing: 12,
-            children: [
-              SizedBox(
-                width: 160,
-                child: LinearProgressIndicator(
-                  value: (session.stats.reserve / session.policy.target).clamp(
-                    0,
-                    1,
-                  ),
-                ),
+    builder: (context, _) => _casting
+        ? CastView(caster: _caster, title: _versions[_player.current].name)
+        : PlayerFrame(
+            session: _player.session,
+            subject: 'La chaîne',
+            failed: _player.failed,
+            paused: _player.paused,
+            onTogglePause: _player.togglePause,
+            notice: _notice,
+            output: _player.output,
+            onToggleOutput: _player.toggleOutput,
+            floating: _floating,
+            counters: {
+              'Gels': '${_player.freezes}',
+              'Bascules': '${_player.switches}',
+            },
+            actions: [
+              (
+                icon: widget.favorites.contains(widget.channel)
+                    ? Icons.check
+                    : Icons.add,
+                label: widget.favorites.contains(widget.channel)
+                    ? 'Retirer de Ma liste'
+                    : 'Ajouter à Ma liste',
+                onPressed: () =>
+                    unawaited(widget.favorites.toggle(widget.channel)),
               ),
-              Text('Réserve ${session.stats.reserve.round()} s'),
+              if (_versions.length > 1)
+                (
+                  icon: Icons.high_quality_outlined,
+                  label: _player.automatic
+                      ? 'Qualité : Auto (${_quality(_player.current)})'
+                      : 'Qualité : ${_quality(_player.current)}',
+                  onPressed: () => unawaited(_chooseQuality()),
+                ),
+              if (CastDevices.supported)
+                (
+                  icon: Icons.cast,
+                  label: 'Envoyer à la télé',
+                  onPressed: () => unawaited(_sendToTv()),
+                ),
             ],
+            info: (session) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 12,
+              children: [
+                Text(
+                  _versions[_player.current].name,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                Row(
+                  spacing: 12,
+                  children: [
+                    SizedBox(
+                      width: 160,
+                      child: LinearProgressIndicator(
+                        value: (session.stats.reserve / session.policy.target)
+                            .clamp(0, 1),
+                      ),
+                    ),
+                    Text('Réserve ${session.stats.reserve.round()} s'),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
-    ),
   );
 }

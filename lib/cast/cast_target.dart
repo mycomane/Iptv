@@ -1,0 +1,29 @@
+enum CastState {
+  /// La télé prépare l'image.
+  waiting,
+  playing,
+  paused,
+
+  /// La télé ne peut pas lire cette vidéo, ou ne répond pas.
+  failed,
+
+  /// Arrêté depuis la télé, ou télé perdue.
+  ended,
+}
+
+/// Une télé à qui on donne l'adresse d'une vidéo.
+abstract class CastTarget {
+  CastTarget({required this.name});
+
+  final String name;
+
+  void Function(CastState state)? onState;
+
+  /// Pour les sous-classes.
+  void tell(CastState state) => onState?.call(state);
+
+  Future<void> load(Uri uri, String title);
+  void play();
+  void pause();
+  Future<void> stop();
+}
