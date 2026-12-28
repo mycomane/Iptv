@@ -86,7 +86,11 @@ jobs:
           xcrun simctl bootstatus "$id" -b > /dev/null
           sleep 30 # Un simulateur qui vient de démarrer est très lent.
           xcrun simctl install "$id" build/ios/iphonesimulator/Runner.app
+          # L'écran d'ouverture passe vite : on le filme.
+          xcrun simctl io "$id" recordVideo ecrans/ouverture.mov > /dev/null 2>&1 & film=$!
+          sleep 3
           xcrun simctl launch --console-pty "$id" com.mycomane.iptv > appli.log 2>&1 &
+          sleep 6; kill -INT "$film"
           n=10
           for i in $(seq 1200); do
             sleep 0.5

@@ -8,6 +8,19 @@ mkdir -p "$out"
 adb uninstall $app > /dev/null 2>&1
 adb install -r build/app/outputs/flutter-apk/app-debug.apk || exit 1
 adb logcat -c
+# L'écran d'ouverture passe vite : on le filme, en clair puis en sombre.
+for mode in no yes; do
+  adb shell cmd uimode night $mode
+  adb shell "screenrecord --time-limit 8 /sdcard/$mode.mp4" &
+  sleep 2
+  adb shell am start -n $app/.MainActivity
+  wait $!
+  sleep 1
+  adb pull "/sdcard/$mode.mp4" "$out/ouverture-$mode.mp4"
+  adb shell am force-stop $app
+  adb shell rm -f /data/data/$app/files/demo
+done
+adb logcat -c
 adb shell am start -W -n $app/.MainActivity
 n=10
 still=0

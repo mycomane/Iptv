@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Le système montre un rond de 192 dp au milieu de 288 : le logo y tient. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ouverture"
+    android:inset="64dp" />
