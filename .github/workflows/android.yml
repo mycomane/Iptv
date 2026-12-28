@@ -57,32 +57,27 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           flutter build apk --debug --target-platform android-x64 \
             --dart-define=BOUTIQUE=true -t tool/iphone_demo.dart
-      - name: Photographier les écrans
+      - name: Démarrer le faux fournisseur
         run: |
-          mkdir -p ecrans
-          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' \
-            || { tail -40 emulateur.log; exit 1; }
           rate=$(( $(stat -c %s essai.ts) / 60 ))
           dart compile exe tool/fake_xtream_server.dart -o serveur
-          ./serveur essai.ts "$rate" 9300 40 essai.mkv 20 > serveur.log 2>&1 &
-          adb reverse tcp:9300 tcp:9300
-          adb install -r build/app/outputs/flutter-apk/app-debug.apk
+          nohup ./serveur essai.ts "$rate" 9300 40 essai.mkv 20 > serveur.log 2>&1 &
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' \
+            || { tail -40 emulateur.log; exit 1; }
+          adb root; sleep 3; adb wait-for-device
           adb shell settings put secure immersive_mode_confirmations confirmed
-          adb logcat -c
-          adb shell am start -W -n com.mycomane.iptv/.MainActivity
-          n=10
-          for i in $(seq 900); do
-            sleep 0.5
-            photo=$(adb shell run-as com.mycomane.iptv cat files/demo 2> /dev/null | tr -d '\r')
-            [ "$photo" = fin ] && fini=1 && break
-            [ -n "$photo" ] || continue
-            adb exec-out screencap -p > "ecrans/$n-$photo.png"
-            adb shell run-as com.mycomane.iptv rm files/demo
-            n=$((n + 1))
-          done
-          adb exec-out screencap -p > "ecrans/$n-dernier.png"
-          adb logcat -d > ecrans/journal.txt
-          tail -3 serveur.log; [ "$fini" = 1 ]
+          adb reverse tcp:9300 tcp:9300
+      - name: Photographier les écrans
+        run: tool/visite_android.sh ecrans
+      # Temporaire : l'autre affichage, pour comparer.
+      - name: Comparer
+        if: always()
+        run: |
+          sed -i 's/? VideoOutput.direct/? VideoOutput.standard/' lib/ui/*_screen.dart
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          flutter build apk --debug --target-platform android-x64 \
+            --dart-define=BOUTIQUE=true -t tool/iphone_demo.dart
+          tool/visite_android.sh ecrans/standard
       - uses: actions/upload-artifact@v4
         if: always()
         with:

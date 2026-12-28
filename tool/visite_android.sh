@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Installe l'appli de démonstration dans l'Android simulé et range ses photos.
+#   tool/visite_android.sh <dossier>
+set -u
+out=$1
+app=com.mycomane.iptv
+mkdir -p "$out"
+adb uninstall $app > /dev/null 2>&1
+adb install -r build/app/outputs/flutter-apk/app-debug.apk || exit 1
+adb logcat -c
+adb shell am start -W -n $app/.MainActivity
+n=10
+still=0
+while [ $still -lt 90 ]; do
+  sleep 0.5
+  photo=$(adb shell cat /data/data/$app/files/demo 2> /dev/null | tr -d '\r')
+  [ "$photo" = fin ] && break
+  if [ -z "$photo" ]; then
+    still=$((still + 1))
+    continue
+  fi
+  still=0
+  adb exec-out screencap -p > "$out/$n-$photo.png"
+  adb shell rm /data/data/$app/files/demo
+  n=$((n + 1))
+done
+adb logcat -d > "$out/journal.txt"
+[ "$photo" = fin ] && exit 0
+# Figée : où est rendu chaque fil?
+adb exec-out screencap -p > "$out/$n-figee.png"
+adb shell "debuggerd -b \$(pidof $app)" > "$out/fils.txt"
+exit 1
