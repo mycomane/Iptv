@@ -67,6 +67,7 @@ jobs:
           ./serveur essai.ts "$rate" 9300 40 essai.mkv 20 > serveur.log 2>&1 &
           adb reverse tcp:9300 tcp:9300
           adb install -r build/app/outputs/flutter-apk/app-debug.apk
+          adb shell settings put secure immersive_mode_confirmations confirmed
           adb logcat -c
           adb shell am start -W -n com.mycomane.iptv/.MainActivity
           n=10
@@ -79,8 +80,9 @@ jobs:
             adb shell run-as com.mycomane.iptv rm files/demo
             n=$((n + 1))
           done
-          adb logcat -d -s flutter:* AndroidRuntime:E | tail -80 > ecrans/journal.txt
-          cat ecrans/journal.txt; [ "$fini" = 1 ]
+          adb exec-out screencap -p > "ecrans/$n-dernier.png"
+          adb logcat -d > ecrans/journal.txt
+          tail -3 serveur.log; [ "$fini" = 1 ]
       - uses: actions/upload-artifact@v4
         if: always()
         with:

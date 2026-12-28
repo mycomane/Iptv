@@ -75,7 +75,8 @@ final _shopWalk = [
   ('chaines', 'Sports'),
   ('sports', 'CA: Test Sports HD'),
   ('essai', tr('Commencer mes 7 jours', 'Start my 7 days')),
-  ('direct', '.'),
+  ('direct', ''),
+  ('direct-attente', '.'),
   ('direct-boutons', tr('Détails', 'Details')),
   ('direct-details', '<'),
   ('retour', '<'),
@@ -170,10 +171,12 @@ Future<void> _run() async {
     }
     if (step == '.') {
       // Toucher l'image pendant que les boutons sont là les cacherait.
-      while (_find((w) => w is Tooltip && w.message == 'Pause') != null) {
+      var shown = true;
+      for (var i = 0; shown && i < 40; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 500));
+        shown = _find((w) => w is Tooltip && w.message == 'Pause') != null;
       }
-      _tapImage();
+      if (!shown) _tapImage();
       continue;
     }
     var target = _named(step);
