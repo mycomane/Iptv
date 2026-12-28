@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Le système ne garantit qu'un rond au milieu, aux deux tiers de la largeur :
+     le logo y tient. En pourcentage, car la taille change d'un appareil à
+     l'autre. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ouverture"
+    android:inset="22%" />

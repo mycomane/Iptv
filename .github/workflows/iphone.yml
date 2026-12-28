@@ -90,7 +90,7 @@ jobs:
           xcrun simctl io "$id" recordVideo ecrans/ouverture.mov > /dev/null 2>&1 & film=$!
           sleep 3
           xcrun simctl launch --console-pty "$id" com.mycomane.iptv > appli.log 2>&1 &
-          sleep 6; kill -INT "$film"
+          sleep 25; kill -INT "$film"; wait "$film" || true
           n=10
           for i in $(seq 1200); do
             sleep 0.5
