@@ -1,5 +1,6 @@
 // L'appli branchée au faux serveur, qui se promène toute seule. Sert à voir les
-// écrans dans un iPhone simulé, sans vrai compte.
+// écrans dans un téléphone simulé, sans vrai compte. Avec BOUTIQUE, elle essaie
+// puis achète Trivue dans un faux magasin.
 import 'dart:async';
 import 'dart:io';
 
@@ -7,7 +8,13 @@ import 'package:flutter/gestures.dart';
 import 'package:iptv/catalog/catalog.dart';
 import 'package:iptv/catalog/database.dart';
 import 'package:iptv/favorites/library_database.dart';
+import 'package:iptv/lang.dart';
 import 'package:iptv/main.dart';
+import 'package:iptv/shop/edition.dart';
+import 'package:iptv/shop/license.dart';
+import 'package:iptv/shop/shop.dart';
+import 'package:iptv/shop/storefront.dart';
+import 'package:iptv/ui/touch.dart';
 import 'package:http/http.dart' as http;
 import 'package:iptv/profile/profile_store.dart';
 import 'package:iptv/sheet/title_sheet.dart';
@@ -62,16 +69,60 @@ const _walk = [
   ('accueil4', ''),
 ];
 
-/// Le simulateur partage les fichiers du Mac : on dépose ici le nom de la photo
-/// à prendre, et le script l'efface quand elle est prise.
-final _request = File('/tmp/iphone_demo');
+/// La version des magasins, dans la langue de l'appareil.
+final _shopWalk = [
+  ('accueil', tr('Chaînes', 'Channels')),
+  ('chaines', 'Sports'),
+  ('sports', 'CA: Test Sports HD'),
+  ('essai', tr('Commencer mes 7 jours', 'Start my 7 days')),
+  ('direct', '.'),
+  ('direct-boutons', tr('Détails', 'Details')),
+  ('direct-details', '<'),
+  ('retour', '<'),
+  ('retour2', '<'),
+  ('accueil2', tr('Films', 'Movies')),
+  ('films', 'Catégorie 10'),
+  ('affiches', 'numéro 55'),
+  ('fiche', tr('Lire', 'Play')),
+  ('film', '.'),
+  ('film-boutons', '<'),
+  ('fiche2', '<'),
+  ('affiches2', '<'),
+  ('films2', '<'),
+  ('accueil3', tr('Équipe favorite', 'Favorite team')),
+  ('equipe', '<'),
+  ('accueil4', tr('Mon compte', 'My account')),
+  ('compte', '<'),
+  ('accueil5', tr('Trivue à vie', 'Trivue for life')),
+  ('achat', tr('Acheter Trivue à vie', 'Buy Trivue for life')),
+  ('accueil6', tr('Trivue à vie', 'Trivue for life')),
+  ('merci', tr('Terminé', 'Done')),
+  ('accueil7', tr('Chaînes', 'Channels')),
+  ('chaines2', 'Sports'),
+  ('sports2', 'CA: Test Sports HD'),
+  ('direct2', '.'),
+  ('direct2-boutons', tr('Plein écran', 'Full screen')),
+  ('plein-attente', ''),
+];
 
-void main() {
+/// On dépose ici le nom de la photo à prendre, et le script l'efface quand elle
+/// est prise. Le simulateur d'iPhone partage les fichiers du Mac.
+final _request = File(
+  Platform.isAndroid
+      ? '/data/data/com.mycomane.iptv/files/demo'
+      : '/tmp/iphone_demo',
+);
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await findTouch();
   MediaKit.ensureInitialized();
   SheetImage.host = 'http://127.0.0.1:9300/art';
   runApp(
     IptvApp(
+      storefront: shopEdition
+          ? Storefront(license: License(shop: _DemoShop()))
+          : null,
       createTrends: () => Trends(
         httpClient: _FakeTmdb(),
         file: () async => throw const FileSystemException(),
@@ -93,7 +144,7 @@ void main() {
 
 Future<void> _run() async {
   await Future<void>.delayed(const Duration(seconds: 8));
-  for (final (photo, step) in _walk) {
+  for (final (photo, step) in shopEdition ? _shopWalk : _walk) {
     final wait = switch (photo.split('-').last) {
       'boutons' => 1,
       // La rotation est-elle seulement lente ?
@@ -157,6 +208,37 @@ Element _inside(Element page) {
     at = child;
   }
   return at;
+}
+
+/// Un magasin qui accepte tout.
+class _DemoShop implements Shop {
+  bool _owned = false;
+  DateTime? _trial;
+
+  Bought get _now => (owned: _owned, trialStart: _trial);
+
+  @override
+  bool get sellsTrial => true;
+  @override
+  Future<String?> price() async => tr(r'19,99 $', r'$14.99');
+  @override
+  Future<Bought> bought() async => _now;
+  @override
+  Future<Bought> restore() async => _now;
+  @override
+  Future<Bought> identify(String? account) async => _now;
+
+  @override
+  Future<Bought?> buy() async {
+    _owned = true;
+    return _now;
+  }
+
+  @override
+  Future<Bought?> startTrial() async {
+    _trial = DateTime.now();
+    return _now;
+  }
 }
 
 /// TMDB, joué par le faux serveur.

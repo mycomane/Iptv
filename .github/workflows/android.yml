@@ -1,0 +1,81 @@
+# Compile la version des magasins et photographie ses écrans dans un téléphone
+# Android simulé, avec un faux magasin. Rien n'est signé ni publié.
+name: Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/brave-lovelace-fzqh3q]
+    paths: [lib/**, android/**, pubspec.*, tool/iphone_demo.dart, .github/workflows/android.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+env:
+  FLUTTER: 3.50.4
+
+jobs:
+  telephone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer Flutter
+        run: |
+          git clone -q --depth 1 -b "$FLUTTER" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" pub get
+      - name: Préparer la vidéo d'essai
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -qq -y ffmpeg > /dev/null
+          ffmpeg -v error -f lavfi -i testsrc=size=1280x720:rate=30 -f lavfi -i sine=440 -t 60 \
+            -c:v libx264 -preset veryfast -pix_fmt yuv420p -g 60 -b:v 2M -maxrate 2M -bufsize 2M \
+            -c:a aac -f mpegts essai.ts
+          ffmpeg -v error -i essai.ts -c copy -bsf:a aac_adtstoasc essai.mkv
+      - name: Compiler
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          flutter build apk --debug --target-platform android-x64 \
+            --dart-define=BOUTIQUE=true -t tool/iphone_demo.dart
+      - name: Démarrer le téléphone
+        run: |
+          sudo chmod 666 /dev/kvm
+          bin="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image='system-images;android-34;google_apis;x86_64'
+          yes | "$bin/sdkmanager" --install "$image" emulator platform-tools > /dev/null
+          echo no | "$bin/avdmanager" create avd -n essai -k "$image" -d pixel_6 > /dev/null
+          nohup "$ANDROID_HOME/emulator/emulator" -avd essai -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulateur.log 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+      - name: Photographier les écrans
+        run: |
+          mkdir -p ecrans
+          rate=$(( $(stat -c %s essai.ts) / 60 ))
+          dart compile exe tool/fake_xtream_server.dart -o serveur
+          ./serveur essai.ts "$rate" 9300 40 essai.mkv 20 > serveur.log 2>&1 &
+          adb reverse tcp:9300 tcp:9300
+          adb install -r build/app/outputs/flutter-apk/app-debug.apk
+          adb logcat -c
+          adb shell am start -W -n com.mycomane.iptv/.MainActivity
+          n=10
+          for i in $(seq 900); do
+            sleep 0.5
+            photo=$(adb shell run-as com.mycomane.iptv cat files/demo 2> /dev/null | tr -d '\r')
+            [ "$photo" = fin ] && fini=1 && break
+            [ -n "$photo" ] || continue
+            adb exec-out screencap -p > "ecrans/$n-$photo.png"
+            adb shell run-as com.mycomane.iptv rm files/demo
+            n=$((n + 1))
+          done
+          adb logcat -d -s flutter:* AndroidRuntime:E | tail -80 > ecrans/journal.txt
+          cat ecrans/journal.txt; [ "$fini" = 1 ]
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecrans-android
+          path: ecrans
+          retention-days: 7
