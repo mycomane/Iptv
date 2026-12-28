@@ -1,9 +1,9 @@
 {
-  "version": "0.13.1",
-  "commit": "b6cf6f6c60cb35dcc86ca16079f05f01224585ab",
-  "sha256": "b0395ed5a2297d26176ce53d62d1f47611f85c3fea294d3fa30b10d4de0f477d",
+  "version": "0.13.2",
+  "commit": "0e3aa14262b49f9950f2179003e1b622c619d881",
+  "sha256": "a6a9cd130b1aed9edc9c4b52fb343d804476e2a264a5cbbbe395947f7004acec",
   "files": {
-    "arm64-v8a": "83d162de5045fd3de0922af9d900c210ed50f67f3aca9d4f76e096df13d5aab6"
+    "arm64-v8a": "dc28868d00a0ebc194d80a17fdbcf72665e88a79fb65cd78acbb571efa98cfff"
   },
-  "notes": "Un pictogramme devant chaque section, et tes chaînes favorites deviennent « Ma liste · Chaînes »."
+  "notes": "Sous-titres fermés au départ. Sur iPhone : lecteur debout ou couché, plein écran."
 }
