@@ -33,19 +33,34 @@ jobs:
       - name: Compiler pour un vrai iPhone
         run: flutter build ipa --release --no-codesign
 
+  video:
+    # Sous Linux : ffmpeg n'existe pas tout prêt pour les Mac Intel.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Préparer la vidéo d'essai
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -qq -y ffmpeg > /dev/null
+          ffmpeg -v error -f lavfi -i testsrc=size=1280x720:rate=30 -f lavfi -i sine=440 -t 60 \
+            -c:v libx264 -preset veryfast -pix_fmt yuv420p -g 60 -b:v 2M -maxrate 2M -bufsize 2M \
+            -c:a aac -f mpegts essai.ts
+          ffmpeg -v error -i essai.ts -c copy -bsf:a aac_adtstoasc essai.mkv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: essai
+          path: essai.*
+          retention-days: 1
+
   ecrans:
+    needs: video
     runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - *flutter
-      - name: Préparer la vidéo d'essai
-        run: |
-          brew install -q ffmpeg
-          ffmpeg -v error -f lavfi -i testsrc=size=1280x720:rate=30 -f lavfi -i sine=440 -t 60 \
-            -c:v libx264 -preset veryfast -pix_fmt yuv420p -g 60 -b:v 2M -maxrate 2M -bufsize 2M \
-            -c:a aac -f mpegts essai.ts
-          ffmpeg -v error -i essai.ts -c copy -bsf:a aac_adtstoasc essai.mkv
+      - uses: actions/download-artifact@v4
+        with:
+          name: essai
       - name: Compiler pour le simulateur
         run: flutter build ios --simulator --debug -t tool/iphone_demo.dart
       - name: Photographier les écrans
