@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -72,7 +74,12 @@ class SyncServer {
         seen: seen,
       );
     }
-    throw const SyncException('Réponse inattendue du service de synchro.');
+    throw SyncException(
+      tr(
+        'Réponse inattendue du service de synchro.',
+        'Unexpected answer from the sync service.',
+      ),
+    );
   }
 
   Future<void> erase(String token) =>
@@ -98,21 +105,32 @@ class SyncServer {
           )
           .timeout(_timeout);
     } on Exception {
-      throw const SyncException(
-        'Le service de synchro est injoignable. Je réessaierai.',
+      throw SyncException(
+        tr(
+          'Le service de synchro est injoignable. Je réessaierai.',
+          'The sync service can’t be reached. It will be tried again.',
+        ),
       );
     }
     if (response.statusCode ~/ 100 != 2) {
       throw SyncException(
-        'Le service de synchro ne répond pas bien '
-        '(code ${response.statusCode}). Je réessaierai.',
+        tr(
+          'Le service de synchro ne répond pas bien '
+              '(code ${response.statusCode}). Je réessaierai.',
+          'The sync service isn’t working properly (code ${response.statusCode}). It will be tried again.',
+        ),
       );
     }
     final text = utf8.decode(response.bodyBytes);
     try {
       return text.isEmpty ? null : jsonDecode(text);
     } on FormatException {
-      throw const SyncException('Réponse inattendue du service de synchro.');
+      throw SyncException(
+        tr(
+          'Réponse inattendue du service de synchro.',
+          'Unexpected answer from the sync service.',
+        ),
+      );
     }
   }
 

@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -103,7 +105,7 @@ class HockeyCard extends StatelessWidget {
 /// « En cours », « Dans 12 min », « Ce soir à 19 h », « Samedi 3 janvier à
 /// 19 h 30 », à l'heure de l'appareil.
 String whenOf(Game game, DateTime now) {
-  if (game.isOn(now)) return 'En cours';
+  if (game.isOn(now)) return tr('En cours', 'On now');
   if (game.isNear(now)) {
     return 'Dans ${(game.start.difference(now).inSeconds / 60).ceil()} min';
   }
@@ -119,23 +121,44 @@ String whenStarts(DateTime at, DateTime now) {
     start.month,
     start.day,
   ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
-  final minutes = start.minute == 0
-      ? ''
-      : ' ${'${start.minute}'.padLeft(2, '0')}';
   final day = switch (days) {
-    0 => start.hour < 17 ? 'Aujourd’hui' : 'Ce soir',
-    1 => 'Demain',
-    _ =>
+    0 =>
+      start.hour < 17 ? tr('Aujourd’hui', 'Today') : tr('Ce soir', 'Tonight'),
+    1 => tr('Demain', 'Tomorrow'),
+    _ => tr(
       '${_days[start.weekday - 1]} ${start.day == 1 ? '1er' : start.day} '
           '${_months[start.month - 1]}',
+      '${_days[start.weekday - 1]}, ${_months[start.month - 1]} ${start.day}',
+    ),
   };
-  return '$day à ${start.hour} h$minutes';
+  final minutes = '${start.minute}'.padLeft(2, '0');
+  return tr(
+    '$day à ${start.hour} h${start.minute == 0 ? '' : ' $minutes'}',
+    '$day at ${(start.hour + 11) % 12 + 1}:$minutes '
+        '${start.hour < 12 ? 'AM' : 'PM'}',
+  );
 }
 
-const _days = [
-  'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche', //
+List<String> get _days => [
+  tr('Lundi', 'Monday'),
+  tr('Mardi', 'Tuesday'),
+  tr('Mercredi', 'Wednesday'),
+  tr('Jeudi', 'Thursday'),
+  tr('Vendredi', 'Friday'),
+  tr('Samedi', 'Saturday'),
+  tr('Dimanche', 'Sunday'), //
 ];
-const _months = [
-  'janvier', 'février', 'mars', 'avril', 'mai', 'juin', //
-  'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
+List<String> get _months => [
+  tr('janvier', 'January'),
+  tr('février', 'February'),
+  tr('mars', 'March'),
+  tr('avril', 'April'),
+  tr('mai', 'May'),
+  tr('juin', 'June'), //
+  tr('juillet', 'July'),
+  tr('août', 'August'),
+  tr('septembre', 'September'),
+  tr('octobre', 'October'),
+  tr('novembre', 'November'),
+  tr('décembre', 'December'),
 ];

@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -32,7 +34,7 @@ class _TvList extends StatelessWidget {
     return ListenableBuilder(
       listenable: devices,
       builder: (context, _) => AlertDialog(
-        title: const Text('Envoyer à la télé'),
+        title: Text(tr('Envoyer à la télé', 'Send to TV')),
         contentPadding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
         content: SizedBox(
           width: 360,
@@ -55,20 +57,30 @@ class _TvList extends StatelessWidget {
                     onTap: () => choose(devices.airPlayTarget()),
                   ),
                 if (devices.chromecasts.isEmpty)
-                  const ListTile(
+                  ListTile(
                     leading: SizedBox.square(
                       dimension: 24,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     ),
-                    title: Text('Recherche de Chromecast…'),
+                    title: Text(
+                      tr('Recherche de Chromecast…', 'Looking for Chromecast…'),
+                    ),
                     subtitle: Text(
-                      'La télé doit être allumée, sur le même Wi-Fi.',
+                      tr(
+                        'La télé doit être allumée, sur le même Wi-Fi.',
+                        'The TV must be on, on the same Wi-Fi.',
+                      ),
                     ),
                   ),
                 ListTile(
-                  title: const Text('Choisir une télé AirPlay'),
-                  subtitle: const Text(
-                    'Touche le symbole, puis choisis-la ci-dessus.',
+                  title: Text(
+                    tr('Choisir une télé AirPlay', 'Choose an AirPlay TV'),
+                  ),
+                  subtitle: Text(
+                    tr(
+                      'Touche le symbole, puis choisis-la ci-dessus.',
+                      'Tap the icon, then choose it above.',
+                    ),
                   ),
                   leading: SizedBox.square(
                     dimension: 40,
@@ -91,7 +103,7 @@ class _TvList extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler', 'Cancel')),
           ),
         ],
       ),
@@ -145,7 +157,7 @@ class CastView extends StatelessWidget {
                             ? Icons.play_arrow
                             : Icons.pause,
                         label: caster.state == CastState.paused
-                            ? 'Reprendre'
+                            ? tr('Reprendre', 'Resume')
                             : 'Pause',
                         main: true,
                         named: false,
@@ -153,12 +165,15 @@ class CastView extends StatelessWidget {
                       ),
                     FilledButton.tonal(
                       onPressed: () => unawaited(caster.stop()),
-                      child: const Text('Revenir sur l’iPhone'),
+                      child: Text(tr('Revenir sur l’iPhone', 'Back to iPhone')),
                     ),
                     if (caster.error == null)
                       Text(
-                        'Tu peux changer d’appli ou verrouiller l’iPhone. Reste '
-                        'sur cet écran de Trivue : le quitter arrête la télé.',
+                        tr(
+                          'Tu peux changer d’appli ou verrouiller l’iPhone. Reste '
+                              'sur cet écran de Trivue : le quitter arrête la télé.',
+                          'You can switch apps or lock the iPhone. Stay on this Trivue screen: leaving it stops the TV.',
+                        ),
                         textAlign: TextAlign.center,
                         style: texts.bodySmall,
                       ),

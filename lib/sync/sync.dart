@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -82,7 +84,10 @@ class Sync extends ChangeNotifier {
   Future<String?> join(String text) async {
     final code = SyncCode.parse(text);
     if (code == null) {
-      return 'Le code a 20 lettres et chiffres. Vérifie-le.';
+      return tr(
+        'Le code a 20 lettres et chiffres. Vérifie-le.',
+        'The code has 20 letters and digits. Check it.',
+      );
     }
     return _connect(code, create: false);
   }
@@ -99,14 +104,20 @@ class Sync extends ChangeNotifier {
       try {
         final answer = await _server.sync(code.token, since: 0, create: create);
         if (answer == null) {
-          return 'Ce code n’existe pas. Vérifie-le sur l’autre appareil.';
+          return tr(
+            'Ce code n’existe pas. Vérifie-le sur l’autre appareil.',
+            'This code doesn’t exist. Check it on the other device.',
+          );
         }
         await _notes(code).reset();
         await _store.save(code.text);
       } on SyncException catch (e) {
         return e.message;
       } on Exception {
-        return 'Impossible d’enregistrer le code sur cet appareil.';
+        return tr(
+          'Impossible d’enregistrer le code sur cet appareil.',
+          'The code couldn’t be saved on this device.',
+        );
       }
       _code = code;
       _listen();
@@ -127,7 +138,10 @@ class Sync extends ChangeNotifier {
     } on SyncException catch (e) {
       return e.message;
     } on Exception {
-      return 'Impossible de modifier les réglages de cet appareil.';
+      return tr(
+        'Impossible de modifier les réglages de cet appareil.',
+        'This device’s settings couldn’t be changed.',
+      );
     }
     return null;
   });
@@ -197,7 +211,10 @@ class Sync extends ChangeNotifier {
         if (_disposed) return;
         if (answer == null) {
           await _forget(code);
-          error = 'La synchro a été effacée à partir d’un autre appareil.';
+          error = tr(
+            'La synchro a été effacée à partir d’un autre appareil.',
+            'Sync was erased from another device.',
+          );
           return _notify();
         }
         final received = [
@@ -227,7 +244,10 @@ class Sync extends ChangeNotifier {
     } on SyncException catch (e) {
       error = e.message;
     } on Exception {
-      error = 'La synchro a échoué. Je réessaierai.';
+      error = tr(
+        'La synchro a échoué. Je réessaierai.',
+        'Sync failed. It will be tried again.',
+      );
     }
     _notify();
   }

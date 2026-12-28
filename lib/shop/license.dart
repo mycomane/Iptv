@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -143,9 +145,15 @@ class License extends ChangeNotifier {
     } on ShopException catch (e) {
       error = e.message;
     } on SyncException {
-      error = 'Impossible de vérifier l’essai. Vérifie la connexion.';
+      error = tr(
+        'Impossible de vérifier l’essai. Vérifie la connexion.',
+        'The trial couldn’t be checked. Check your connection.',
+      );
     } on Exception {
-      error = 'Le magasin n’a pas pu répondre. Réessaie dans un instant.';
+      error = tr(
+        'Le magasin n’a pas pu répondre. Réessaie dans un instant.',
+        'The store couldn’t answer. Try again in a moment.',
+      );
     }
     await _save();
     _notify();

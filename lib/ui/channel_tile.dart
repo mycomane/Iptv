@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -65,7 +67,7 @@ class ChannelTile extends StatelessWidget {
       final action = await cardMenu(
         context,
         title: channel.name,
-        removeLabel: 'Retirer de Ma liste',
+        removeLabel: tr('Retirer de Ma liste', 'Remove from My List'),
       );
       if (action != CardAction.remove) return;
     }
@@ -76,8 +78,14 @@ class ChannelTile extends StatelessWidget {
         SnackBar(
           content: Text(
             added
-                ? '${channel.name} ajoutée à Ma liste.'
-                : '${channel.name} retirée de Ma liste.',
+                ? tr(
+                    '${channel.name} ajoutée à Ma liste.',
+                    '${channel.name} added to My List.',
+                  )
+                : tr(
+                    '${channel.name} retirée de Ma liste.',
+                    '${channel.name} removed from My List.',
+                  ),
           ),
         ),
       );

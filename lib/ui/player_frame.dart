@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -309,31 +311,54 @@ class _PlayerFrameState extends State<PlayerFrame> {
   }
 
   String? _status(PlaybackSession session) {
-    if (widget.failed) return 'Le lecteur n’a pas pu démarrer.';
+    if (widget.failed) {
+      return tr(
+        'Le lecteur n’a pas pu démarrer.',
+        'The player couldn’t start.',
+      );
+    }
     if (widget.floating?.open ?? false) {
-      return 'L’image est dans la petite fenêtre.';
+      return tr(
+        'L’image est dans la petite fenêtre.',
+        'The picture is in the small window.',
+      );
     }
     if (!session.waiting) return null;
     return switch (session.relayStatus) {
       RelayStatus.refused
           when session.httpCode == 401 || session.httpCode == 403 =>
-        'Le serveur refuse la connexion (erreur ${session.httpCode}).\n'
-            'Ton abonnement est peut-être déjà utilisé sur un autre appareil. '
-            'Nouvel essai…',
-      RelayStatus.refused =>
+        tr(
+          'Le serveur refuse la connexion (erreur ${session.httpCode}).\n'
+              'Ton abonnement est peut-être déjà utilisé sur un autre appareil. '
+              'Nouvel essai…',
+          'The server refused the connection (error ${session.httpCode}).\nYour subscription may already be in use on another device. Trying again…',
+        ),
+      RelayStatus.refused => tr(
         '${widget.subject} ne répond pas (erreur ${session.httpCode}). Nouvel essai…',
-      RelayStatus.interrupted => 'Connexion coupée. Nouvel essai…',
-      RelayStatus.connecting => 'Connexion…',
-      RelayStatus.streaming when widget.onSeek != null && session.tooSlow =>
+        '${widget.subject} isn’t responding (error ${session.httpCode}). Trying again…',
+      ),
+      RelayStatus.interrupted => tr(
+        'Connexion coupée. Nouvel essai…',
+        'Connection lost. Trying again…',
+      ),
+      RelayStatus.connecting => tr('Connexion…', 'Connecting…'),
+      RelayStatus.streaming when widget.onSeek != null && session.tooSlow => tr(
         'Connexion trop lente : '
             '${session.stats.receivedMbps.toStringAsFixed(1)} Mb/s reçus, '
             '${session.stats.streamMbps.toStringAsFixed(1)} requis.\n'
             'Mise en réserve : ${session.stats.reserve.round()} s '
             'sur ${session.restartAt}',
+        'Connection too slow: ${session.stats.receivedMbps.toStringAsFixed(1)} Mbps received, ${session.stats.streamMbps.toStringAsFixed(1)} needed.\nBuffering: ${session.stats.reserve.round()} s of ${session.restartAt}',
+      ),
       // Un film se charge d'un coup : le compte des secondes ne dirait rien.
-      RelayStatus.streaming when widget.onSeek != null => 'Un instant…',
-      RelayStatus.streaming =>
+      RelayStatus.streaming when widget.onSeek != null => tr(
+        'Un instant…',
+        'One moment…',
+      ),
+      RelayStatus.streaming => tr(
         'Mise en réserve : ${session.stats.reserve.round()} s',
+        'Buffering: ${session.stats.reserve.round()} s',
+      ),
     };
   }
 
@@ -382,14 +407,14 @@ class _PlayerFrameState extends State<PlayerFrame> {
       _button(
         'back',
         Icons.replay_10,
-        'Reculer de 10 s',
+        tr('Reculer de 10 s', 'Back 10 s'),
         () => seek(-1),
         named: false,
       ),
     _button(
       'pause',
       widget.paused ? Icons.play_arrow : Icons.pause,
-      widget.paused ? 'Reprendre' : 'Pause',
+      widget.paused ? tr('Reprendre', 'Resume') : 'Pause',
       widget.onTogglePause,
       focusNode: _pauseFocus,
       main: true,
@@ -399,12 +424,17 @@ class _PlayerFrameState extends State<PlayerFrame> {
       _button(
         'forward',
         Icons.forward_30,
-        'Avancer de 30 s',
+        tr('Avancer de 30 s', 'Forward 30 s'),
         () => seek(1),
         named: false,
       ),
     if (widget.onNext case final next?)
-      _button('next', Icons.skip_next, 'Épisode suivant', next),
+      _button(
+        'next',
+        Icons.skip_next,
+        tr('Épisode suivant', 'Next episode'),
+        next,
+      ),
   ];
 
   List<Widget> _settings() => [
@@ -414,7 +444,7 @@ class _PlayerFrameState extends State<PlayerFrame> {
       _button(
         'floating',
         Icons.picture_in_picture_alt,
-        'Petite fenêtre',
+        tr('Petite fenêtre', 'Small window'),
         () => unawaited(floating.start()),
       ),
     // Un réglage de dépannage : il ne sert qu'avec les détails.
@@ -422,27 +452,33 @@ class _PlayerFrameState extends State<PlayerFrame> {
       _button(
         'image',
         Icons.tv,
-        'Image : ${widget.output.label}',
+        tr('Image : ${widget.output.label}', 'Picture: ${widget.output.label}'),
         widget.onToggleOutput,
       ),
     _button(
       'details',
       _details ? Icons.info : Icons.info_outline,
-      _details ? 'Masquer les détails' : 'Détails',
+      _details
+          ? tr('Masquer les détails', 'Hide details')
+          : tr('Détails', 'Details'),
       () => setState(() => _details = !_details),
     ),
     if (touchOnly && !_upright)
       _button(
         'fill',
         _filled ? Icons.close_fullscreen : Icons.open_in_full,
-        _filled ? 'Voir l’image au complet' : 'Remplir l’écran',
+        _filled
+            ? tr('Voir l’image au complet', 'Show the whole picture')
+            : tr('Remplir l’écran', 'Fill the screen'),
         () => setState(() => _filled = !_filled),
       ),
     if (touchOnly && (_upright || _wide))
       _button(
         'wide',
         _wide ? Icons.fullscreen_exit : Icons.fullscreen,
-        _wide ? 'Quitter le plein écran' : 'Plein écran',
+        _wide
+            ? tr('Quitter le plein écran', 'Exit full screen')
+            : tr('Plein écran', 'Full screen'),
         () => _setWide(!_wide),
       ),
   ];
@@ -503,21 +539,30 @@ class _Details extends StatelessWidget {
     final stats = session.stats;
     final rows = {
       'Version': appVersion,
-      'Image': stats.size,
+      tr('Image', 'Picture'): stats.size,
       'Format': stats.codec,
-      'Décodeur': switch (stats.decoder) {
-        'no' => 'processeur (lent)',
+      tr('Décodeur', 'Decoder'): switch (stats.decoder) {
+        'no' => tr('processeur (lent)', 'processor (slow)'),
         '' => '',
-        final chip => 'puce ($chip)',
+        final chip => tr('puce ($chip)', 'chip ($chip)'),
       },
-      'Affichage': '${session.output.label} (${stats.display})',
-      'Images perdues': '${stats.droppedFrames}',
-      'Débit reçu': '${stats.receivedMbps.toStringAsFixed(1)} Mb/s',
-      'Débit vidéo': '${stats.streamMbps.toStringAsFixed(1)} Mb/s',
-      'Réserve': '${stats.reserve.toStringAsFixed(1)} s',
-      'Réserve max.': '${session.maxBytes ~/ (1024 * 1024)} Mo',
-      'Vitesse': '${stats.speed}×',
-      'Reconnexions': '${session.reconnections}',
+      tr('Affichage', 'Display'): '${session.output.label} (${stats.display})',
+      tr('Images perdues', 'Dropped frames'): '${stats.droppedFrames}',
+      tr('Débit reçu', 'Speed received'): tr(
+        '${stats.receivedMbps.toStringAsFixed(1)} Mb/s',
+        '${stats.receivedMbps.toStringAsFixed(1)} Mbps',
+      ),
+      tr('Débit vidéo', 'Video bitrate'): tr(
+        '${stats.streamMbps.toStringAsFixed(1)} Mb/s',
+        '${stats.streamMbps.toStringAsFixed(1)} Mbps',
+      ),
+      tr('Réserve', 'Buffer'): '${stats.reserve.toStringAsFixed(1)} s',
+      tr('Réserve max.', 'Max. buffer'): tr(
+        '${session.maxBytes ~/ (1024 * 1024)} Mo',
+        '${session.maxBytes ~/ (1024 * 1024)} MB',
+      ),
+      tr('Vitesse', 'Speed'): '${stats.speed}×',
+      tr('Reconnexions', 'Reconnections'): '${session.reconnections}',
       ...counters,
     };
     // Sur un iPhone couché, le panneau doit finir au-dessus des boutons.

@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
@@ -56,7 +58,12 @@ class StoreShop implements Shop {
   Future<void> _open() => _ready ??=
       () async {
         if (_key.isEmpty) {
-          throw const ShopException('La boutique n’est pas encore ouverte.');
+          throw ShopException(
+            tr(
+              'La boutique n’est pas encore ouverte.',
+              'The shop isn’t open yet.',
+            ),
+          );
         }
         await Purchases.configure(PurchasesConfiguration(_key));
       }().onError<Object>((error, stack) {
@@ -96,19 +103,30 @@ class StoreShop implements Shop {
 
   static String _explain(PlatformException e) =>
       switch (PurchasesErrorHelper.getErrorCode(e)) {
-        PurchasesErrorCode.paymentPendingError =>
+        PurchasesErrorCode.paymentPendingError => tr(
           'Le paiement attend une approbation. Trivue s’ouvrira dès qu’il sera '
               'accepté.',
-        PurchasesErrorCode.purchaseNotAllowedError =>
+          'The payment is waiting for approval. Trivue will unlock as soon as it’s accepted.',
+        ),
+        PurchasesErrorCode.purchaseNotAllowedError => tr(
           'Les achats sont bloqués sur cet appareil.',
+          'Purchases are blocked on this device.',
+        ),
         PurchasesErrorCode.receiptAlreadyInUseError ||
-        PurchasesErrorCode.receiptInUseByOtherSubscriberError =>
+        PurchasesErrorCode.receiptInUseByOtherSubscriberError => tr(
           'Cet achat est lié à un compte Trivue. Connecte-toi à ce compte pour '
               'le retrouver ici.',
+          'This purchase belongs to a Trivue account. Sign in to that account to use it here.',
+        ),
         PurchasesErrorCode.networkError ||
-        PurchasesErrorCode.offlineConnectionError =>
+        PurchasesErrorCode.offlineConnectionError => tr(
           'Le magasin est injoignable. Vérifie la connexion.',
-        _ => 'Le magasin n’a pas pu répondre. Réessaie dans un instant.',
+          'The store can’t be reached. Check your connection.',
+        ),
+        _ => tr(
+          'Le magasin n’a pas pu répondre. Réessaie dans un instant.',
+          'The store couldn’t answer. Try again in a moment.',
+        ),
       };
 
   Future<StoreProduct> _product(String id) async {
@@ -116,8 +134,11 @@ class StoreShop implements Shop {
       id,
     ], productCategory: ProductCategory.nonSubscription);
     return found.firstOrNull ??
-        (throw const ShopException(
-          'Le magasin n’offre pas cet achat pour le moment.',
+        (throw ShopException(
+          tr(
+            'Le magasin n’offre pas cet achat pour le moment.',
+            'The store doesn’t offer this purchase right now.',
+          ),
         ));
   }
 

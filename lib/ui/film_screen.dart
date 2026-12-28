@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -140,7 +142,7 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
     setState(() => _item = item);
     final startAt = last?.resumeAt ?? Duration.zero;
     if (startAt > Duration.zero) {
-      _show('Reprise à ${clock(startAt)}');
+      _show(tr('Reprise à ${clock(startAt)}', 'Resuming at ${clock(startAt)}'));
     }
     final uri = switch (item.episode) {
       final episode? => widget.client.episodeUri(episode),
@@ -204,7 +206,12 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
 
   void _playEpisode(Episode episode) {
     _player.close();
-    _show('Épisode suivant : ${episode.label}');
+    _show(
+      tr(
+        'Épisode suivant : ${episode.label}',
+        'Next episode: ${episode.label}',
+      ),
+    );
     unawaited(_open(VodItem(_item.title, episode)));
   }
 
@@ -232,8 +239,8 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
   Future<void> _chooseSubtitle(Player player) async {
     final tracks = _real(player.state.tracks.subtitle, (t) => t.id);
     final current = player.state.track.subtitle;
-    final chosen = await _choose('Sous-titres', [
-      ('Aucun', SubtitleTrack.no(), !tracks.contains(current)),
+    final chosen = await _choose(tr('Sous-titres', 'Subtitles'), [
+      (tr('Aucun', 'None'), SubtitleTrack.no(), !tracks.contains(current)),
       for (final t in tracks)
         (_trackName(t.id, t.title, t.language), t, t == current),
     ]);
@@ -267,15 +274,19 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
       if (id(t) != 'auto' && id(t) != 'no') t,
   ];
 
-  static const _languages = {
-    'fr': 'Français', 'fre': 'Français', 'fra': 'Français', //
-    'en': 'Anglais', 'eng': 'Anglais',
-    'es': 'Espagnol', 'spa': 'Espagnol',
-    'de': 'Allemand', 'ger': 'Allemand', 'deu': 'Allemand',
-    'it': 'Italien', 'ita': 'Italien',
-    'pt': 'Portugais', 'por': 'Portugais',
-    'ar': 'Arabe', 'ara': 'Arabe',
-    'ja': 'Japonais', 'jpn': 'Japonais',
+  static final _languages = {
+    'fr': tr('Français', 'French'),
+    'fre': tr('Français', 'French'),
+    'fra': tr('Français', 'French'), //
+    'en': tr('Anglais', 'English'), 'eng': tr('Anglais', 'English'),
+    'es': tr('Espagnol', 'Spanish'), 'spa': tr('Espagnol', 'Spanish'),
+    'de': tr('Allemand', 'German'),
+    'ger': tr('Allemand', 'German'),
+    'deu': tr('Allemand', 'German'),
+    'it': tr('Italien', 'Italian'), 'ita': tr('Italien', 'Italian'),
+    'pt': tr('Portugais', 'Portuguese'), 'por': tr('Portugais', 'Portuguese'),
+    'ar': tr('Arabe', 'Arabic'), 'ara': tr('Arabe', 'Arabic'),
+    'ja': tr('Japonais', 'Japanese'), 'jpn': tr('Japonais', 'Japanese'),
   };
 
   static String _trackName(String id, String? title, String? language) {
@@ -284,7 +295,7 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
       (final name?, final title?) => '$name ($title)',
       (final name?, null) => name,
       (null, final title?) => title,
-      _ => 'Piste $id',
+      _ => tr('Piste $id', 'Track $id'),
     };
   }
 
@@ -294,7 +305,9 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
     final next = _nextEpisode;
     return PlayerFrame(
       session: _player.session,
-      subject: _item.episode == null ? 'Le film' : 'L’épisode',
+      subject: _item.episode == null
+          ? tr('Le film', 'The movie')
+          : tr('L’épisode', 'The episode'),
       failed: _player.failed,
       paused: _player.paused,
       onTogglePause: () {
@@ -312,12 +325,14 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
               _save();
               _playEpisode(next);
             },
-      counters: {'Gels': '${_player.freezes}'},
+      counters: {tr('Gels', 'Freezes'): '${_player.freezes}'},
       actions: [
         // Le même signe que sur la fiche.
         (
           icon: _saved ? Icons.check : Icons.add,
-          label: _saved ? 'Retirer de Ma liste' : 'Ajouter à Ma liste',
+          label: _saved
+              ? tr('Retirer de Ma liste', 'Remove from My List')
+              : tr('Ajouter à Ma liste', 'Add to My List'),
           onPressed: () => unawaited(widget.myList.toggle(_item.title)),
         ),
         if (player != null) ...[
@@ -330,7 +345,7 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
           if (_real(player.state.tracks.subtitle, (t) => t.id).isNotEmpty)
             (
               icon: Icons.closed_caption_outlined,
-              label: 'Sous-titres',
+              label: tr('Sous-titres', 'Subtitles'),
               onPressed: () => unawaited(_chooseSubtitle(player)),
             ),
         ],

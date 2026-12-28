@@ -10,6 +10,7 @@ import 'package:http/testing.dart';
 import 'package:iptv/account/account.dart';
 import 'package:iptv/account/account_server.dart';
 import 'package:iptv/favorites/now_playing.dart';
+import 'package:iptv/lang.dart';
 import 'package:iptv/shop/license.dart';
 import 'package:iptv/shop/shop.dart';
 import 'package:iptv/shop/storefront.dart';
@@ -20,6 +21,7 @@ import 'package:iptv/sync/sync_server.dart';
 import 'package:iptv/favorites/library_database.dart';
 import 'package:iptv/team/team.dart';
 import 'package:iptv/ui/account_screen.dart';
+import 'package:iptv/ui/hockey_card.dart';
 import 'package:iptv/ui/shop_screen.dart';
 import 'package:iptv/ui/touch.dart';
 import 'package:iptv/xtream/client.dart';
@@ -292,6 +294,38 @@ void main() {
     await tester.tap(find.text('Restaurer mes achats'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Aucun achat'), findsOneWidget);
+  });
+
+  testWidgets('anglais : prix, essai et heures', (tester) async {
+    englishForTests = true;
+    addTearDown(() => englishForTests = null);
+    final shop = _FakeShop(clock: () => now);
+    final store = Storefront(
+      license: open(shop, _Memory()),
+      account: Account(
+        server: AccountServer(httpClient: supabase(id: 'u1')),
+        memory: _AccountMemory(),
+      ),
+    );
+    await store.start();
+    await tester.pumpWidget(MaterialApp(home: ShopScreen(storefront: store)));
+    await tester.pumpAndSettle();
+    for (final text in tester.widgetList<Text>(find.byType(Text))) {
+      expect(text.data, isNot(matches(r'[éèêàç]| (le|la|les|un|une|pas) ')));
+    }
+    expect(find.text('Start my 7 days'), findsOneWidget);
+    final late = DateTime(2026, 12, 28, 19, 30);
+    expect(whenStarts(late, now), 'Tonight at 7:30 PM');
+    expect(
+      whenStarts(DateTime(2027, 1, 1, 0, 5), now),
+      'Friday, January 1 at 12:05 AM',
+    );
+    englishForTests = null;
+    expect(whenStarts(late, now), 'Ce soir à 19 h 30');
+    expect(
+      whenStarts(DateTime(2027, 1, 1, 14), now),
+      'Vendredi 1er janvier à 14 h',
+    );
   });
 
   testWidgets('télé : le compte se fait à la manette', (tester) async {

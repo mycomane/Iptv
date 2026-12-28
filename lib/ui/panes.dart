@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -141,7 +143,7 @@ class FirstLoad extends StatelessWidget {
             FilledButton(
               autofocus: true,
               onPressed: onRetry,
-              child: const Text('Réessayer'),
+              child: Text(tr('Réessayer', 'Try again')),
             ),
         ],
       ),
@@ -157,10 +159,16 @@ String grouped(int count) =>
 String ageOf(DateTime last) {
   final age = DateTime.now().difference(last);
   return switch (age) {
-    _ when age.inMinutes < 1 => 'à jour',
-    _ when age.inHours < 1 => 'il y a ${age.inMinutes} min',
-    _ when age.inDays < 1 => 'il y a ${age.inHours} h',
-    _ => 'il y a ${age.inDays} j',
+    _ when age.inMinutes < 1 => tr('à jour', 'up to date'),
+    _ when age.inHours < 1 => tr(
+      'il y a ${age.inMinutes} min',
+      '${age.inMinutes} min ago',
+    ),
+    _ when age.inDays < 1 => tr(
+      'il y a ${age.inHours} h',
+      '${age.inHours} h ago',
+    ),
+    _ => tr('il y a ${age.inDays} j', '${age.inDays} d ago'),
   };
 }
 

@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -203,8 +205,11 @@ class LivePlayer extends ChangeNotifier {
     if (session.reconnections > _seenReconnections) {
       _seenReconnections = session.reconnections;
       onEvent?.call(
-        'Flux coupé puis rouvert, '
-        '${session.stats.reserve.round()} s en réserve.',
+        tr(
+          'Flux coupé puis rouvert, '
+              '${session.stats.reserve.round()} s en réserve.',
+          'Stream lost, then reopened, ${session.stats.reserve.round()} s buffered.',
+        ),
       );
     }
     if (_next != null || _preparing) return _watchNext(session);
@@ -260,7 +265,12 @@ class LivePlayer extends ChangeNotifier {
     if (up && elapsed >= _trial && next.receivedSeconds < elapsed * 0.85) {
       // La connexion ne suit pas : on reste où on était.
       _quality.upFailed();
-      onEvent?.call('Remontée annulée : connexion encore trop lente.');
+      onEvent?.call(
+        tr(
+          'Remontée annulée : connexion encore trop lente.',
+          'Upgrade cancelled: the connection is still too slow.',
+        ),
+      );
       unawaited(_prepare(_current));
       return;
     }
@@ -273,7 +283,12 @@ class LivePlayer extends ChangeNotifier {
       if (elapsed < _silence) return;
       if (_nextRefused && _nextIndex != _current) {
         _refused.add(_nextIndex);
-        onEvent?.call('Une autre qualité est refusée par le fournisseur.');
+        onEvent?.call(
+          tr(
+            'Une autre qualité est refusée par le fournisseur.',
+            'The provider refused another quality.',
+          ),
+        );
         unawaited(_play(null));
         return;
       }

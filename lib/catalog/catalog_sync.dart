@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'package:flutter/foundation.dart';
 
 import '../favorites/favorites.dart';
@@ -57,7 +59,12 @@ class CatalogSync extends ChangeNotifier {
       if (_disposed) return;
       if (channels.isEmpty) {
         // Un serveur en panne répond parfois une liste vide : on garde la copie.
-        throw const XtreamException('Le serveur n’a envoyé aucune chaîne.');
+        throw XtreamException(
+          tr(
+            'Le serveur n’a envoyé aucune chaîne.',
+            'The server sent no channels.',
+          ),
+        );
       }
       await _catalog.replace(categories, channels, DateTime.now());
       await _favorites.relink();
@@ -65,7 +72,10 @@ class CatalogSync extends ChangeNotifier {
     } on XtreamException catch (e) {
       error = e.message;
     } on Exception {
-      error = 'La liste n’a pas pu être enregistrée sur cet appareil.';
+      error = tr(
+        'La liste n’a pas pu être enregistrée sur cet appareil.',
+        'The list couldn’t be saved on this device.',
+      );
     } finally {
       refreshing = false;
       _notify();

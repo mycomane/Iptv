@@ -1,3 +1,4 @@
+import '../lang.dart';
 import '../xtream/models.dart';
 
 enum TitleKind { movie, series }
@@ -88,7 +89,7 @@ class Episode {
   final String? audio;
 
   /// « S1 É3 ».
-  String get label => 'S$season É$number';
+  String get label => tr('S$season É$number', 'S$season E$number');
 }
 
 /// Ce que le fournisseur dit d'un film ou d'une série. Souvent presque rien.
@@ -167,7 +168,7 @@ class TitleInfo {
     final channels = switch (asInt(json['channels'])) {
       8 => ' 7.1',
       6 => ' 5.1',
-      2 => ' stéréo',
+      2 => tr(' stéréo', ' stereo'),
       _ => '',
     };
     final parts = [
@@ -182,11 +183,23 @@ class TitleInfo {
     'ac3': 'Dolby Digital',
     'truehd': 'Dolby TrueHD',
   };
-  static const _languages = {
-    'eng': 'Anglais', 'en': 'Anglais', 'fre': 'Français', 'fra': 'Français', //
-    'fr': 'Français', 'spa': 'Espagnol', 'es': 'Espagnol', 'ita': 'Italien',
-    'ger': 'Allemand', 'deu': 'Allemand', 'por': 'Portugais', 'ara': 'Arabe',
-    'jpn': 'Japonais', 'kor': 'Coréen', 'tur': 'Turc', 'rus': 'Russe',
+  static final _languages = {
+    'eng': tr('Anglais', 'English'),
+    'en': tr('Anglais', 'English'),
+    'fre': tr('Français', 'French'),
+    'fra': tr('Français', 'French'), //
+    'fr': tr('Français', 'French'),
+    'spa': tr('Espagnol', 'Spanish'),
+    'es': tr('Espagnol', 'Spanish'),
+    'ita': tr('Italien', 'Italian'),
+    'ger': tr('Allemand', 'German'),
+    'deu': tr('Allemand', 'German'),
+    'por': tr('Portugais', 'Portuguese'),
+    'ara': tr('Arabe', 'Arabic'),
+    'jpn': tr('Japonais', 'Japanese'),
+    'kor': tr('Coréen', 'Korean'),
+    'tur': tr('Turc', 'Turkish'),
+    'rus': tr('Russe', 'Russian'),
   };
 }
 

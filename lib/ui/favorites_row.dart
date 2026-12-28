@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -46,7 +48,7 @@ class FavoritesRow extends StatelessWidget {
         gap: 12,
         padding: padding,
         nameOf: (i) => items[i].channel.name,
-        removeLabel: 'Retirer de Ma liste',
+        removeLabel: tr('Retirer de Ma liste', 'Remove from My List'),
         card: (i, actions) => _card(context, items[i], i, actions),
         onMove: (from, to) => favorites.move(items[from], to),
         onRemove: (i) => favorites.remove(items[i]),
@@ -86,11 +88,20 @@ class FavoritesRow extends StatelessWidget {
       final foreground = focused ? colors.surface : colors.onSurface;
       final now = switch (favorite.state) {
         FavoriteState.ready => nowPlaying.of(favorite.channel.streamId),
-        FavoriteState.waiting => 'En attente de la liste…',
+        FavoriteState.waiting => tr(
+          'En attente de la liste…',
+          'Waiting for the list…',
+        ),
         FavoriteState.lost =>
           touchOnly
-              ? 'Introuvable. Touche pour choisir.'
-              : 'Introuvable. OK pour choisir.',
+              ? tr(
+                  'Introuvable. Touche pour choisir.',
+                  'Not found. Tap to choose.',
+                )
+              : tr(
+                  'Introuvable. OK pour choisir.',
+                  'Not found. Press OK to choose.',
+                ),
       };
       return Container(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),

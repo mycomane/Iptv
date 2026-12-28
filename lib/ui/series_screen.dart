@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -72,7 +74,12 @@ class _SeriesScreenState extends State<SeriesScreen> {
       final sheet = await client.seriesSheet(id);
       final details = SeriesDetails.fromJson(sheet);
       if (details.episodes.isEmpty) {
-        throw const XtreamException('Le serveur n’a envoyé aucun épisode.');
+        throw XtreamException(
+          tr(
+            'Le serveur n’a envoyé aucun épisode.',
+            'The server sent no episodes.',
+          ),
+        );
       }
       await catalog.saveSeriesSheet(id, sheet);
       if (mounted) setState(() => _details = details);
@@ -117,8 +124,11 @@ class _SeriesScreenState extends State<SeriesScreen> {
               children: [
                 PlayButton(
                   label: progress!.isEmpty
-                      ? 'Commencer'
-                      : 'Continuer : ${next.label}',
+                      ? tr('Commencer', 'Start')
+                      : tr(
+                          'Continuer : ${next.label}',
+                          'Continue: ${next.label}',
+                        ),
                   icon: Icons.play_arrow,
                   autofocus: true,
                   onPressed: () => _play(next),
@@ -128,7 +138,10 @@ class _SeriesScreenState extends State<SeriesScreen> {
             ),
       middle: (sheet) => next == null
           ? FirstLoad(
-              message: 'Je cherche les épisodes.',
+              message: tr(
+                'Je cherche les épisodes.',
+                'Looking for the episodes.',
+              ),
               error: _error,
               onRetry: _load,
             )
@@ -161,9 +174,13 @@ class _SeriesScreenState extends State<SeriesScreen> {
               children: [
                 for (final s in details.seasons)
                   _SeasonTab(
-                    label: s == 0 ? 'Épisodes spéciaux' : 'Saison $s',
+                    label: s == 0
+                        ? tr('Épisodes spéciaux', 'Specials')
+                        : tr('Saison $s', 'Season $s'),
                     selected: s == season,
-                    focusNode: _tabs[s] ??= FocusNode(debugLabel: 'saison $s'),
+                    focusNode: _tabs[s] ??= FocusNode(
+                      debugLabel: tr('saison $s', 'season $s'),
+                    ),
                     onPressed: () => setState(() => _season = s),
                   ),
               ],

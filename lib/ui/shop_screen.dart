@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -23,7 +25,9 @@ Future<bool> mayWatch(BuildContext context) async {
 String? trialLeft(License license) {
   if (license.state != LicenseState.trial) return null;
   final days = license.daysLeft;
-  return days <= 1 ? 'Essai : dernier jour' : 'Essai : $days jours restants';
+  return days <= 1
+      ? tr('Essai : dernier jour', 'Trial: last day')
+      : tr('Essai : $days jours restants', 'Trial: $days days left');
 }
 
 /// L'essai, l'achat unique et la restauration.
@@ -82,10 +86,16 @@ class _ShopScreenState extends State<ShopScreen> {
       final state = _license.state;
       return FormPage(
         title: switch (state) {
-          LicenseState.fresh => 'Essaie Trivue pendant 7 jours',
-          LicenseState.expired => 'Ton essai est terminé',
-          LicenseState.owned => 'Merci!',
-          _ => 'Trivue à vie',
+          LicenseState.fresh => tr(
+            'Essaie Trivue pendant 7 jours',
+            'Try Trivue for 7 days',
+          ),
+          LicenseState.expired => tr(
+            'Ton essai est terminé',
+            'Your trial is over',
+          ),
+          LicenseState.owned => tr('Merci!', 'Thank you!'),
+          _ => tr('Trivue à vie', 'Trivue for life'),
         },
         error: _message,
         children: state == LicenseState.owned
@@ -98,66 +108,88 @@ class _ShopScreenState extends State<ShopScreen> {
   );
 
   List<Widget> _waiting() => [
-    const Text('Je demande au magasin où tu en es.'),
+    Text(tr('Je demande au magasin où tu en es.', 'Checking with the store.')),
     if (_busy)
       const Center(child: CircularProgressIndicator())
     else
       FilledButton(
         autofocus: !touchOnly,
         onPressed: () => _do(_license.refresh, leave: false),
-        child: const Text('Réessayer'),
+        child: Text(tr('Réessayer', 'Try again')),
       ),
     ..._already(),
   ];
 
   List<Widget> _thanks() => [
-    const Text(
-      'Trivue est à toi, à vie. Avec un compte Trivue, le même achat ouvre '
-      'aussi tes autres appareils, Apple et Android.',
+    Text(
+      tr(
+        'Trivue est à toi, à vie. Avec un compte Trivue, le même achat ouvre '
+            'aussi tes autres appareils, Apple et Android.',
+        'Trivue is yours, for life. With a Trivue account, the same purchase also unlocks your other devices, Apple and Android.',
+      ),
     ),
     FilledButton(
       autofocus: !touchOnly,
       onPressed: () => Navigator.of(context).pop(),
-      child: const Text('Terminé'),
+      child: Text(tr('Terminé', 'Done')),
     ),
     _accountButton(),
   ];
 
   List<Widget> _offer(LicenseState state) {
-    final price = _license.price ?? '19,99 \$ CA (14,99 \$ US)';
+    final price =
+        _license.price ??
+        tr('19,99 \$ CA (14,99 \$ US)', '\$14.99 US (\$19.99 CA)');
     return [
       Text(switch (state) {
-        LicenseState.fresh =>
+        LicenseState.fresh => tr(
           'Tout est ouvert pendant 7 jours, gratuitement et sans carte de '
               'crédit. Après, tu peux encore ouvrir Trivue et voir tes listes, '
               'mais plus rien ne joue avant l’achat.',
-        LicenseState.expired =>
+          'Everything is unlocked for 7 days, free and without a credit card. After that, you can still open Trivue and see your lists, but nothing plays until you buy it.',
+        ),
+        LicenseState.expired => tr(
           'Tes listes et tes profils sont encore là. Pour regarder de nouveau, '
               'il reste un seul achat à faire.',
-        _ =>
+          'Your lists and profiles are still here. To watch again, there’s just one purchase to make.',
+        ),
+        _ => tr(
           '${trialLeft(_license)}. Tout est ouvert d’ici là; ensuite, plus rien '
               'ne joue avant l’achat.',
+          '${trialLeft(_license)}. Everything is unlocked until then; after that, nothing plays until you buy it.',
+        ),
       }),
       Text(
-        '$price, une seule fois. Pas d’abonnement, pas de pub. Les taxes '
-        's’ajoutent selon l’endroit.',
+        tr(
+          '$price, une seule fois. Pas d’abonnement, pas de pub. Les taxes '
+              's’ajoutent selon l’endroit.',
+          '$price, one time. No subscription, no ads. Taxes are added depending on where you live.',
+        ),
       ),
       if (state == LicenseState.fresh)
         FilledButton(
           autofocus: !touchOnly,
           onPressed: _busy ? null : () => _do(_license.startTrial),
-          child: Text(_busy ? 'Un instant…' : 'Commencer mes 7 jours'),
+          child: Text(
+            _busy
+                ? tr('Un instant…', 'One moment…')
+                : tr('Commencer mes 7 jours', 'Start my 7 days'),
+          ),
         ),
       if (state == LicenseState.fresh)
         FilledButton.tonal(
           onPressed: _busy ? null : () => _do(_license.buy),
-          child: const Text('Acheter tout de suite'),
+          child: Text(tr('Acheter tout de suite', 'Buy now')),
         )
       else
         FilledButton(
           autofocus: !touchOnly,
           onPressed: _busy ? null : () => _do(_license.buy),
-          child: Text(_busy ? 'Un instant…' : 'Acheter Trivue à vie'),
+          child: Text(
+            _busy
+                ? tr('Un instant…', 'One moment…')
+                : tr('Acheter Trivue à vie', 'Buy Trivue for life'),
+          ),
         ),
       ..._already(),
     ];
@@ -169,13 +201,19 @@ class _ShopScreenState extends State<ShopScreen> {
           ? null
           : () => _do(
               _license.restore,
-              nothing: 'Aucun achat de Trivue trouvé ici.',
+              nothing: tr(
+                'Aucun achat de Trivue trouvé ici.',
+                'No Trivue purchase found here.',
+              ),
             ),
-      child: const Text('Restaurer mes achats'),
+      child: Text(tr('Restaurer mes achats', 'Restore my purchases')),
     ),
     _accountButton(),
-    const Text(
-      'Trivue est un lecteur : il ne fournit aucune chaîne ni aucun film.',
+    Text(
+      tr(
+        'Trivue est un lecteur : il ne fournit aucune chaîne ni aucun film.',
+        'Trivue is a player: it doesn’t provide any channels or movies.',
+      ),
       textAlign: TextAlign.center,
     ),
   ];
@@ -190,8 +228,8 @@ class _ShopScreenState extends State<ShopScreen> {
           ),
     child: Text(
       widget.storefront.account.id == null
-          ? 'J’ai un compte Trivue'
-          : 'Mon compte Trivue',
+          ? tr('J’ai un compte Trivue', 'I have a Trivue account')
+          : tr('Mon compte Trivue', 'My Trivue account'),
     ),
   );
 }

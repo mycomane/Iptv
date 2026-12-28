@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -28,8 +30,11 @@ class ChannelSearchScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SearchScreen(
-    hint: 'Chercher une chaîne',
-    example: 'Écris le début d’un nom : « rds », « tf1 »…',
+    hint: tr('Chercher une chaîne', 'Search channels'),
+    example: tr(
+      'Écris le début d’un nom : « rds », « tf1 »…',
+      'Type the start of a name: “news”, “sport”…',
+    ),
     initial: replacing,
     search: catalog.search,
     results: (found) => ListView.builder(
@@ -149,7 +154,10 @@ class _SearchScreenState<T> extends State<SearchScreen<T>> {
                       child: Text(
                         _searched.isEmpty
                             ? widget.example
-                            : 'Rien pour « $_searched ».',
+                            : tr(
+                                'Rien pour « $_searched ».',
+                                'Nothing for “$_searched”.',
+                              ),
                       ),
                     )
                   : KeyedSubtree(

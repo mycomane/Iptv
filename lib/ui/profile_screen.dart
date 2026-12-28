@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -51,16 +53,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _submit() async {
     final server = XtreamProfile.parseServer(_server.text);
     if (server == null) {
-      setState(() => _error = 'Adresse du serveur invalide.');
+      setState(
+        () => _error = tr(
+          'Adresse du serveur invalide.',
+          'Invalid server address.',
+        ),
+      );
       return;
     }
     if (_username.text.trim().isEmpty || _password.text.trim().isEmpty) {
-      setState(() => _error = 'Entre l’utilisateur et le mot de passe.');
+      setState(
+        () => _error = tr(
+          'Entre l’utilisateur et le mot de passe.',
+          'Enter the username and password.',
+        ),
+      );
       return;
     }
     final name = _name.text.trim();
     final profile = XtreamProfile(
-      name: name.isEmpty ? 'Mon abonnement' : name,
+      name: name.isEmpty ? tr('Mon abonnement', 'My subscription') : name,
       server: server,
       username: _username.text.trim(),
       password: _password.text.trim(),
@@ -77,7 +89,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } on XtreamException catch (e) {
       error = e.message;
     } on PlatformException {
-      error = 'Impossible d’enregistrer le profil sur cet appareil.';
+      error = tr(
+        'Impossible d’enregistrer le profil sur cet appareil.',
+        'The profile couldn’t be saved on this device.',
+      );
     } finally {
       client.close();
     }
@@ -123,27 +138,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             BackButton(onPressed: widget.onCancel),
                           Expanded(
                             child: Text(
-                              'Ton abonnement',
+                              tr('Ton abonnement', 'Your subscription'),
                               style: theme.textTheme.headlineMedium,
                             ),
                           ),
                         ],
                       ),
-                      _field(_name, 'Nom du profil (facultatif)'),
+                      _field(
+                        _name,
+                        tr(
+                          'Nom du profil (facultatif)',
+                          'Profile name (optional)',
+                        ),
+                      ),
                       _field(
                         _server,
-                        'Serveur (http://adresse:port)',
+                        tr(
+                          'Serveur (http://adresse:port)',
+                          'Server (http://address:port)',
+                        ),
                         keyboard: TextInputType.url,
                       ),
-                      _field(_username, 'Utilisateur'),
+                      _field(_username, tr('Utilisateur', 'Username')),
                       _field(
                         _password,
-                        'Mot de passe',
+                        tr('Mot de passe', 'Password'),
                         obscure: !_showPassword,
                         last: true,
                       ),
                       SwitchListTile(
-                        title: const Text('Afficher le mot de passe'),
+                        title: Text(
+                          tr('Afficher le mot de passe', 'Show password'),
+                        ),
                         value: _showPassword,
                         onChanged: (v) => setState(() => _showPassword = v),
                       ),
@@ -157,12 +183,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       FilledButton(
                         style: _buttonStyle(theme.colorScheme),
                         onPressed: _busy ? null : _submit,
-                        child: Text(_busy ? 'Connexion…' : 'Se connecter'),
+                        child: Text(
+                          _busy
+                              ? tr('Connexion…', 'Connecting…')
+                              : tr('Se connecter', 'Connect'),
+                        ),
                       ),
                       if (widget.onCancel case final cancel?)
                         TextButton(
                           onPressed: cancel,
-                          child: const Text('Annuler'),
+                          child: Text(tr('Annuler', 'Cancel')),
                         ),
                       Text(
                         'Version $appVersion',

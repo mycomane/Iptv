@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -66,7 +68,10 @@ class Account extends ChangeNotifier {
   /// Envoie un code à [address]. Rend l'erreur.
   Future<String?> sendCode(String address) async {
     if (!_address.hasMatch(address.trim())) {
-      return 'Écris ton adresse courriel au complet.';
+      return tr(
+        'Écris ton adresse courriel au complet.',
+        'Enter your full email address.',
+      );
     }
     return _try(() => _server.sendCode(address.trim()));
   }
@@ -74,7 +79,12 @@ class Account extends ChangeNotifier {
   /// Ouvre le compte de [address], neuf ou non. Rend l'erreur.
   Future<String?> signIn(String address, String code) async {
     final digits = code.replaceAll(RegExp(r'\s'), '');
-    if (!_digits.hasMatch(digits)) return 'Entre le code reçu par courriel.';
+    if (!_digits.hasMatch(digits)) {
+      return tr(
+        'Entre le code reçu par courriel.',
+        'Enter the code you received by email.',
+      );
+    }
     return _try(() async {
       await _keep(await _server.verify(address.trim(), digits));
       _notify();
@@ -114,7 +124,7 @@ class Account extends ChangeNotifier {
   Future<String> _access() async {
     final refresh = _refresh;
     if (refresh == null) {
-      throw const AccountException('Connecte-toi d’abord.');
+      throw AccountException(tr('Connecte-toi d’abord.', 'Sign in first.'));
     }
     try {
       final session = await _server.renew(refresh);
@@ -153,7 +163,10 @@ class Account extends ChangeNotifier {
     } on AccountException catch (e) {
       return e.message;
     } on Exception {
-      return 'Impossible de garder le compte sur cet appareil.';
+      return tr(
+        'Impossible de garder le compte sur cet appareil.',
+        'The account couldn’t be saved on this device.',
+      );
     }
   }
 

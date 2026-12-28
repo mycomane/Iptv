@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 /// Les serveurs Xtream mélangent les types : un même champ arrive en nombre
 /// chez l'un et en texte chez l'autre. Toute lecture passe donc par ces deux
 /// fonctions.
@@ -103,7 +105,7 @@ class LiveChannel {
     if (id == null) return null;
     return LiveChannel(
       streamId: id,
-      name: asText(json['name']) ?? 'Chaîne $id',
+      name: asText(json['name']) ?? tr('Chaîne $id', 'Channel $id'),
       categoryId: asText(json['category_id']),
       logo: asText(json['stream_icon']),
       epgChannelId: asText(json['epg_channel_id']),

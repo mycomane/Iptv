@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -57,7 +59,7 @@ class TitleActions {
       final action = await cardMenu(
         context,
         title: plainName(title.name),
-        removeLabel: 'Retirer de Ma liste',
+        removeLabel: tr('Retirer de Ma liste', 'Remove from My List'),
       );
       if (action != CardAction.remove) return;
     }
@@ -65,8 +67,11 @@ class TitleActions {
     if (!context.mounted) return;
     _tell(
       context,
-      '${plainName(title.name)} : '
-      '${added ? 'ajouté à Ma liste' : 'retiré de Ma liste'}.',
+      tr(
+        '${plainName(title.name)} : '
+            '${added ? 'ajouté à Ma liste' : 'retiré de Ma liste'}.',
+        '${plainName(title.name)}: ${added ? 'added to My List' : 'removed from My List'}.',
+      ),
     );
   }
 
@@ -121,7 +126,7 @@ class TitleActions {
     final rest = progress.duration > Duration.zero && !progress.finished
         // La barre de progression dit le reste.
         ? episode == null
-              ? 'Reste ${spoken(left)}'
+              ? tr('Reste ${spoken(left)}', '${spoken(left)} left')
               : spoken(left)
         : null;
     return (
@@ -138,7 +143,10 @@ class TitleActions {
     final action = await cardMenu(
       context,
       title: plainName(item.title.name),
-      removeLabel: 'Retirer de Continuer à regarder',
+      removeLabel: tr(
+        'Retirer de Continuer à regarder',
+        'Remove from Continue watching',
+      ),
     );
     if (action == CardAction.remove) await watching.remove(item);
   }
@@ -185,8 +193,13 @@ class TitleActions {
     }
   }
 
-  static void _missing(BuildContext context, VodTitle title) =>
-      _tell(context, '« ${title.name} » est introuvable chez ce fournisseur.');
+  static void _missing(BuildContext context, VodTitle title) => _tell(
+    context,
+    tr(
+      '« ${title.name} » est introuvable chez ce fournisseur.',
+      '“${title.name}” can’t be found with this provider.',
+    ),
+  );
 
   static void _push(BuildContext context, TitleKind kind, Widget screen) =>
       unawaited(

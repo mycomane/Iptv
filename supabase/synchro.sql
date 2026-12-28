@@ -54,7 +54,7 @@ begin
     raise exception 'demande invalide';
   end if;
   if p_create then
-    if (select count(*) from trivue.carnets) >= 1000 then
+    if (select count(*) from trivue.carnets) >= 50000 then
       raise exception 'complet';
     end if;
     insert into trivue.carnets (id) values (v_id) on conflict do nothing;

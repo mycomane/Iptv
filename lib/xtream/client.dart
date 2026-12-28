@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
@@ -38,12 +40,20 @@ class XtreamClient {
     final json = _decode(await _call({}, _timeout));
     final info = json is Map<String, dynamic> ? json['user_info'] : null;
     if (info is! Map<String, dynamic>) {
-      throw const XtreamException(
-        'Ce serveur ne répond pas comme un serveur Xtream.',
+      throw XtreamException(
+        tr(
+          'Ce serveur ne répond pas comme un serveur Xtream.',
+          'This server doesn’t answer like an Xtream server.',
+        ),
       );
     }
     if (asInt(info['auth']) == 0) {
-      throw const XtreamException('Utilisateur ou mot de passe refusé.');
+      throw XtreamException(
+        tr(
+          'Utilisateur ou mot de passe refusé.',
+          'Username or password refused.',
+        ),
+      );
     }
     return XtreamAccount.fromJson(info);
   }
@@ -141,7 +151,12 @@ class XtreamClient {
   ) => Isolate.run(() {
     final json = _decode(body);
     if (json is! List) {
-      throw const XtreamException('Le serveur a envoyé une liste illisible.');
+      throw XtreamException(
+        tr(
+          'Le serveur a envoyé une liste illisible.',
+          'The server sent an unreadable list.',
+        ),
+      );
     }
     return [
       for (final item in json.whereType<Map<String, dynamic>>()) ?parse(item),
@@ -153,7 +168,12 @@ class XtreamClient {
       // Souvent servi sans charset : `response.body` lirait du latin-1.
       return jsonDecode(utf8.decode(body, allowMalformed: true));
     } on FormatException {
-      throw const XtreamException('Le serveur a envoyé une réponse illisible.');
+      throw XtreamException(
+        tr(
+          'Le serveur a envoyé une réponse illisible.',
+          'The server sent an unreadable answer.',
+        ),
+      );
     }
   }
 
@@ -166,19 +186,35 @@ class XtreamClient {
     try {
       response = await _http.get(uri).timeout(timeout);
     } on TimeoutException {
-      throw const XtreamException('Le serveur met trop de temps à répondre.');
+      throw XtreamException(
+        tr(
+          'Le serveur met trop de temps à répondre.',
+          'The server is taking too long to answer.',
+        ),
+      );
     } on Exception {
-      throw const XtreamException(
-        'Serveur injoignable. Vérifie l’adresse et la connexion Internet.',
+      throw XtreamException(
+        tr(
+          'Serveur injoignable. Vérifie l’adresse et la connexion Internet.',
+          'Server can’t be reached. Check the address and your Internet connection.',
+        ),
       );
     }
     if (response.statusCode == 401 || response.statusCode == 403) {
       throw XtreamException(
-        'Accès refusé par le serveur (erreur ${response.statusCode}).',
+        tr(
+          'Accès refusé par le serveur (erreur ${response.statusCode}).',
+          'Access refused by the server (error ${response.statusCode}).',
+        ),
       );
     }
     if (response.statusCode != 200) {
-      throw XtreamException('Erreur ${response.statusCode} du serveur.');
+      throw XtreamException(
+        tr(
+          'Erreur ${response.statusCode} du serveur.',
+          'Server error ${response.statusCode}.',
+        ),
+      );
     }
     return response.bodyBytes;
   }

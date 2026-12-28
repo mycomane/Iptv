@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -367,9 +369,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ? _content()
                     : _sync.ready
                     ? FirstLoad(
-                        message:
-                            'Je copie la liste des chaînes sur cet appareil. '
-                            'C’est long seulement la première fois.',
+                        message: tr(
+                          'Je copie la liste des chaînes sur cet appareil. '
+                              'C’est long seulement la première fois.',
+                          'Copying the channel list to this device. It’s only slow the first time.',
+                        ),
                         error: _sync.error,
                         onRetry: _sync.refresh,
                       )
@@ -387,7 +391,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _sections.keys.where((k) => _started[k]?.isNotEmpty ?? false).firstOrNull;
 
   static String _name(TitleKind kind) =>
-      kind == TitleKind.series ? 'Séries' : 'Films';
+      kind == TitleKind.series ? tr('Séries', 'Series') : tr('Films', 'Movies');
 
   Widget _bar() {
     final nothingBelow =
@@ -405,7 +409,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           children: [
             _button(
               Section.live,
-              'Chaînes',
+              tr('Chaînes', 'Channels'),
               () => _push(
                 SectionTheme(
                   Section.live,
@@ -421,17 +425,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
             _button(
               Section.series,
-              'Séries',
+              tr('Séries', 'Series'),
               () => _openSection(TitleKind.series),
             ),
             _button(
               Section.movies,
-              'Films',
+              tr('Films', 'Movies'),
               () => _openSection(TitleKind.movie),
             ),
             HeaderAction(
               Icons.search,
-              'Chercher une chaîne',
+              tr('Chercher une chaîne', 'Search channels'),
               () => _push(
                 ChannelSearchScreen(
                   catalog: widget.catalog,
@@ -442,23 +446,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
             HeaderAction(
               Icons.monitor_heart_outlined,
-              'Journal des gels',
+              tr('Journal des gels', 'Freeze log'),
               () => _push(JournalScreen(journal: Journal.instance)),
             ),
             if (_store case final store?) ...[
               HeaderAction(
                 Icons.sports,
-                'Équipe favorite',
+                tr('Équipe favorite', 'Favorite team'),
                 () => _push(TeamScreen(team: _team)),
               ),
               HeaderAction(
                 Icons.workspace_premium_outlined,
-                'Trivue à vie',
+                tr('Trivue à vie', 'Trivue for life'),
                 () => _push(ShopScreen(storefront: store)),
               ),
               HeaderAction(
                 Icons.account_circle_outlined,
-                'Mon compte',
+                tr('Mon compte', 'My account'),
                 () => _push(AccountScreen(storefront: store)),
               ),
             ] else
@@ -470,12 +474,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             if (_store == null && _devices.available)
               HeaderAction(
                 Icons.devices,
-                'Mes appareils',
+                tr('Mes appareils', 'My devices'),
                 () => _push(SyncScreen(sync: _devices)),
               ),
             HeaderAction(
               Icons.settings,
-              'Modifier le profil',
+              tr('Modifier le profil', 'Edit profile'),
               widget.onEditProfile,
             ),
           ],
@@ -523,7 +527,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           if (_sync.error case final error?)
             Padding(
               padding: rowSide,
-              child: Text('Ancienne liste. $error', style: texts.bodySmall),
+              child: Text(
+                tr('Ancienne liste. $error', 'Old list. $error'),
+                style: texts.bodySmall,
+              ),
             ),
           if (_hockey.next case final game?)
             Padding(
@@ -551,7 +558,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             SectionTheme(
               Section.live,
               child: LabeledRow(
-                title: 'Ma liste · Chaînes',
+                title: tr('Ma liste · Chaînes', 'My List · Channels'),
                 height: FavoritesRow.height,
                 child: FavoritesRow(
                   favorites: _favorites,
@@ -566,9 +573,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
               child: Text(
-                'Ma liste est vide. Ouvre « Chaînes », puis '
-                '${touchOnly ? 'garde le doigt' : 'maintiens OK'} sur une '
-                'chaîne pour l’ajouter ici.',
+                tr(
+                  'Ma liste est vide. Ouvre « Chaînes », puis '
+                      '${touchOnly ? 'garde le doigt' : 'maintiens OK'} sur une '
+                      'chaîne pour l’ajouter ici.',
+                  'My List is empty. Open “Channels”, then ${touchOnly ? 'touch and hold' : 'hold OK on'} a channel to add it here.',
+                ),
               ),
             ),
           for (final kind in _sections.keys)
@@ -576,7 +586,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               SectionTheme(
                 Section.of(kind),
                 child: PosterRow(
-                  title: 'Continuer à regarder · ${_name(kind)}',
+                  title: tr(
+                    'Continuer à regarder · ${_name(kind)}',
+                    'Continue watching · ${_name(kind)}',
+                  ),
                   posters: [
                     for (final p in started.take(_rowLength))
                       (p.item.groupKey, _actions.started(context, p)),
@@ -593,7 +606,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               SectionTheme(
                 Section.of(kind),
                 child: LabeledRow(
-                  title: 'Ma liste · ${_name(kind)}',
+                  title: tr(
+                    'Ma liste · ${_name(kind)}',
+                    'My List · ${_name(kind)}',
+                  ),
                   height: PosterTile.size.height,
                   child: MovableRow(
                     ids: [for (final s in saved) VodItem.groupKeyOf(s.title)],
@@ -601,7 +617,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     gap: 14,
                     padding: rowSide,
                     nameOf: (i) => plainName(saved[i].title.name),
-                    removeLabel: 'Retirer de Ma liste',
+                    removeLabel: tr(
+                      'Retirer de Ma liste',
+                      'Remove from My List',
+                    ),
                     card: (i, actions) =>
                         PosterTile(_actions.saved(context, saved[i], actions)),
                     onMove: (from, to) => _myList.move(kind, from, to),
@@ -638,9 +657,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             child: Text(
               [
                 if (_sync.refreshing)
-                  'Mise à jour de la liste…'
+                  tr('Mise à jour de la liste…', 'Updating the list…')
                 else if (_sync.refreshedAt case final at?)
-                  '${grouped(_sync.channelCount)} chaînes · ${ageOf(at)}',
+                  tr(
+                    '${grouped(_sync.channelCount)} chaînes · ${ageOf(at)}',
+                    '${grouped(_sync.channelCount)} channels · ${ageOf(at)}',
+                  ),
                 if (_trends.enabled) 'Tendances : TMDB',
                 if (_store case final store?) ?trialLeft(store.license),
                 'Version $appVersion',

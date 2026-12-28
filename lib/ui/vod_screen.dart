@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -115,9 +117,12 @@ class _VodScreenState extends State<VodScreen> {
   void _search() => _push(
     SearchScreen<VodTitle>(
       hint: _kind == TitleKind.movie
-          ? 'Chercher un film'
-          : 'Chercher une série',
-      example: 'Écris un ou deux mots du titre.',
+          ? tr('Chercher un film', 'Search movies')
+          : tr('Chercher une série', 'Search series'),
+      example: tr(
+        'Écris un ou deux mots du titre.',
+        'Type a word or two of the title.',
+      ),
       search: (text) => _actions.catalog.search(_kind, text),
       results: (found) => PosterGrid(
         count: found.length,
@@ -131,7 +136,7 @@ class _VodScreenState extends State<VodScreen> {
   Widget build(BuildContext context) => SplitView(
     left: _leftPane(),
     right: _opened ? _rightPane : null,
-    placeholder: 'Choisis une catégorie.',
+    placeholder: tr('Choisis une catégorie.', 'Choose a category.'),
     leaveFromRight: _selected == null,
     onClose: _close,
   );
@@ -140,19 +145,25 @@ class _VodScreenState extends State<VodScreen> {
     final sync = widget.sync;
     final started = _started ?? const [];
     return Pane(
-      title: _kind == TitleKind.movie ? 'Films' : 'Séries',
+      title: _kind == TitleKind.movie
+          ? tr('Films', 'Movies')
+          : tr('Séries', 'Series'),
       section: Section.of(_kind),
       leading: const ScreenBack(),
       status: _status(),
       actions: [
-        HeaderAction(Icons.search, 'Chercher', _search),
-        HeaderAction(Icons.refresh, 'Mettre la liste à jour', sync.refresh),
+        HeaderAction(Icons.search, tr('Chercher', 'Search'), _search),
+        HeaderAction(
+          Icons.refresh,
+          tr('Mettre la liste à jour', 'Update the list'),
+          sync.refresh,
+        ),
       ],
       body: Column(
         children: [
           if (started.isNotEmpty)
             FocusTile(
-              label: 'Continuer à regarder',
+              label: tr('Continuer à regarder', 'Continue watching'),
               leading: const Icon(Icons.play_circle),
               focusNode: _continueFocus,
               selected: _opened && _selected == null,
@@ -162,10 +173,12 @@ class _VodScreenState extends State<VodScreen> {
             child: sync.refreshedAt == null
                 ? sync.ready
                       ? FirstLoad(
-                          message:
-                              'Je copie la liste sur cet appareil. Elle est '
-                              'grosse : compte une minute ou deux, seulement '
-                              'la première fois.',
+                          message: tr(
+                            'Je copie la liste sur cet appareil. Elle est '
+                                'grosse : compte une minute ou deux, seulement '
+                                'la première fois.',
+                            'Copying the list to this device. It’s big: allow a minute or two, only the first time.',
+                          ),
                           error: sync.error,
                           onRetry: sync.refresh,
                         )
@@ -192,7 +205,7 @@ class _VodScreenState extends State<VodScreen> {
       final started = _started ?? const [];
       return Pane(
         key: const ValueKey('continuer'),
-        title: 'Continuer à regarder',
+        title: tr('Continuer à regarder', 'Continue watching'),
         leading: leading,
         body: PosterGrid(
           count: started.length,
@@ -220,9 +233,15 @@ class _VodScreenState extends State<VodScreen> {
     final sync = widget.sync;
     final last = sync.refreshedAt;
     if (last == null) return null;
-    if (sync.refreshing) return 'Mise à jour de la liste…';
-    if (sync.error case final error?) return 'Ancienne liste. $error';
-    final noun = _kind == TitleKind.movie ? 'films' : 'séries';
+    if (sync.refreshing) {
+      return tr('Mise à jour de la liste…', 'Updating the list…');
+    }
+    if (sync.error case final error?) {
+      return tr('Ancienne liste. $error', 'Old list. $error');
+    }
+    final noun = _kind == TitleKind.movie
+        ? tr('films', 'movies')
+        : tr('séries', 'series');
     return '${grouped(sync.count)} $noun · ${ageOf(last)}';
   }
 }

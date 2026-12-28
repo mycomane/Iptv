@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -169,8 +171,14 @@ class _PlayerScreenState extends State<PlayerScreen>
         () => setState(() => _notice = null),
       );
       _notice = _player.current > _shown
-          ? 'Connexion faible : passage en $quality'
-          : 'Connexion rétablie : retour en $quality';
+          ? tr(
+              'Connexion faible : passage en $quality',
+              'Weak connection: switching to $quality',
+            )
+          : tr(
+              'Connexion rétablie : retour en $quality',
+              'Connection restored: back to $quality',
+            );
       _log(_notice!);
     }
     _shown = _player.current;
@@ -196,11 +204,22 @@ class _PlayerScreenState extends State<PlayerScreen>
         }
 
         return SimpleDialog(
-          title: const Text('Qualité'),
+          title: Text(tr('Qualité', 'Quality')),
           children: [
-            option('Auto : baisse si la connexion faiblit', 0, automatic: true),
+            option(
+              tr(
+                'Auto : baisse si la connexion faiblit',
+                'Auto: lowers if the connection weakens',
+              ),
+              0,
+              automatic: true,
+            ),
             for (final (i, _) in _versions.indexed)
-              option('Toujours ${_quality(i)}', i, automatic: false),
+              option(
+                tr('Toujours ${_quality(i)}', 'Always ${_quality(i)}'),
+                i,
+                automatic: false,
+              ),
           ],
         );
       },
@@ -217,7 +236,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         ? CastView(caster: _caster, title: _versions[_player.current].name)
         : PlayerFrame(
             session: _player.session,
-            subject: 'La chaîne',
+            subject: tr('La chaîne', 'The channel'),
             failed: _player.failed,
             paused: _player.paused,
             onTogglePause: _player.togglePause,
@@ -226,8 +245,8 @@ class _PlayerScreenState extends State<PlayerScreen>
             onToggleOutput: _player.toggleOutput,
             floating: _floating,
             counters: {
-              'Gels': '${_player.freezes}',
-              'Bascules': '${_player.switches}',
+              tr('Gels', 'Freezes'): '${_player.freezes}',
+              tr('Bascules', 'Switches'): '${_player.switches}',
             },
             actions: [
               (
@@ -235,8 +254,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                     ? Icons.check
                     : Icons.add,
                 label: widget.favorites.contains(widget.channel)
-                    ? 'Retirer de Ma liste'
-                    : 'Ajouter à Ma liste',
+                    ? tr('Retirer de Ma liste', 'Remove from My List')
+                    : tr('Ajouter à Ma liste', 'Add to My List'),
                 onPressed: () =>
                     unawaited(widget.favorites.toggle(widget.channel)),
               ),
@@ -244,14 +263,20 @@ class _PlayerScreenState extends State<PlayerScreen>
                 (
                   icon: Icons.high_quality_outlined,
                   label: _player.automatic
-                      ? 'Qualité : Auto (${_quality(_player.current)})'
-                      : 'Qualité : ${_quality(_player.current)}',
+                      ? tr(
+                          'Qualité : Auto (${_quality(_player.current)})',
+                          'Quality: Auto (${_quality(_player.current)})',
+                        )
+                      : tr(
+                          'Qualité : ${_quality(_player.current)}',
+                          'Quality: ${_quality(_player.current)}',
+                        ),
                   onPressed: () => unawaited(_chooseQuality()),
                 ),
               if (CastDevices.supported)
                 (
                   icon: Icons.cast,
-                  label: 'Envoyer à la télé',
+                  label: tr('Envoyer à la télé', 'Send to TV'),
                   onPressed: () => unawaited(_sendToTv()),
                 ),
             ],
@@ -273,7 +298,12 @@ class _PlayerScreenState extends State<PlayerScreen>
                             .clamp(0, 1),
                       ),
                     ),
-                    Text('Réserve ${session.stats.reserve.round()} s'),
+                    Text(
+                      tr(
+                        'Réserve ${session.stats.reserve.round()} s',
+                        'Buffer ${session.stats.reserve.round()} s',
+                      ),
+                    ),
                   ],
                 ),
               ],

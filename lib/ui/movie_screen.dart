@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -75,14 +77,16 @@ class _MovieScreenState extends State<MovieScreen> {
           runSpacing: 10,
           children: [
             PlayButton(
-              label: resuming ? 'Reprendre à ${clock(at)}' : 'Lire',
+              label: resuming
+                  ? tr('Reprendre à ${clock(at)}', 'Resume at ${clock(at)}')
+                  : tr('Lire', 'Play'),
               icon: Icons.play_arrow,
               autofocus: true,
               onPressed: _play,
             ),
             if (resuming)
               PlayButton(
-                label: 'Revoir du début',
+                label: tr('Revoir du début', 'Start over'),
                 icon: Icons.replay,
                 primary: false,
                 onPressed: () => _play(fromStart: true),

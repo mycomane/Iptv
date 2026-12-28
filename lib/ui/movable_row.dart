@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -96,8 +98,14 @@ class _MovableRowState extends State<MovableRow> {
             SnackBar(
               content: Text(
                 touchOnly
-                    ? 'Touche les flèches, puis la carte pour la poser.'
-                    : 'Gauche ou droite pour déplacer, OK pour poser.',
+                    ? tr(
+                        'Touche les flèches, puis la carte pour la poser.',
+                        'Tap the arrows, then the card to drop it.',
+                      )
+                    : tr(
+                        'Gauche ou droite pour déplacer, OK pour poser.',
+                        'Left or right to move, OK to drop.',
+                      ),
               ),
             ),
           );

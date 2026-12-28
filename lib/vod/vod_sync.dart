@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'package:flutter/foundation.dart';
 
 import '../xtream/client.dart';
@@ -48,7 +50,12 @@ class VodSync extends ChangeNotifier {
       final titles = await _client.titles(kind);
       if (_disposed) return;
       if (titles.isEmpty) {
-        throw const XtreamException('Le serveur n’a envoyé aucun titre.');
+        throw XtreamException(
+          tr(
+            'Le serveur n’a envoyé aucun titre.',
+            'The server sent no titles.',
+          ),
+        );
       }
       await _catalog.replace(
         kind,
@@ -61,7 +68,10 @@ class VodSync extends ChangeNotifier {
     } on XtreamException catch (e) {
       error = e.message;
     } on Exception {
-      error = 'La liste n’a pas pu être enregistrée sur cet appareil.';
+      error = tr(
+        'La liste n’a pas pu être enregistrée sur cet appareil.',
+        'The list couldn’t be saved on this device.',
+      );
     } finally {
       refreshing = false;
       _notify();

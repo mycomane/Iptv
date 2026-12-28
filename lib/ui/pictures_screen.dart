@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -57,8 +59,14 @@ class _PicturesScreenState extends State<PicturesScreen> {
                 widget.pictures[i].url('w1280'),
                 fit: BoxFit.contain,
                 cacheWidth: 1280,
-                errorBuilder: (_, _, _) =>
-                    const Center(child: Text('Cette image ne se charge pas.')),
+                errorBuilder: (_, _, _) => Center(
+                  child: Text(
+                    tr(
+                      'Cette image ne se charge pas.',
+                      'This picture won’t load.',
+                    ),
+                  ),
+                ),
               ),
             ),
             const SafeArea(child: ScreenBack()),

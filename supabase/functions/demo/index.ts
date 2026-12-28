@@ -20,7 +20,7 @@ const BURST_SECONDS = 8;
 const MAX_MS = 140_000;
 
 const CHANNELS = [
-  { id: 1, name: "CA: Trivue Démo HD", file: "direct-hd.ts", seconds: 180 },
+  { id: 1, name: "CA: Trivue Démo HD", file: "direct-hd.ts", seconds: 150 },
   { id: 2, name: "CA: Trivue Démo SD", file: "direct-sd.ts", seconds: 180 },
 ];
 

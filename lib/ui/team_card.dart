@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -52,7 +54,10 @@ class TeamCard extends StatelessWidget {
         child: FocusTile(
           label: channel == null ? team.name! : found!.program.title,
           subtitle: channel == null
-              ? 'Rien d’annoncé pour l’instant sur les chaînes de Ma liste'
+              ? tr(
+                  'Rien d’annoncé pour l’instant sur les chaînes de Ma liste',
+                  'Nothing scheduled right now on the channels in My List',
+                )
               : '${_when(found!.program.start, now)} · ${channel.name}',
           leading: const Icon(Icons.sports, size: 32),
           trailing: near && channel != null
@@ -74,10 +79,13 @@ class TeamCard extends StatelessWidget {
       .push(MaterialPageRoute<void>(builder: (_) => TeamScreen(team: team)));
 
   static String _when(DateTime start, DateTime now) {
-    if (!now.isBefore(start)) return 'En cours';
+    if (!now.isBefore(start)) return tr('En cours', 'On now');
     final left = start.difference(now);
     return left <= _soon
-        ? 'Dans ${(left.inSeconds / 60).ceil()} min'
+        ? tr(
+            'Dans ${(left.inSeconds / 60).ceil()} min',
+            'In ${(left.inSeconds / 60).ceil()} min',
+          )
         : whenStarts(start, now);
   }
 }
@@ -108,32 +116,35 @@ class _TeamScreenState extends State<TeamScreen> {
 
   @override
   Widget build(BuildContext context) => FormPage(
-    title: 'Équipe favorite',
+    title: tr('Équipe favorite', 'Favorite team'),
     children: [
-      const Text(
-        'Écris le nom de ton équipe comme dans le guide télé. L’accueil '
-        'montrera son prochain match, s’il est au guide d’une chaîne de Ma '
-        'liste.',
+      Text(
+        tr(
+          'Écris le nom de ton équipe comme dans le guide télé. L’accueil '
+              'montrera son prochain match, s’il est au guide d’une chaîne de Ma '
+              'liste.',
+          'Type your team’s name as it appears in the TV guide. The home screen will show its next game, if it’s in the guide of a channel in My List.',
+        ),
       ),
       TextField(
         controller: _name,
         autocorrect: false,
         textInputAction: TextInputAction.done,
         onSubmitted: _choose,
-        decoration: const InputDecoration(
-          labelText: 'Nom de l’équipe',
+        decoration: InputDecoration(
+          labelText: tr('Nom de l’équipe', 'Team name'),
           border: OutlineInputBorder(),
         ),
       ),
       FilledButton(
         autofocus: !touchOnly,
         onPressed: () => _choose(_name.text),
-        child: const Text('Enregistrer'),
+        child: Text(tr('Enregistrer', 'Save')),
       ),
       if (widget.team.name != null)
         TextButton(
           onPressed: () => _choose(''),
-          child: const Text('Ne plus suivre d’équipe'),
+          child: Text(tr('Ne plus suivre d’équipe', 'Stop following a team')),
         ),
     ],
   );

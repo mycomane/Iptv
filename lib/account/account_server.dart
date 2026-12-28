@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -30,8 +32,10 @@ class AccountServer {
   }) : _http = httpClient ?? http.Client();
 
   static const _timeout = Duration(seconds: 20);
-  static const _silent =
-      'Le service de comptes est injoignable. Vérifie la connexion.';
+  static final _silent = tr(
+    'Le service de comptes est injoignable. Vérifie la connexion.',
+    'The account service can’t be reached. Check your connection.',
+  );
 
   final http.Client _http;
   final String _base;
@@ -45,13 +49,19 @@ class AccountServer {
       'create_user': true,
     });
     if (status == 429) {
-      throw const AccountException(
-        'Trop de codes demandés. Attends une minute, puis réessaie.',
+      throw AccountException(
+        tr(
+          'Trop de codes demandés. Attends une minute, puis réessaie.',
+          'Too many codes requested. Wait a minute, then try again.',
+        ),
       );
     }
     if (status == 400 || status == 422) {
-      throw const AccountException(
-        'Cette adresse courriel n’est pas acceptée.',
+      throw AccountException(
+        tr(
+          'Cette adresse courriel n’est pas acceptée.',
+          'This email address isn’t accepted.',
+        ),
       );
     }
     if (status ~/ 100 != 2) throw _unwell(status);
@@ -64,11 +74,19 @@ class AccountServer {
       'token': code,
     });
     if (status == 429) {
-      throw const AccountException('Trop d’essais. Attends quelques minutes.');
+      throw AccountException(
+        tr(
+          'Trop d’essais. Attends quelques minutes.',
+          'Too many attempts. Wait a few minutes.',
+        ),
+      );
     }
     if (status ~/ 100 == 4) {
-      throw const AccountException(
-        'Ce code n’est pas bon, ou il est trop vieux.',
+      throw AccountException(
+        tr(
+          'Ce code n’est pas bon, ou il est trop vieux.',
+          'This code is wrong or has expired.',
+        ),
       );
     }
     return _session(status, json);
@@ -79,8 +97,11 @@ class AccountServer {
       'refresh_token': refresh,
     });
     if (status == 400 || status == 401 || status == 403) {
-      throw const AccountException(
-        'Connecte-toi de nouveau à ton compte Trivue.',
+      throw AccountException(
+        tr(
+          'Connecte-toi de nouveau à ton compte Trivue.',
+          'Sign in to your Trivue account again.',
+        ),
         signedOut: true,
       );
     }
@@ -99,7 +120,12 @@ class AccountServer {
   Future<String> syncCode(String access, String mine) async {
     final code = await _call('trivue_compte', {'p_code': mine}, access);
     if (code is String) return code;
-    throw const AccountException('Réponse inattendue du service de comptes.');
+    throw AccountException(
+      tr(
+        'Réponse inattendue du service de comptes.',
+        'Unexpected answer from the account service.',
+      ),
+    );
   }
 
   Future<void> erase(String access) =>
@@ -113,7 +139,7 @@ class AccountServer {
     try {
       return await _functions.call(function, body, session: access);
     } on SyncException {
-      throw const AccountException(_silent);
+      throw AccountException(_silent);
     }
   }
 
@@ -126,11 +152,20 @@ class AccountServer {
     }) {
       return (id: id, email: email, access: access, refresh: refresh);
     }
-    throw const AccountException('Réponse inattendue du service de comptes.');
+    throw AccountException(
+      tr(
+        'Réponse inattendue du service de comptes.',
+        'Unexpected answer from the account service.',
+      ),
+    );
   }
 
-  static AccountException _unwell(int status) =>
-      AccountException('Le service de comptes ne répond pas bien ($status).');
+  static AccountException _unwell(int status) => AccountException(
+    tr(
+      'Le service de comptes ne répond pas bien ($status).',
+      'The account service isn’t working properly ($status).',
+    ),
+  );
 
   Future<(int, Object?)> _post(
     String path,
@@ -158,7 +193,7 @@ class AccountServer {
       }
       return (response.statusCode, json);
     } on Exception {
-      throw const AccountException(_silent);
+      throw AccountException(_silent);
     }
   }
 

@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -44,12 +46,17 @@ Future<CardAction?> cardMenu(
               if (canMove)
                 option(
                   Icons.swap_horiz,
-                  'Déplacer',
+                  tr('Déplacer', 'Move'),
                   CardAction.move,
                   first: true,
                 ),
               option(Icons.delete_outline, removeLabel, CardAction.remove),
-              option(Icons.close, 'Annuler', null, first: !canMove),
+              option(
+                Icons.close,
+                tr('Annuler', 'Cancel'),
+                null,
+                first: !canMove,
+              ),
             ],
           ),
         ),

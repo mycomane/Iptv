@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -81,16 +83,28 @@ String freezeCause({
   int? refusedCode,
 }) {
   if (refusedCode != null) {
-    return 'Gel : le fournisseur refuse la connexion (code $refusedCode).';
+    return tr(
+      'Gel : le fournisseur refuse la connexion (code $refusedCode).',
+      'Freeze: the provider refused the connection (code $refusedCode).',
+    );
   }
   final received = receivedMbps.toStringAsFixed(1);
   final stream = streamMbps.toStringAsFixed(1);
   if (receivedMbps < 0.3 || receivedMbps < streamMbps * 0.1) {
-    return 'Gel : plus rien reçu, coupure plus longue que la réserve.';
+    return tr(
+      'Gel : plus rien reçu, coupure plus longue que la réserve.',
+      'Freeze: nothing received, the outage outlasted the buffer.',
+    );
   }
   if (receivedMbps < streamMbps) {
-    return 'Gel : débit trop faible, $received Mb/s reçus pour $stream requis.';
+    return tr(
+      'Gel : débit trop faible, $received Mb/s reçus pour $stream requis.',
+      'Freeze: connection too slow, $received Mbps received, $stream needed.',
+    );
   }
-  return 'Gel malgré un débit suffisant ($received Mb/s pour $stream) : '
-      'flux irrégulier, ou problème de l’appli.';
+  return tr(
+    'Gel malgré un débit suffisant ($received Mb/s pour $stream) : '
+        'flux irrégulier, ou problème de l’appli.',
+    'Freeze despite enough speed ($received Mbps for $stream): uneven stream, or a problem in the app.',
+  );
 }

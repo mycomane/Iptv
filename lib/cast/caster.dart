@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -42,16 +44,23 @@ class Caster extends ChangeNotifier {
   bool get active => target != null;
 
   String get message {
-    final name = target?.name ?? 'la télé';
+    final name = target?.name ?? tr('la télé', 'the TV');
     if (error case final error?) return error;
     return switch (state) {
-      CastState.playing => 'Sur $name',
-      CastState.paused => 'En pause sur $name',
-      _ when _relayStatus == RelayStatus.refused =>
+      CastState.playing => tr('Sur $name', 'On $name'),
+      CastState.paused => tr('En pause sur $name', 'Paused on $name'),
+      _ when _relayStatus == RelayStatus.refused => tr(
         'Le fournisseur refuse la connexion. Nouvel essai…',
-      _ when _relayStatus == RelayStatus.interrupted =>
+        'Your provider refused the connection. Trying again…',
+      ),
+      _ when _relayStatus == RelayStatus.interrupted => tr(
         'Connexion coupée. Nouvel essai…',
-      _ => 'Préparation de l’image pour $name…',
+        'Connection lost. Trying again…',
+      ),
+      _ => tr(
+        'Préparation de l’image pour $name…',
+        'Preparing the picture for $name…',
+      ),
     };
   }
 
@@ -73,7 +82,12 @@ class Caster extends ChangeNotifier {
     final address = await host();
     if (!active()) return;
     if (address == null) {
-      return _fail('Connecte l’iPhone au même Wi-Fi que la télé.');
+      return _fail(
+        tr(
+          'Connecte l’iPhone au même Wi-Fi que la télé.',
+          'Connect the iPhone to the same Wi-Fi as the TV.',
+        ),
+      );
     }
     for (final source in sources) {
       await Future<void>.delayed(_releaseDelay);
@@ -99,7 +113,12 @@ class Caster extends ChangeNotifier {
         video = await server.ready.timeout(_patience);
       } on TimeoutException {
         if (active()) {
-          _fail('La chaîne ne répond pas. Réessaie dans un moment.');
+          _fail(
+            tr(
+              'La chaîne ne répond pas. Réessaie dans un moment.',
+              'The channel isn’t responding. Try again in a moment.',
+            ),
+          );
         }
         return;
       }
@@ -111,7 +130,12 @@ class Caster extends ChangeNotifier {
       target.onState = (state) {
         if (!active()) return;
         if (state == CastState.failed) {
-          return _fail('${target.name} n’a pas pu lire cette chaîne.');
+          return _fail(
+            tr(
+              '${target.name} n’a pas pu lire cette chaîne.',
+              '${target.name} couldn’t play this channel.',
+            ),
+          );
         }
         this.state = state;
         if (state == CastState.ended) {
@@ -123,7 +147,12 @@ class Caster extends ChangeNotifier {
       return target.load(server.uri, title);
     }
     if (active()) {
-      _fail('Cette chaîne est dans un format que la télé ne lit pas (HEVC).');
+      _fail(
+        tr(
+          'Cette chaîne est dans un format que la télé ne lit pas (HEVC).',
+          'This channel uses a format the TV can’t play (HEVC).',
+        ),
+      );
     }
   }
 

@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../catalog/catalog.dart';
@@ -66,7 +68,7 @@ class _LiveScreenState extends State<LiveScreen> {
               child: _channelPane(_selected!, onBack),
             )
           : null,
-      placeholder: 'Choisis une catégorie.',
+      placeholder: tr('Choisis une catégorie.', 'Choose a category.'),
       onClose: () => _select(null),
     );
   }
@@ -74,15 +76,15 @@ class _LiveScreenState extends State<LiveScreen> {
   Widget _categoryPane() => ListenableBuilder(
     listenable: widget.sync,
     builder: (context, _) => Pane(
-      title: 'En direct',
+      title: tr('En direct', 'Live'),
       section: Section.live,
       leading: const ScreenBack(),
       status: _status(),
       actions: [
-        HeaderAction(Icons.search, 'Chercher', _search),
+        HeaderAction(Icons.search, tr('Chercher', 'Search'), _search),
         HeaderAction(
           Icons.refresh,
-          'Mettre la liste à jour',
+          tr('Mettre la liste à jour', 'Update the list'),
           widget.sync.refresh,
         ),
       ],
@@ -98,9 +100,11 @@ class _LiveScreenState extends State<LiveScreen> {
             )
           : widget.sync.ready
           ? FirstLoad(
-              message:
-                  'Je copie la liste des chaînes sur cet appareil. '
-                  'C’est long seulement la première fois.',
+              message: tr(
+                'Je copie la liste des chaînes sur cet appareil. '
+                    'C’est long seulement la première fois.',
+                'Copying the channel list to this device. It’s only slow the first time.',
+              ),
               error: widget.sync.error,
               onRetry: widget.sync.refresh,
             )
@@ -142,8 +146,15 @@ class _LiveScreenState extends State<LiveScreen> {
   String? _status() {
     final last = widget.sync.refreshedAt;
     if (last == null) return null;
-    if (widget.sync.refreshing) return 'Mise à jour de la liste…';
-    if (widget.sync.error case final error?) return 'Ancienne liste. $error';
-    return '${grouped(widget.sync.channelCount)} chaînes · ${ageOf(last)}';
+    if (widget.sync.refreshing) {
+      return tr('Mise à jour de la liste…', 'Updating the list…');
+    }
+    if (widget.sync.error case final error?) {
+      return tr('Ancienne liste. $error', 'Old list. $error');
+    }
+    return tr(
+      '${grouped(widget.sync.channelCount)} chaînes · ${ageOf(last)}',
+      '${grouped(widget.sync.channelCount)} channels · ${ageOf(last)}',
+    );
   }
 }

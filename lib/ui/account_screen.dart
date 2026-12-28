@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -82,7 +84,7 @@ class _AccountScreenState extends State<AccountScreen> {
       widget.storefront.license,
     ]),
     builder: (context, _) => FormPage(
-      title: 'Mon compte',
+      title: tr('Mon compte', 'My account'),
       error: _error,
       children: widget.storefront.account.id != null
           ? _on()
@@ -93,10 +95,13 @@ class _AccountScreenState extends State<AccountScreen> {
   );
 
   List<Widget> _off() => [
-    const Text(
-      'Avec un compte, un seul achat ouvre tous tes appareils, Apple et '
-      'Android, et Ma liste te suit. C’est facultatif, et il n’y a pas de mot '
-      'de passe : tu reçois un code par courriel.',
+    Text(
+      tr(
+        'Avec un compte, un seul achat ouvre tous tes appareils, Apple et '
+            'Android, et Ma liste te suit. C’est facultatif, et il n’y a pas de mot '
+            'de passe : tu reçois un code par courriel.',
+        'With an account, one purchase unlocks all your devices, Apple and Android, and My List follows you. It’s optional, and there’s no password: you get a code by email.',
+      ),
     ),
     TextField(
       key: const ValueKey('courriel'),
@@ -108,26 +113,36 @@ class _AccountScreenState extends State<AccountScreen> {
       autofillHints: const [AutofillHints.email],
       textInputAction: TextInputAction.done,
       onSubmitted: (_) => unawaited(_send()),
-      decoration: const InputDecoration(
-        labelText: 'Ton courriel',
+      decoration: InputDecoration(
+        labelText: tr('Ton courriel', 'Your email'),
         border: OutlineInputBorder(),
       ),
     ),
     FilledButton(
       autofocus: !touchOnly,
       onPressed: _busy ? null : _send,
-      child: Text(_busy ? 'Un instant…' : 'Recevoir un code'),
+      child: Text(
+        _busy
+            ? tr('Un instant…', 'One moment…')
+            : tr('Recevoir un code', 'Get a code'),
+      ),
     ),
-    const Text(
-      'Ton abonnement IPTV reste sur chaque appareil : Trivue ne l’envoie '
-      'jamais.',
+    Text(
+      tr(
+        'Ton abonnement IPTV reste sur chaque appareil : Trivue ne l’envoie '
+            'jamais.',
+        'Your IPTV subscription stays on each device: Trivue never sends it.',
+      ),
     ),
   ];
 
   List<Widget> _waiting() => [
     Text(
-      'Un code est parti à ${_email.text.trim()}. Regarde aussi dans les '
-      'indésirables.',
+      tr(
+        'Un code est parti à ${_email.text.trim()}. Regarde aussi dans les '
+            'indésirables.',
+        'A code was sent to ${_email.text.trim()}. Check your spam folder too.',
+      ),
     ),
     TextField(
       key: const ValueKey('code'),
@@ -138,32 +153,52 @@ class _AccountScreenState extends State<AccountScreen> {
       autofillHints: const [AutofillHints.oneTimeCode],
       textInputAction: TextInputAction.done,
       onSubmitted: (_) => unawaited(_signIn()),
-      decoration: const InputDecoration(
-        labelText: 'Code reçu',
+      decoration: InputDecoration(
+        labelText: tr('Code reçu', 'Code received'),
         border: OutlineInputBorder(),
       ),
     ),
     FilledButton(
       onPressed: _busy ? null : _signIn,
-      child: Text(_busy ? 'Un instant…' : 'Me connecter'),
+      child: Text(
+        _busy
+            ? tr('Un instant…', 'One moment…')
+            : tr('Me connecter', 'Sign in'),
+      ),
     ),
     TextButton(
       onPressed: _busy ? null : () => setState(() => _sent = false),
-      child: const Text('Changer de courriel ou renvoyer un code'),
+      child: Text(
+        tr(
+          'Changer de courriel ou renvoyer un code',
+          'Change email or resend a code',
+        ),
+      ),
     ),
   ];
 
   List<Widget> _on() => [
-    Text('Connecté : ${widget.storefront.account.email}'),
+    Text(
+      tr(
+        'Connecté : ${widget.storefront.account.email}',
+        'Signed in: ${widget.storefront.account.email}',
+      ),
+    ),
     Text(
       widget.storefront.license.state == LicenseState.owned
-          ? 'Ton achat ouvre chaque appareil où tu te connectes.'
-          : 'Aucun achat dans ce compte pour le moment.',
+          ? tr(
+              'Ton achat ouvre chaque appareil où tu te connectes.',
+              'Your purchase unlocks every device where you sign in.',
+            )
+          : tr(
+              'Aucun achat dans ce compte pour le moment.',
+              'No purchase in this account yet.',
+            ),
     ),
     FilledButton(
       autofocus: !touchOnly,
       onPressed: _busy ? null : () => Navigator.of(context).pop(),
-      child: const Text('Terminé'),
+      child: Text(tr('Terminé', 'Done')),
     ),
     TextButton(
       onPressed: _busy
@@ -172,17 +207,24 @@ class _AccountScreenState extends State<AccountScreen> {
               await widget.storefront.account.signOut();
               return null;
             }),
-      child: const Text('Me déconnecter'),
+      child: Text(tr('Me déconnecter', 'Sign out')),
     ),
     if (_erasing)
-      const Text(
-        'Le compte et la copie en ligne de Ma liste seront effacés. L’achat '
-        'reste valable dans le magasin où tu l’as fait, mais n’ouvrira plus '
-        'tes appareils de l’autre magasin.',
+      Text(
+        tr(
+          'Le compte et la copie en ligne de Ma liste seront effacés. L’achat '
+              'reste valable dans le magasin où tu l’as fait, mais n’ouvrira plus '
+              'tes appareils de l’autre magasin.',
+          'Your account and the online copy of My List will be erased. Your purchase stays valid in the store where you made it, but will no longer unlock your devices from the other store.',
+        ),
       ),
     TextButton(
       onPressed: _busy ? null : _erase,
-      child: Text(_erasing ? 'Oui, effacer mon compte' : 'Effacer mon compte'),
+      child: Text(
+        _erasing
+            ? tr('Oui, effacer mon compte', 'Yes, delete my account')
+            : tr('Effacer mon compte', 'Delete my account'),
+      ),
     ),
   ];
 }

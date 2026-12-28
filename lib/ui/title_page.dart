@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 import 'dart:math';
 
@@ -133,7 +135,10 @@ class _TitlePageState extends State<TitlePage> {
                     _pictures(sheet.pictures),
                   if (_similar.isNotEmpty)
                     PosterRow(
-                      title: 'Titres semblables dans ta liste',
+                      title: tr(
+                        'Titres semblables dans ta liste',
+                        'Similar titles in your list',
+                      ),
                       posters: [
                         for (final t in _similar)
                           ('${t.id}', widget.actions.trending(context, t)),
@@ -334,7 +339,10 @@ class _TitlePageState extends State<TitlePage> {
     final facts = [
       ?sheet?.released?.year.toString() ?? widget.title.year,
       if (seasons > 0)
-        '$seasons saison${seasons > 1 ? 's' : ''}'
+        tr(
+          '$seasons saison${seasons > 1 ? 's' : ''}',
+          '$seasons season${seasons > 1 ? 's' : ''}',
+        )
       else if (duration != null && widget.title.kind == TitleKind.movie)
         spoken(duration),
       if (genres.isNotEmpty) genres.take(2).join(', ') else ?info?.genre,
@@ -374,7 +382,7 @@ class _TitlePageState extends State<TitlePage> {
               spacing: 4,
               children: [
                 const Icon(Icons.star, size: 18, color: Color(0xFFFFC94D)),
-                Text('$score %'),
+                Text(tr('$score %', '$score%')),
               ],
             ),
           if (sheet?.certificate case final certificate?)
@@ -432,7 +440,7 @@ class _TitlePageState extends State<TitlePage> {
             ),
             if (long)
               Text(
-                _wholePlot ? 'Moins' : 'Plus',
+                _wholePlot ? tr('Moins', 'Less') : tr('Plus', 'More'),
                 style: style?.copyWith(
                   color: colors.primary,
                   fontWeight: FontWeight.bold,
@@ -451,7 +459,7 @@ class _TitlePageState extends State<TitlePage> {
   );
 
   Widget _cast(List<CastMember> cast) => LabeledRow(
-    title: 'Distribution',
+    title: tr('Distribution', 'Cast'),
     height: 158,
     child: ListView.separated(
       scrollDirection: Axis.horizontal,
@@ -463,7 +471,7 @@ class _TitlePageState extends State<TitlePage> {
   );
 
   Widget _pictures(List<SheetImage> pictures) => LabeledRow(
-    title: 'Images',
+    title: tr('Images', 'Pictures'),
     height: 135,
     child: ListView.separated(
       scrollDirection: Axis.horizontal,
@@ -495,20 +503,31 @@ class _TitlePageState extends State<TitlePage> {
     final directors = sheet?.directors ?? const [];
     final facts = [
       if (directors.isNotEmpty)
-        (movie ? 'Réalisation' : 'Création', directors.join(', '))
+        (
+          movie ? tr('Réalisation', 'Director') : tr('Création', 'Created by'),
+          directors.join(', '),
+        )
       else if (info?.director case final director?)
-        ('Réalisation', director),
+        (tr('Réalisation', 'Director'), director),
       if (sheet == null || sheet.cast.isEmpty)
-        if (info?.cast case final cast?) ('Distribution', cast),
+        if (info?.cast case final cast?) (tr('Distribution', 'Cast'), cast),
       if (sheet?.genres case final genres? when genres.isNotEmpty)
         ('Genre', genres.join(', ')),
       if (sheet?.released case final released?)
-        (movie ? 'Sortie' : 'Première diffusion', longDate(released)),
+        (
+          movie
+              ? tr('Sortie', 'Released')
+              : tr('Première diffusion', 'First aired'),
+          longDate(released),
+        ),
       if (sheet?.countries case final countries? when countries.isNotEmpty)
-        ('Pays', countries.join(', ')),
-      if (widget.video case final video?) ('Vidéo', video),
-      if (widget.audio case final audio?) ('Son', audio),
-      ('Version de ton fournisseur', widget.title.name),
+        (tr('Pays', 'Country'), countries.join(', ')),
+      if (widget.video case final video?) (tr('Vidéo', 'Video'), video),
+      if (widget.audio case final audio?) (tr('Son', 'Sound'), audio),
+      (
+        tr('Version de ton fournisseur', 'Your provider’s version'),
+        widget.title.name,
+      ),
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
@@ -516,7 +535,7 @@ class _TitlePageState extends State<TitlePage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 12,
         children: [
-          Text('Informations', style: texts.titleMedium),
+          Text(tr('Informations', 'Information'), style: texts.titleMedium),
           Wrap(
             spacing: 24,
             runSpacing: 14,
@@ -548,13 +567,25 @@ class _TitlePageState extends State<TitlePage> {
 }
 
 /// « 13 novembre 2022 ».
-String longDate(DateTime date) =>
-    '${date.day == 1 ? '1er' : date.day} ${_months[date.month - 1]} '
-    '${date.year}';
+String longDate(DateTime date) => tr(
+  '${date.day == 1 ? '1er' : date.day} ${_months[date.month - 1]} '
+      '${date.year}',
+  '${_months[date.month - 1]} ${date.day}, ${date.year}',
+);
 
-const _months = [
-  'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', //
-  'août', 'septembre', 'octobre', 'novembre', 'décembre',
+final _months = [
+  tr('janvier', 'January'),
+  tr('février', 'February'),
+  tr('mars', 'March'),
+  tr('avril', 'April'),
+  tr('mai', 'May'),
+  tr('juin', 'June'),
+  tr('juillet', 'July'), //
+  tr('août', 'August'),
+  tr('septembre', 'September'),
+  tr('octobre', 'October'),
+  tr('novembre', 'November'),
+  tr('décembre', 'December'),
 ];
 
 /// Gros bouton de lecture.
@@ -631,7 +662,7 @@ class _MyListButtonState extends State<MyListButton> {
   Widget build(BuildContext context) => StreamBuilder(
     stream: _saved,
     builder: (_, snapshot) => PlayButton(
-      label: 'Ma liste',
+      label: tr('Ma liste', 'My List'),
       icon: snapshot.data ?? false ? Icons.check : Icons.add,
       primary: false,
       onPressed: () => unawaited(widget.list.toggle(widget.title)),

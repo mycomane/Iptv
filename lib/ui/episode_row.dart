@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 import 'dart:math';
 
@@ -116,12 +118,15 @@ class _EpisodeRowState extends State<EpisodeRow> {
     final finished = progress?.finished ?? false;
     final started = progress != null && progress.resumeAt > Duration.zero;
     final duration = sheet?.duration ?? episode.duration;
-    final name = sheet?.name ?? episode.title ?? 'Épisode';
+    final name = sheet?.name ?? episode.title ?? tr('Épisode', 'Episode');
     final plot = sheet?.plot ?? episode.plot;
     final state = started
-        ? 'Reste ${spoken(progress.duration - progress.position)}'
+        ? tr(
+            'Reste ${spoken(progress.duration - progress.position)}',
+            '${spoken(progress.duration - progress.position)} left',
+          )
         : finished
-        ? 'Vu'
+        ? tr('Vu', 'Watched')
         : duration == null
         ? null
         : spoken(duration);
