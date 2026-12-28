@@ -24,6 +24,22 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Démarrer le téléphone
+        run: |
+          sudo chmod 666 /dev/kvm
+          df -h / | tail -1
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          # avdmanager et l'émulateur n'ont pas le même dossier par défaut ici.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          bin="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image='system-images;android-34;google_apis;x86_64'
+          yes 2> /dev/null | "$bin/sdkmanager" --install "$image" emulator platform-tools > /dev/null
+          echo no | "$bin/avdmanager" create avd -n essai -k "$image" -d pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd essai -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulateur.log 2>&1 &
+          sleep 15
+          kill -0 $! || { cat emulateur.log; exit 1; }
       - name: Installer Flutter
         run: |
           git clone -q --depth 1 -b "$FLUTTER" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
@@ -41,21 +57,11 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           flutter build apk --debug --target-platform android-x64 \
             --dart-define=BOUTIQUE=true -t tool/iphone_demo.dart
-      - name: Démarrer le téléphone
-        run: |
-          sudo chmod 666 /dev/kvm
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          bin="$ANDROID_HOME/cmdline-tools/latest/bin"
-          image='system-images;android-34;google_apis;x86_64'
-          yes | "$bin/sdkmanager" --install "$image" emulator platform-tools > /dev/null
-          echo no | "$bin/avdmanager" create avd -n essai -k "$image" -d pixel_6 > /dev/null
-          nohup "$ANDROID_HOME/emulator/emulator" -avd essai -no-window -no-audio -no-boot-anim \
-            -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulateur.log 2>&1 &
-          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
       - name: Photographier les écrans
         run: |
           mkdir -p ecrans
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' \
+            || { tail -40 emulateur.log; exit 1; }
           rate=$(( $(stat -c %s essai.ts) / 60 ))
           dart compile exe tool/fake_xtream_server.dart -o serveur
           ./serveur essai.ts "$rate" 9300 40 essai.mkv 20 > serveur.log 2>&1 &
