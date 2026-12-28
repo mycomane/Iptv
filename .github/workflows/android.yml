@@ -54,6 +54,10 @@ jobs:
           ffmpeg -v error -i essai.ts -c copy -bsf:a aac_adtstoasc essai.mkv
       - name: Compiler
         run: |
+          # Le moteur vidéo raconte tout dans le journal, ici seulement.
+          sed -i 's/logLevel: MPVLogLevel.warn/logLevel: MPVLogLevel.v/; s/^  void _onLog(PlayerLog log) {/&\n    debugPrint("mpv ${log.level} ${log.prefix}: ${log.text.trim()}");/' \
+            lib/playback/playback_session.dart
+          grep -q 'debugPrint("mpv' lib/playback/playback_session.dart
           export JAVA_HOME="$JAVA_HOME_21_X64"
           flutter build apk --debug --target-platform android-x64 \
             --dart-define=BOUTIQUE=true -t tool/iphone_demo.dart
