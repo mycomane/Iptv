@@ -91,6 +91,7 @@ class PlaybackSession extends ChangeNotifier {
   bool _disposed = false;
   bool _reading = false;
   int _undecodedTicks = 0;
+  bool _chipless = false;
   StreamSubscription<PlayerLog>? _logs;
   final _clock = Stopwatch();
   final _received = Queue<(Duration, int)>();
@@ -170,7 +171,9 @@ class PlaybackSession extends ChangeNotifier {
 
   Future<void> _prepareVideo() async {
     final controller = video;
-    await controller.platform.future;
+    final platform = await controller.platform.future;
+    // Dans un téléphone simulé, le processeur décode d'office.
+    _chipless = platform.configuration.hwdec == 'no';
     if (controller.id.value != null) return;
     final ready = Completer<void>();
     void listener() {
@@ -191,7 +194,8 @@ class PlaybackSession extends ChangeNotifier {
 
   /// En affichage direct, l'écran est noir dès que la puce ne décode plus.
   void _checkDecoder(String decoder) {
-    if (output != VideoOutput.direct || !_started || waiting) return;
+    if (_chipless || output != VideoOutput.direct) return;
+    if (!_started || waiting) return;
     if (decoder == output.hwdec) {
       decodedSeconds++;
       _undecodedTicks = 0;

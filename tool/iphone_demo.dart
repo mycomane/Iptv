@@ -76,7 +76,7 @@ final _shopWalk = [
   ('sports', 'CA: Test Sports HD'),
   ('essai', tr('Commencer mes 7 jours', 'Start my 7 days')),
   ('direct', ''),
-  ('direct-attente', '.'),
+  ('direct-image', '.'),
   ('direct-boutons', tr('Détails', 'Details')),
   ('direct-details', '<'),
   ('retour', '<'),
@@ -85,7 +85,8 @@ final _shopWalk = [
   ('films', 'Catégorie 10'),
   ('affiches', 'numéro 55'),
   ('fiche', tr('Lire', 'Play')),
-  ('film', '.'),
+  ('film', ''),
+  ('film-image', '.'),
   ('film-boutons', '<'),
   ('fiche2', '<'),
   ('affiches2', '<'),
@@ -101,9 +102,11 @@ final _shopWalk = [
   ('accueil7', tr('Chaînes', 'Channels')),
   ('chaines2', 'Sports'),
   ('sports2', 'CA: Test Sports HD'),
-  ('direct2', '.'),
+  ('direct2', ''),
+  ('direct2-image', '.'),
   ('direct2-boutons', tr('Plein écran', 'Full screen')),
   ('plein-attente', ''),
+  ('plein-image', ''),
 ];
 
 /// On dépose ici le nom de la photo à prendre, et le script l'efface quand elle
@@ -153,6 +156,7 @@ Future<void> _run() async {
       _ => 4,
     };
     await Future<void>.delayed(Duration(seconds: wait));
+    if (photo.endsWith('-image')) await _picture();
     _request.writeAsStringSync(photo);
     while (_request.existsSync()) {
       await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -190,6 +194,22 @@ Future<void> _run() async {
     if (box is RenderBox) _tap(box.localToGlobal(box.size.center(Offset.zero)));
   }
   _request.writeAsStringSync('fin');
+}
+
+/// Attend que la vidéo joue : aucun message d'attente pendant trois secondes.
+Future<void> _picture() async {
+  final messages = [
+    tr('Mise en réserve', 'Buffering'),
+    tr('Connexion', 'Connect'),
+    tr('Un instant', 'One moment'),
+  ];
+  for (var tries = 0, calm = 0; calm < 6 && tries < 180; tries++) {
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    final busy = _find(
+      (w) => w is Text && messages.any((m) => (w.data ?? '').startsWith(m)),
+    );
+    calm = busy == null ? calm + 1 : 0;
+  }
 }
 
 Element? _named(String step) =>
