@@ -44,6 +44,19 @@ transfert des achats à « Keep with original App User ID ».
 3. Pour la révision : la fonction `demo` (`functions/demo/index.ts`), et ses
    vidéos dans un dossier public de Storage (50 Mo au plus par fichier).
 
+## Fiches des magasins
+
+- Nom : « Trivue » seul, partout. L'écran d'ouverture montre le logo seul.
+- App Store, sous-titre (30 caractères au plus) : « Lecteur IPTV »; en
+  anglais, « IPTV player ».
+- Google Play n'a pas de sous-titre : « IPTV » va dans la description courte
+  (80 caractères au plus).
+- « Xtream » : dans la description seulement, comme fait technique, jamais dans
+  le nom ni le sous-titre.
+- « M3U » : à écrire seulement quand l'appli lira ces listes. Pour l'instant,
+  elle ne lit que les accès Xtream.
+- Trivue ne fournit aucun contenu : le dire dans la description.
+
 ## Notes for the reviewer
 
 Trivue is a video player. It ships with no channels, movies, playlists or
