@@ -155,6 +155,8 @@ class PlaybackSession extends ChangeNotifier {
     for (final MapEntry(:key, :value) in policy.mpvOptions(maxBytes).entries) {
       await _mpv.setProperty(key, value);
     }
+    // Sinon, mpv montre d'office les sous-titres marqués « par défaut ».
+    await _mpv.setProperty('sid', 'no');
     final relay = await openRelay();
     if (_disposed) return relay.close();
     _relay = relay..onStatus = _onRelayStatus;

@@ -85,11 +85,13 @@ void main() {
     setUp(() async {
       final dir = Directory.systemTemp.createTempSync('iptv');
       final file = File('${dir.path}/film.mkv');
+      final subtitles = File('${dir.path}/film.srt')
+        ..writeAsStringSync('1\n00:00:00,000 --> 00:01:50,000\nBonjour\n');
       final result = await Process.run('ffmpeg', [
         ...'-v error -f lavfi -i testsrc=size=320x180:rate=25'.split(' '),
-        ...'-f lavfi -i sine=440 -t 120 -c:v libx264 -preset ultrafast'.split(
-          ' ',
-        ),
+        ...'-f lavfi -i sine=440 -i ${subtitles.path} -t 120'.split(' '),
+        ...'-map 0 -map 1 -map 2 -disposition:s:0 default'.split(' '),
+        ...'-c:v libx264 -preset ultrafast'.split(' '),
         ...'-g 50 -b:v 400k -c:a aac'.split(' '),
         file.path,
       ]);
@@ -114,6 +116,11 @@ void main() {
       await _seconds(2);
       expect(player.position.inSeconds, inInclusiveRange(39, 46));
       expect(player.duration.inSeconds, inInclusiveRange(118, 122));
+
+      // Des sous-titres « par défaut » ne se montrent pas tout seuls.
+      final mpv = player.session!.player;
+      expect(mpv.state.tracks.subtitle, hasLength(3));
+      expect(await (mpv.platform! as NativePlayer).getProperty('sid'), 'no');
 
       // Trois appuis rapprochés font un seul saut.
       final before = player.position.inSeconds;

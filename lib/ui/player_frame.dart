@@ -73,12 +73,18 @@ class _PlayerFrameState extends State<PlayerFrame> {
   final _pauseFocus = FocusNode(debugLabel: 'pause');
   bool _banner = false;
   bool _details = false;
+
+  /// L'image remplit l'écran, quitte à perdre un peu de haut et de bas.
+  bool _filled = false;
+
+  /// Couchée avec le bouton : tenir le téléphone debout ne la relève pas.
+  bool _wide = false;
   Timer? _hideTimer;
 
   @override
   void initState() {
     super.initState();
-    turnScreen(landscape: true);
+    turnScreen(ScreenTurn.free);
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _showBanner();
@@ -108,7 +114,7 @@ class _PlayerFrameState extends State<PlayerFrame> {
     _pauseFocus.dispose();
     _screenFocus.dispose();
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
-    turnScreen(landscape: false);
+    turnScreen(ScreenTurn.upright);
     super.dispose();
   }
 
@@ -136,8 +142,27 @@ class _PlayerFrameState extends State<PlayerFrame> {
   }
 
   /// Les sous-titres montent au-dessus du bandeau.
-  EdgeInsets get _subtitlePadding =>
-      EdgeInsets.fromLTRB(16, 0, 16, _banner ? 176 : 24);
+  EdgeInsets get _subtitlePadding => EdgeInsets.fromLTRB(
+    16,
+    0,
+    16,
+    !_banner
+        ? 24
+        : _upright
+        ? 250
+        : 176,
+  );
+
+  /// Téléphone tenu debout : les boutons ne tiennent pas sur une rangée.
+  bool get _upright {
+    final size = MediaQuery.sizeOf(context);
+    return size.width < size.height;
+  }
+
+  void _setWide(bool wide) {
+    setState(() => _wide = wide);
+    turnScreen(wide ? ScreenTurn.wide : ScreenTurn.free);
+  }
 
   void _setBanner(bool shown) {
     setState(() => _banner = shown);
@@ -212,6 +237,9 @@ class _PlayerFrameState extends State<PlayerFrame> {
                         key: GlobalObjectKey<VideoState>(session),
                         controller: session.video,
                         controls: null,
+                        fit: _filled && !_upright
+                            ? BoxFit.cover
+                            : BoxFit.contain,
                         subtitleViewConfiguration: SubtitleViewConfiguration(
                           padding: _subtitlePadding,
                         ),
@@ -221,13 +249,13 @@ class _PlayerFrameState extends State<PlayerFrame> {
                     ),
                     ListenableBuilder(
                       listenable: session,
-                      builder: (context, _) => SafeArea(
-                        child: Stack(
-                          children: [
-                            if (_status(session) case final status?)
-                              Center(child: _StatusCard(status)),
-                            if (widget.notice case final notice?)
-                              Align(
+                      builder: (context, _) => Stack(
+                        children: [
+                          if (_status(session) case final status?)
+                            SafeArea(child: Center(child: _StatusCard(status))),
+                          if (widget.notice case final notice?)
+                            SafeArea(
+                              child: Align(
                                 alignment: Alignment.topLeft,
                                 child: Padding(
                                   padding: EdgeInsets.fromLTRB(
@@ -239,31 +267,35 @@ class _PlayerFrameState extends State<PlayerFrame> {
                                   child: _StatusCard(notice),
                                 ),
                               ),
-                            if (_details)
-                              Align(
+                            ),
+                          if (_details)
+                            SafeArea(
+                              child: Align(
                                 alignment: Alignment.topRight,
                                 child: _Details(session, widget.counters),
                               ),
-                            if (_banner)
-                              Align(
-                                // Un message ou les détails qui arrivent avant
-                                // lui ne doivent pas le refaire.
-                                key: const ValueKey('bandeau'),
-                                alignment: Alignment.bottomCenter,
-                                child: Listener(
-                                  onPointerDown: (_) => _showBanner(),
-                                  child: _buildBanner(session),
-                                ),
+                            ),
+                          if (_banner)
+                            Align(
+                              // Un message ou les détails qui arrivent avant
+                              // lui ne doivent pas le refaire.
+                              key: const ValueKey('bandeau'),
+                              alignment: Alignment.bottomCenter,
+                              child: Listener(
+                                onPointerDown: (_) => _showBanner(),
+                                child: _buildBanner(session),
                               ),
-                            // Toujours là si rien ne joue : il faut pouvoir
-                            // sortir d'une chaîne morte.
-                            if (_banner || session.waiting)
-                              const Align(
+                            ),
+                          // Toujours là si rien ne joue : il faut pouvoir
+                          // sortir d'une chaîne morte.
+                          if (_banner || session.waiting)
+                            const SafeArea(
+                              child: Align(
                                 alignment: Alignment.topLeft,
                                 child: ScreenBack(),
                               ),
-                          ],
-                        ),
+                            ),
+                        ],
                       ),
                     ),
                   ],
@@ -301,7 +333,10 @@ class _PlayerFrameState extends State<PlayerFrame> {
 
   Widget _buildBanner(PlaybackSession session) => Container(
     width: double.infinity,
-    padding: const EdgeInsets.fromLTRB(32, 40, 32, 24),
+    // Le dégradé va jusqu'aux bords; les boutons évitent l'encoche.
+    padding:
+        EdgeInsets.fromLTRB(_upright ? 16 : 32, 40, _upright ? 16 : 32, 24) +
+        MediaQuery.paddingOf(context).copyWith(top: 0),
     decoration: const BoxDecoration(
       gradient: LinearGradient(
         begin: Alignment.topCenter,
@@ -317,59 +352,87 @@ class _PlayerFrameState extends State<PlayerFrame> {
       spacing: 12,
       children: [
         widget.info(session),
-        Row(
-          spacing: 8,
-          children: [
-            if (widget.onSeek case final seek?)
-              _button(
-                'back',
-                Icons.replay_10,
-                'Reculer de 10 s',
-                () => seek(-1),
-                named: false,
-              ),
-            _button(
-              'pause',
-              widget.paused ? Icons.play_arrow : Icons.pause,
-              widget.paused ? 'Reprendre' : 'Pause',
-              widget.onTogglePause,
-              focusNode: _pauseFocus,
-              main: true,
-              named: false,
-            ),
-            if (widget.onSeek case final seek?)
-              _button(
-                'forward',
-                Icons.forward_30,
-                'Avancer de 30 s',
-                () => seek(1),
-                named: false,
-              ),
-            if (widget.onNext case final next?)
-              _button('next', Icons.skip_next, 'Épisode suivant', next),
-            const Spacer(),
-            for (final (i, action) in widget.actions.indexed)
-              _button(i, action.icon, action.label, action.onPressed),
-            // Un réglage de dépannage : il ne sert qu'avec les détails.
-            if (_details &&
-                Theme.of(context).platform == TargetPlatform.android)
-              _button(
-                'image',
-                Icons.tv,
-                'Image : ${widget.output.label}',
-                widget.onToggleOutput,
-              ),
-            _button(
-              'details',
-              _details ? Icons.info : Icons.info_outline,
-              _details ? 'Masquer les détails' : 'Détails',
-              () => setState(() => _details = !_details),
-            ),
-          ],
-        ),
+        if (_upright) ...[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: 20,
+            children: _controls(),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: _settings(),
+          ),
+        ] else
+          Row(
+            spacing: 8,
+            children: [..._controls(), const Spacer(), ..._settings()],
+          ),
       ],
     ),
   );
+
+  List<Widget> _controls() => [
+    if (widget.onSeek case final seek?)
+      _button(
+        'back',
+        Icons.replay_10,
+        'Reculer de 10 s',
+        () => seek(-1),
+        named: false,
+      ),
+    _button(
+      'pause',
+      widget.paused ? Icons.play_arrow : Icons.pause,
+      widget.paused ? 'Reprendre' : 'Pause',
+      widget.onTogglePause,
+      focusNode: _pauseFocus,
+      main: true,
+      named: false,
+    ),
+    if (widget.onSeek case final seek?)
+      _button(
+        'forward',
+        Icons.forward_30,
+        'Avancer de 30 s',
+        () => seek(1),
+        named: false,
+      ),
+    if (widget.onNext case final next?)
+      _button('next', Icons.skip_next, 'Épisode suivant', next),
+  ];
+
+  List<Widget> _settings() => [
+    for (final (i, action) in widget.actions.indexed)
+      _button(i, action.icon, action.label, action.onPressed),
+    // Un réglage de dépannage : il ne sert qu'avec les détails.
+    if (_details && Theme.of(context).platform == TargetPlatform.android)
+      _button(
+        'image',
+        Icons.tv,
+        'Image : ${widget.output.label}',
+        widget.onToggleOutput,
+      ),
+    _button(
+      'details',
+      _details ? Icons.info : Icons.info_outline,
+      _details ? 'Masquer les détails' : 'Détails',
+      () => setState(() => _details = !_details),
+    ),
+    if (touchOnly && !_upright)
+      _button(
+        'fill',
+        _filled ? Icons.close_fullscreen : Icons.open_in_full,
+        _filled ? 'Voir l’image au complet' : 'Remplir l’écran',
+        () => setState(() => _filled = !_filled),
+      ),
+    if (touchOnly && (_upright || _wide))
+      _button(
+        'wide',
+        _wide ? Icons.fullscreen_exit : Icons.fullscreen,
+        _wide ? 'Quitter le plein écran' : 'Plein écran',
+        () => _setWide(!_wide),
+      ),
+  ];
 
   /// [id] suit le bouton quand son pictogramme change ou qu'un autre arrive à
   /// côté : la manette reste dessus.
@@ -445,7 +508,7 @@ class _Details extends StatelessWidget {
       ...counters,
     };
     // Sur un iPhone couché, le panneau doit finir au-dessus des boutons.
-    final low = MediaQuery.sizeOf(context).height < 500;
+    final low = MediaQuery.sizeOf(context).shortestSide < 500;
     return Container(
       margin: EdgeInsets.all(low ? 8 : 20),
       padding: EdgeInsets.all(low ? 10 : 16),

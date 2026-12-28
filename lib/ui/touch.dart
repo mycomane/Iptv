@@ -7,19 +7,30 @@ import 'package:material_ui/material_ui.dart';
 /// Appareil sans manette ni bouton « Retour » : l'iPhone.
 bool get touchOnly => defaultTargetPlatform == TargetPlatform.iOS;
 
-/// Sur l'iPhone, les menus restent debout et l'image se couche.
-void turnScreen({required bool landscape}) {
-  if (!touchOnly) return;
-  unawaited(
-    SystemChrome.setPreferredOrientations(
-      landscape
-          ? const [
-              DeviceOrientation.landscapeLeft,
-              DeviceOrientation.landscapeRight,
-            ]
-          : const [DeviceOrientation.portraitUp],
-    ),
-  );
+/// Sens permis sur l'iPhone.
+enum ScreenTurn {
+  /// Les menus.
+  upright([DeviceOrientation.portraitUp]),
+
+  /// L'image couchée, même si la rotation est verrouillée.
+  wide([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]),
+
+  /// L'image suit le téléphone.
+  free([
+    DeviceOrientation.portraitUp,
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeRight,
+  ]);
+
+  const ScreenTurn(this.allowed);
+
+  final List<DeviceOrientation> allowed;
+}
+
+void turnScreen(ScreenTurn turn) {
+  if (touchOnly) {
+    unawaited(SystemChrome.setPreferredOrientations(turn.allowed));
+  }
 }
 
 extension Highlighted on Set<WidgetState> {

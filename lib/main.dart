@@ -85,7 +85,7 @@ class _IptvAppState extends State<IptvApp> {
   @override
   void initState() {
     super.initState();
-    turnScreen(landscape: false);
+    turnScreen(ScreenTurn.upright);
   }
 
   @override

@@ -317,51 +317,53 @@ void main() {
     expect(find.text('Chaînes'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-  testWidgets('iPhone : le lecteur en paysage, et une flèche pour sortir', (
-    tester,
-  ) async {
-    final asked = <Object?>[];
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'SystemChrome.setPreferredOrientations') {
-          asked.add(call.arguments);
-        }
-        return null;
-      },
-    );
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => PlayerFrame(
-                  session: null,
-                  subject: 'La chaîne',
-                  failed: false,
-                  paused: false,
-                  onTogglePause: () {},
-                  info: (_) => const SizedBox.shrink(),
-                  actions: const [],
-                  output: VideoOutput.standard,
-                  onToggleOutput: () {},
+  testWidgets(
+    'iPhone : le lecteur tourne avec le téléphone, une flèche pour sortir',
+    (tester) async {
+      final asked = <Object?>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'SystemChrome.setPreferredOrientations') {
+            asked.add(call.arguments);
+          }
+          return null;
+        },
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => PlayerFrame(
+                    session: null,
+                    subject: 'La chaîne',
+                    failed: false,
+                    paused: false,
+                    onTogglePause: () {},
+                    info: (_) => const SizedBox.shrink(),
+                    actions: const [],
+                    output: VideoOutput.standard,
+                    onToggleOutput: () {},
+                  ),
                 ),
               ),
+              child: const Text('Ouvrir'),
             ),
-            child: const Text('Ouvrir'),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.text('Ouvrir'));
-    await tester.pumpAndSettle();
-    expect(asked.single, hasLength(2));
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
-    expect(find.text('Ouvrir'), findsOneWidget);
-    expect(asked.last, ['DeviceOrientation.portraitUp']);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+      );
+      await tester.tap(find.text('Ouvrir'));
+      await tester.pumpAndSettle();
+      expect(asked.single, hasLength(3));
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Ouvrir'), findsOneWidget);
+      expect(asked.last, ['DeviceOrientation.portraitUp']);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
 
   testWidgets('bouton du lecteur : dit son nom quand la manette est dessus', (
     tester,
