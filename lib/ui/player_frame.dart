@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../playback/floating_window.dart';
 import '../playback/playback_session.dart';
 import '../playback/relay.dart';
 import '../version.dart';
@@ -26,6 +27,7 @@ class PlayerFrame extends StatefulWidget {
     required this.actions,
     required this.output,
     required this.onToggleOutput,
+    this.floating,
     this.counters = const {},
     this.notice,
     this.onSeek,
@@ -47,6 +49,7 @@ class PlayerFrame extends StatefulWidget {
   final List<PlayerAction> actions;
   final VideoOutput output;
   final VoidCallback onToggleOutput;
+  final FloatingWindow? floating;
 
   /// Lignes ajoutées aux détails.
   final Map<String, String> counters;
@@ -307,6 +310,9 @@ class _PlayerFrameState extends State<PlayerFrame> {
 
   String? _status(PlaybackSession session) {
     if (widget.failed) return 'Le lecteur n’a pas pu démarrer.';
+    if (widget.floating?.open ?? false) {
+      return 'L’image est dans la petite fenêtre.';
+    }
     if (!session.waiting) return null;
     return switch (session.relayStatus) {
       RelayStatus.refused
@@ -404,6 +410,13 @@ class _PlayerFrameState extends State<PlayerFrame> {
   List<Widget> _settings() => [
     for (final (i, action) in widget.actions.indexed)
       _button(i, action.icon, action.label, action.onPressed),
+    if (widget.floating case final floating? when floating.available)
+      _button(
+        'floating',
+        Icons.picture_in_picture_alt,
+        'Petite fenêtre',
+        () => unawaited(floating.start()),
+      ),
     // Un réglage de dépannage : il ne sert qu'avec les détails.
     if (_details && Theme.of(context).platform == TargetPlatform.android)
       _button(

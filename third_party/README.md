@@ -1,0 +1,12 @@
+# media_kit_video
+
+Copie de [media_kit_video 2.0.1](https://pub.dev/packages/media_kit_video)
+(licence MIT), sans son exemple. Seul l'iPhone change, pour l'image dans
+l'image :
+
+- `ios/Classes/plugin/PictureInPicture.swift` et `SmallRenderer.swift` : ajoutés;
+- `VideoOutput.swift`, `TextureHW.swift` et `MediaKitVideoPlugin.swift` :
+  passages marqués « Trivue ».
+
+iOS interdit la puce graphique dès que l'appli est en arrière-plan. L'image est
+alors dessinée par le processeur, en petit, jusqu'au retour dans l'appli.

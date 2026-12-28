@@ -8,6 +8,7 @@ import '../catalog/channel_name.dart';
 import '../catalog/channel_versions.dart';
 import '../favorites/favorites.dart';
 import '../playback/device_memory.dart';
+import '../playback/floating_window.dart';
 import '../playback/journal.dart';
 import '../playback/live_player.dart';
 import '../playback/playback_session.dart';
@@ -47,6 +48,15 @@ class _PlayerScreenState extends State<PlayerScreen>
     onEvent: _log,
   );
 
+  late final _floating = FloatingWindow(
+    live: true,
+    onPlaying: (playing) {
+      if (playing == _player.paused) _player.togglePause();
+    },
+    onSkip: (_) {},
+    onClosed: _player.close,
+  );
+
   /// Mêmes positions que dans [_player].
   late List<LiveChannel> _versions = [widget.channel];
   int _switches = 0;
@@ -59,6 +69,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _player.addListener(_onPlayer);
+    _floating.addListener(_onPlayer);
     unawaited(_open());
     unawaited(_findVersions());
   }
@@ -67,15 +78,24 @@ class _PlayerScreenState extends State<PlayerScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _noticeTimer?.cancel();
+    _floating.dispose();
     _player.dispose();
     super.dispose();
   }
 
+  Future<void> _onBackground() async {
+    if (await _floating.holds() || !mounted) return;
+    // Revenu entre-temps ?
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != AppLifecycleState.resumed) _player.close();
+  }
+
   /// En arrière-plan, on libère la connexion : l'abonnement n'en permet
-  /// souvent qu'une, et un autre appareil peut en avoir besoin.
+  /// souvent qu'une, et un autre appareil peut en avoir besoin. Sauf si l'image
+  /// continue dans la petite fenêtre.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) _player.close();
+    if (state == AppLifecycleState.paused) unawaited(_onBackground());
     if (state == AppLifecycleState.resumed && _player.session == null) {
       unawaited(_open());
     }
@@ -103,6 +123,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   void _onPlayer() {
     if (!mounted) return;
     setState(() {});
+    _floating.update(paused: _player.paused);
     if (_player.switches != _switches) {
       _switches = _player.switches;
       final quality = _quality(_player.current);
@@ -165,6 +186,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       notice: _notice,
       output: _player.output,
       onToggleOutput: _player.toggleOutput,
+      floating: _floating,
       counters: {
         'Gels': '${_player.freezes}',
         'Bascules': '${_player.switches}',

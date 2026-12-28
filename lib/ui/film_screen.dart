@@ -6,6 +6,7 @@ import 'package:media_kit/media_kit.dart';
 
 import '../playback/device_memory.dart';
 import '../playback/film_player.dart';
+import '../playback/floating_window.dart';
 import '../playback/journal.dart';
 import '../playback/playback_session.dart';
 import '../playback/reserve_policy.dart';
@@ -55,6 +56,14 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
     onEvent: (message) => Journal.instance.add(_item.label, message),
     onFinished: _onFinished,
   );
+  late final _floating = FloatingWindow(
+    live: false,
+    onPlaying: (playing) {
+      if (playing == _player.paused) _player.togglePause();
+    },
+    onSkip: _player.seekBy,
+    onClosed: _leave,
+  );
   late VodItem _item = widget.item;
   SeriesDetails? _series;
   Timer? _saveTimer;
@@ -74,6 +83,7 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _player.addListener(_onPlayer);
+    _floating.addListener(_onPlayer);
     _list = widget.myList
         .contains(widget.item.title)
         .listen((saved) => setState(() => _saved = saved));
@@ -90,17 +100,28 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
     unawaited(_list?.cancel());
     unawaited(_tracks?.cancel());
     _save();
+    _floating.dispose();
     _player.dispose();
     super.dispose();
   }
 
-  /// En arrière-plan, on libère la connexion, comme pour le direct.
+  void _leave() {
+    _save();
+    _player.close();
+  }
+
+  Future<void> _onBackground() async {
+    if (await _floating.holds() || !mounted) return;
+    // Revenu entre-temps ?
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != AppLifecycleState.resumed) _leave();
+  }
+
+  /// En arrière-plan, on libère la connexion, comme pour le direct. Sauf si
+  /// l'image continue dans la petite fenêtre.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) {
-      _save();
-      _player.close();
-    }
+    if (state == AppLifecycleState.paused) unawaited(_onBackground());
     if (state == AppLifecycleState.resumed && _player.session == null) {
       unawaited(_player.reopen());
     }
@@ -130,6 +151,11 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
   void _onPlayer() {
     if (!mounted) return;
     setState(() {});
+    _floating.update(
+      paused: _player.paused,
+      position: _player.position,
+      duration: _player.duration,
+    );
     final session = _player.session;
     if (session == null || identical(session, _tracked)) return;
     _tracked = session;
@@ -277,6 +303,7 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
       notice: _notice,
       output: _player.output,
       onToggleOutput: _player.toggleOutput,
+      floating: _floating,
       onSeek: (direction) => _player.seekBy(direction < 0 ? _back : _forward),
       onNext: next == null
           ? null
