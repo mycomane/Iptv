@@ -69,15 +69,6 @@ jobs:
           adb reverse tcp:9300 tcp:9300
       - name: Photographier les écrans
         run: tool/visite_android.sh ecrans
-      # Temporaire : l'autre affichage, pour comparer.
-      - name: Comparer
-        if: always()
-        run: |
-          sed -i 's/? VideoOutput.direct/? VideoOutput.standard/' lib/ui/*_screen.dart
-          export JAVA_HOME="$JAVA_HOME_21_X64"
-          flutter build apk --debug --target-platform android-x64 \
-            --dart-define=BOUTIQUE=true -t tool/iphone_demo.dart
-          tool/visite_android.sh ecrans/standard
       - uses: actions/upload-artifact@v4
         if: always()
         with:

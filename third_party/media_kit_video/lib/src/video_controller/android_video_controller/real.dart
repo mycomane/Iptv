@@ -152,6 +152,12 @@ class AndroidVideoController extends PlatformVideoController {
       hwdec: configuration.hwdec ?? await getDefaultHwdec(),
     );
 
+    // Trivue : la puce simulée d'un émulateur ne rend jamais d'image et bloque
+    // mpv, donc toute l'appli. Le processeur décode, quel que soit le réglage.
+    if (await _channel.invokeMethod('Utils.IsEmulator') == true) {
+      configuration = configuration.copyWith(vo: 'gpu', hwdec: 'no');
+    }
+
     // Retrieve the native handle of the [Player].
     final handle = await player.handle;
     // Return the existing [VideoController] if it's already created.
