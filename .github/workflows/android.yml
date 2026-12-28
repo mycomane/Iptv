@@ -44,6 +44,8 @@ jobs:
       - name: Démarrer le téléphone
         run: |
           sudo chmod 666 /dev/kvm
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
           bin="$ANDROID_HOME/cmdline-tools/latest/bin"
           image='system-images;android-34;google_apis;x86_64'
           yes | "$bin/sdkmanager" --install "$image" emulator platform-tools > /dev/null
