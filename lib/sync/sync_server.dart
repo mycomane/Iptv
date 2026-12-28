@@ -4,8 +4,8 @@ import 'package:http/http.dart' as http;
 
 /// Adresse et clé publique du projet Supabase. La clé est faite pour être dans
 /// l'appli : elle n'ouvre que les deux fonctions de supabase/synchro.sql.
-const _url = String.fromEnvironment('SYNC_URL');
-const _key = String.fromEnvironment('SYNC_KEY');
+const _url = 'https://eeynpicqgfenyqjtdfcr.supabase.co';
+const _key = 'sb_publishable_RS29tiQOU_Db3WrDlXQHYQ_cnJERB54';
 
 class SyncException implements Exception {
   const SyncException(this.message);
