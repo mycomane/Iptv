@@ -13,5 +13,6 @@ iOS interdit la puce graphique dès que l'appli est en arrière-plan. L'image es
 alors dessinée par le processeur, en petit, jusqu'au retour dans l'appli.
 
 Sur Android, deux passages marqués « Trivue », dans
-`android_video_controller/real.dart` et `Utils.java` : un téléphone simulé décode toujours par
-le processeur, car sa puce simulée bloque la lecture.
+`android_video_controller/real.dart` et `Utils.java` : un téléphone simulé qui a
+la puce vidéo factice de Google décode par le processeur, car elle bloque la
+lecture.
