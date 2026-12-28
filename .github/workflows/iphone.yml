@@ -3,6 +3,12 @@
 name: iPhone
 
 on:
+  workflow_dispatch:
+    inputs:
+      boutique:
+        description: Visiter la version payante
+        type: boolean
+        default: false
   push:
     branches: [claude/brave-lovelace-fzqh3q]
     paths: [lib/**, ios/**, '!ios/testflight.txt', pubspec.*, tool/iphone_demo.dart, .github/workflows/iphone.yml]
@@ -62,7 +68,9 @@ jobs:
         with:
           name: essai
       - name: Compiler pour le simulateur
-        run: flutter build ios --simulator --debug -t tool/iphone_demo.dart
+        run: >
+          flutter build ios --simulator --debug -t tool/iphone_demo.dart
+          --dart-define=BOUTIQUE=${{ inputs.boutique || false }}
       - name: Photographier les écrans
         run: |
           mkdir -p ecrans
