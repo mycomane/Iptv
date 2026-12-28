@@ -4,10 +4,29 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Appareil sans manette ni bouton « Retour » : l'iPhone.
-bool get touchOnly => defaultTargetPlatform == TargetPlatform.iOS;
+bool _androidTouch = false;
 
-/// Sens permis sur l'iPhone.
+/// Tout se fait au doigt : iPhone, téléphone et tablette. Faux sur la télé.
+bool get touchOnly =>
+    defaultTargetPlatform == TargetPlatform.iOS || _androidTouch;
+
+@visibleForTesting
+set androidTouch(bool touch) => _androidTouch = touch;
+
+/// À appeler avant le premier écran. La même appli Android sert la télé et le
+/// téléphone.
+Future<void> findTouch() async {
+  if (defaultTargetPlatform != TargetPlatform.android) return;
+  try {
+    _androidTouch =
+        await const MethodChannel('iptv/device').invokeMethod<bool>('touch') ??
+        false;
+  } on Exception {
+    // Dans le doute, la manette : au doigt, elle marche aussi.
+  }
+}
+
+/// Sens permis sur un téléphone.
 enum ScreenTurn {
   /// Les menus.
   upright([DeviceOrientation.portraitUp]),
@@ -28,9 +47,19 @@ enum ScreenTurn {
 }
 
 void turnScreen(ScreenTurn turn) {
-  if (touchOnly) {
-    unawaited(SystemChrome.setPreferredOrientations(turn.allowed));
-  }
+  if (!touchOnly) return;
+  // Une tablette se tient dans tous les sens, même dans les menus.
+  final view = WidgetsBinding.instance.platformDispatcher.implicitView;
+  final tablet =
+      view != null &&
+      (view.physicalSize / view.devicePixelRatio).shortestSide >= 600;
+  unawaited(
+    SystemChrome.setPreferredOrientations(
+      tablet && turn == ScreenTurn.upright
+          ? DeviceOrientation.values
+          : turn.allowed,
+    ),
+  );
 }
 
 extension Highlighted on Set<WidgetState> {

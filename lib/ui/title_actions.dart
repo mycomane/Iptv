@@ -15,6 +15,7 @@ import 'movie_screen.dart';
 import 'poster_grid.dart';
 import 'section.dart';
 import 'series_screen.dart';
+import 'shop_screen.dart';
 
 /// Ce que font les affiches, à l'accueil comme dans les sections.
 class TitleActions {
@@ -142,19 +143,25 @@ class TitleActions {
     if (action == CardAction.remove) await watching.remove(item);
   }
 
-  void play(BuildContext context, VodItem item, {bool fromStart = false}) =>
-      _push(
-        context,
-        item.title.kind,
-        FilmScreen(
-          item: item,
-          client: client,
-          catalog: catalog,
-          watching: watching,
-          myList: myList,
-          fromStart: fromStart,
-        ),
-      );
+  Future<void> play(
+    BuildContext context,
+    VodItem item, {
+    bool fromStart = false,
+  }) async {
+    if (!await mayWatch(context) || !context.mounted) return;
+    _push(
+      context,
+      item.title.kind,
+      FilmScreen(
+        item: item,
+        client: client,
+        catalog: catalog,
+        watching: watching,
+        myList: myList,
+        fromStart: fromStart,
+      ),
+    );
+  }
 
   void _open(BuildContext context, VodTitle title, {int? tmdbId}) => _push(
     context,

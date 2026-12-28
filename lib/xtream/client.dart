@@ -76,12 +76,12 @@ class XtreamClient {
   );
 
   /// Les prochaines émissions d'une chaîne.
-  Future<List<Program>> shortGuide(int streamId) async {
+  Future<List<Program>> shortGuide(int streamId, {int limit = 6}) async {
     final json = _decode(
       await _call({
         'action': 'get_short_epg',
         'stream_id': '$streamId',
-        'limit': '6',
+        'limit': '$limit',
       }, _timeout),
     );
     final list = json is Map<String, dynamic> ? json['epg_listings'] : null;

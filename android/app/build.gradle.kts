@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -37,6 +39,14 @@ android {
         ).filterKeys { it !in wanted }.values.map { "lib/$it/**" }
     }
 
+    // La version des magasins n'installe rien elle-même : Google l'interdit.
+    val dartDefines = (project.findProperty("dart-defines") as String? ?: "")
+        .split(",").filter { it.isNotEmpty() }
+        .map { String(Base64.getDecoder().decode(it)) }
+    if ("BOUTIQUE=true" in dartDefines) {
+        sourceSets.getByName("release").manifest.srcFile("src/boutique/AndroidManifest.xml")
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
@@ -50,6 +60,11 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
+}
+
+dependencies {
+    // Déjà tirée par purchases_flutter : garder la même version.
+    implementation("com.android.billingclient:billing:9.2.1")
 }
 
 flutter {

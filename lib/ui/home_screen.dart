@@ -10,7 +10,9 @@ import '../favorites/now_playing.dart';
 import '../hockey/hockey.dart';
 import '../playback/journal.dart';
 import '../sheet/title_sheets.dart';
+import '../shop/storefront.dart';
 import '../sync/sync.dart';
+import '../team/team.dart';
 import '../trends/trends.dart';
 import '../update/updates.dart';
 import '../version.dart';
@@ -20,6 +22,7 @@ import '../vod/vod_catalog.dart';
 import '../vod/vod_sync.dart';
 import '../vod/watching.dart';
 import '../xtream/client.dart';
+import 'account_screen.dart';
 import 'favorites_row.dart';
 import 'focus_tile.dart';
 import 'hockey_card.dart';
@@ -31,7 +34,9 @@ import 'poster_grid.dart';
 import 'rows.dart';
 import 'search_screen.dart';
 import 'section.dart';
+import 'shop_screen.dart';
 import 'sync_screen.dart';
+import 'team_card.dart';
 import 'title_actions.dart';
 import 'touch.dart';
 import 'trends_screen.dart';
@@ -86,7 +91,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ..relink = () async {
           if (_sync.hasCatalog) await _favorites.relink();
         };
-  late final _nowPlaying = NowPlaying(widget.client);
+
+  /// Version des magasins : achat, compte, et rien qui soit réservé à un usage
+  /// personnel (horaire de la LNH, TMDB, mises à jour hors magasin).
+  late final _store = Storefront.of(context);
+  late final _team = Team();
+  String? _accountId;
+  bool _linking = false;
+  late final _nowPlaying = _store == null
+      ? NowPlaying(widget.client)
+      // Assez loin pour annoncer le match de ce soir.
+      : NowPlaying(widget.client, ahead: 30);
   late final _watching = Watching(
     widget.library,
     widget.catalog.vod,
@@ -136,33 +151,76 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       unawaited(sync.read());
     }
     _hockey.addListener(() => setState(() {}));
-    unawaited(_hockey.refreshIfOld());
+    _refreshExtras();
     _trends.addListener(() {
       for (final kind in _sections.keys) {
         unawaited(_loadTrending(kind));
       }
     });
-    unawaited(_trends.refreshIfOld());
     _updates.addListener(() => setState(() {}));
-    unawaited(_updates.checkIfOld());
     _devices.addListener(() => unawaited(_loadSheets()));
-    unawaited(_devices.start());
+    final started = _devices.start();
+    if (_store case final store?) {
+      _accountId = store.account.id;
+      _team.addListener(_onStore);
+      unawaited(_team.load());
+      store.license.addListener(_onStore);
+      store.account.addListener(_onAccount);
+      store.eraseOnline = () => _devices.leave(everywhere: true);
+      unawaited(started.then((_) => _followAccount()));
+    } else {
+      unawaited(started);
+    }
     _minute = Timer.periodic(const Duration(minutes: 1), (_) {
       if (!_visible) return;
       // L'heure avance : émission en cours, match qui approche.
       setState(() {});
-      unawaited(_hockey.refreshIfOld());
-      unawaited(_trends.refreshIfOld());
-      unawaited(_updates.checkIfOld());
+      _refreshExtras();
       unawaited(_devices.run());
+      if (_devices.code == null) unawaited(_followAccount());
       _loadGuide();
     });
     unawaited(_sync.refreshIfOld());
   }
 
+  void _refreshExtras() {
+    if (_store != null) return;
+    unawaited(_hockey.refreshIfOld());
+    unawaited(_trends.refreshIfOld());
+    unawaited(_updates.checkIfOld());
+  }
+
+  void _onStore() => setState(() {});
+
+  void _onAccount() {
+    setState(() {});
+    final id = _store!.account.id;
+    if (id == _accountId) return;
+    _accountId = id;
+    unawaited(id == null ? _devices.leave() : _followAccount());
+  }
+
+  /// Ma liste suit le compte : son premier appareil y a déposé un code.
+  Future<void> _followAccount() async {
+    final account = _store?.account;
+    if (account?.id == null || _linking || !_devices.available) return;
+    _linking = true;
+    try {
+      final code = await account!.syncCode(_devices.code);
+      if (code != null && mounted && account.id != null) {
+        await _devices.adopt(code);
+      }
+    } finally {
+      _linking = false;
+    }
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _store?.license.removeListener(_onStore);
+    _store?.account.removeListener(_onAccount);
+    _team.dispose();
     _minute.cancel();
     for (final subscription in _watched) {
       unawaited(subscription.cancel());
@@ -387,12 +445,29 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               'Journal des gels',
               () => _push(JournalScreen(journal: Journal.instance)),
             ),
-            HeaderAction(
-              Icons.trending_up,
-              'Tendances',
-              () => _push(TrendsScreen(trends: _trends)),
-            ),
-            if (_devices.available)
+            if (_store case final store?) ...[
+              HeaderAction(
+                Icons.sports,
+                'Équipe favorite',
+                () => _push(TeamScreen(team: _team)),
+              ),
+              HeaderAction(
+                Icons.workspace_premium_outlined,
+                'Trivue à vie',
+                () => _push(ShopScreen(storefront: store)),
+              ),
+              HeaderAction(
+                Icons.account_circle_outlined,
+                'Mon compte',
+                () => _push(AccountScreen(storefront: store)),
+              ),
+            ] else
+              HeaderAction(
+                Icons.trending_up,
+                'Tendances',
+                () => _push(TrendsScreen(trends: _trends)),
+              ),
+            if (_store == null && _devices.available)
               HeaderAction(
                 Icons.devices,
                 'Mes appareils',
@@ -456,6 +531,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               child: HockeyCard(
                 hockey: _hockey,
                 game: game,
+                catalog: widget.catalog,
+                client: widget.client,
+                favorites: _favorites,
+              ),
+            ),
+          if (_team.name != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+              child: TeamCard(
+                team: _team,
+                nowPlaying: _nowPlaying,
                 catalog: widget.catalog,
                 client: widget.client,
                 favorites: _favorites,
@@ -556,6 +642,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 else if (_sync.refreshedAt case final at?)
                   '${grouped(_sync.channelCount)} chaînes · ${ageOf(at)}',
                 if (_trends.enabled) 'Tendances : TMDB',
+                if (_store case final store?) ?trialLeft(store.license),
                 'Version $appVersion',
               ].join(' · '),
               style: texts.bodySmall,

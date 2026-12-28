@@ -20,6 +20,7 @@ import 'package:iptv/ui/movie_screen.dart';
 import 'package:iptv/ui/player_button.dart';
 import 'package:iptv/ui/player_frame.dart';
 import 'package:iptv/ui/title_actions.dart';
+import 'package:iptv/ui/touch.dart';
 import 'package:iptv/update/updates.dart';
 import 'package:iptv/ui/home_screen.dart';
 import 'package:iptv/version.dart';
@@ -71,7 +72,7 @@ class _FakeClient extends XtreamClient {
   static bool offline = false;
 
   @override
-  Future<List<Program>> shortGuide(int streamId) async => [
+  Future<List<Program>> shortGuide(int streamId, {int limit = 6}) async => [
     Program(
       title: 'Émission $streamId',
       start: DateTime.now().subtract(const Duration(minutes: 5)),
@@ -286,40 +287,50 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('iPhone : la liste des chaînes remplace les catégories', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1179, 2556);
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      IptvApp(
-        store: _MemoryStore(),
-        catalog: catalog,
-        library: library,
-        initialProfile: profile,
-        createClient: _FakeClient.new,
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Chaînes'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Sports'));
-    await tester.pumpAndSettle();
-    expect(find.text('Sports A'), findsOneWidget);
-    expect(find.text('Nouvelles'), findsNothing);
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
-    expect(find.text('Nouvelles'), findsOneWidget);
-    // Sans bouton « Retour », une flèche ramène à l'accueil.
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
-    expect(find.text('Chaînes'), findsOneWidget);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+  testWidgets(
+    'téléphone : la liste des chaînes remplace les catégories',
+    (tester) async {
+      androidTouch = true;
+      addTearDown(() => androidTouch = false);
+      tester.view.physicalSize = const Size(1179, 2556);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        IptvApp(
+          store: _MemoryStore(),
+          catalog: catalog,
+          library: library,
+          initialProfile: profile,
+          createClient: _FakeClient.new,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Chaînes'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sports'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sports A'), findsOneWidget);
+      expect(find.text('Nouvelles'), findsNothing);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Nouvelles'), findsOneWidget);
+      // Sans bouton « Retour », une flèche ramène à l'accueil.
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Chaînes'), findsOneWidget);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    }),
+  );
 
   testWidgets(
     'iPhone : le lecteur tourne avec le téléphone, une flèche pour sortir',
     (tester) async {
+      tester.view.physicalSize = const Size(1179, 2556);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
       final asked = <Object?>[];
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,

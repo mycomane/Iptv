@@ -87,6 +87,13 @@ class Sync extends ChangeNotifier {
     return _connect(code, create: false);
   }
 
+  /// Suit le code du compte Trivue; le carnet est créé au besoin.
+  Future<String?> adopt(String text) async {
+    final code = SyncCode.parse(text);
+    if (code == null || code.text == _code?.text) return null;
+    return _connect(code, create: true);
+  }
+
   Future<String?> _connect(SyncCode code, {required bool create}) => _alone(
     () async {
       try {

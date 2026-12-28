@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -6,6 +8,8 @@ import 'catalog/database.dart';
 import 'favorites/library_database.dart';
 import 'hockey/hockey.dart';
 import 'profile/profile_store.dart';
+import 'shop/edition.dart';
+import 'shop/storefront.dart';
 import 'sync/sync.dart';
 import 'trends/trends.dart';
 import 'ui/home_screen.dart';
@@ -20,6 +24,7 @@ Future<void> main() async {
   MediaKit.ensureInitialized();
   // Les affiches ne doivent pas manger la mémoire de la réserve.
   PaintingBinding.instance.imageCache.maximumSizeBytes = 48 * 1024 * 1024;
+  await findTouch();
   const store = ProfileStore();
   XtreamProfile? profile;
   try {
@@ -34,6 +39,7 @@ Future<void> main() async {
       catalog: Catalog(CatalogDatabase.onDevice()),
       library: LibraryDatabase.onDevice(),
       initialProfile: profile,
+      storefront: shopEdition ? Storefront() : null,
     ),
   );
 }
@@ -50,6 +56,7 @@ class IptvApp extends StatefulWidget {
     this.createTrends = Trends.new,
     this.createUpdates = Updates.new,
     this.createSync = Sync.new,
+    this.storefront,
   });
 
   final ProfileStore store;
@@ -61,6 +68,9 @@ class IptvApp extends StatefulWidget {
   final Trends Function() createTrends;
   final Updates Function() createUpdates;
   final Sync Function(LibraryDatabase, Uri) createSync;
+
+  /// `null` : version personnelle, sans achat.
+  final Storefront? storefront;
 
   @override
   State<IptvApp> createState() => _IptvAppState();
@@ -86,42 +96,46 @@ class _IptvAppState extends State<IptvApp> {
   void initState() {
     super.initState();
     turnScreen(ScreenTurn.upright);
+    unawaited(widget.storefront?.start());
   }
 
   @override
   Widget build(BuildContext context) {
     final profile = _profile;
-    return MaterialApp(
-      title: 'Trivue',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF4C8DFF),
-          brightness: Brightness.dark,
-          surface: const Color(0xFF0E1116),
+    return StorefrontScope(
+      storefront: widget.storefront,
+      child: MaterialApp(
+        title: 'Trivue',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF4C8DFF),
+            brightness: Brightness.dark,
+            surface: const Color(0xFF0E1116),
+          ),
         ),
+        home: _editing || profile == null
+            ? ProfileScreen(
+                store: widget.store,
+                initial: profile,
+                createClient: widget.createClient,
+                onCancel: profile == null
+                    ? null
+                    : () => setState(() => _editing = false),
+                onSaved: _onSaved,
+              )
+            : HomeScreen(
+                key: ObjectKey(profile),
+                client: widget.createClient(profile),
+                catalog: widget.catalog,
+                library: widget.library,
+                createHockey: widget.createHockey,
+                createTrends: widget.createTrends,
+                createUpdates: widget.createUpdates,
+                createSync: widget.createSync,
+                onEditProfile: () => setState(() => _editing = true),
+              ),
       ),
-      home: _editing || profile == null
-          ? ProfileScreen(
-              store: widget.store,
-              initial: profile,
-              createClient: widget.createClient,
-              onCancel: profile == null
-                  ? null
-                  : () => setState(() => _editing = false),
-              onSaved: _onSaved,
-            )
-          : HomeScreen(
-              key: ObjectKey(profile),
-              client: widget.createClient(profile),
-              catalog: widget.catalog,
-              library: widget.library,
-              createHockey: widget.createHockey,
-              createTrends: widget.createTrends,
-              createUpdates: widget.createUpdates,
-              createSync: widget.createSync,
-              onEditProfile: () => setState(() => _editing = true),
-            ),
     );
   }
 }

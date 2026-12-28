@@ -19,6 +19,7 @@ dependencies:
   media_kit_libs_video: ^1.0.7
   media_kit_video: ^2.0.1
   path_provider: ^2.1.7
+  purchases_flutter: ^12.6.1
 
 # Copie de la 2.0.1 avec l'image dans l'image : voir third_party/README.md.
 dependency_overrides:

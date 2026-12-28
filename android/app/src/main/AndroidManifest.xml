@@ -2,7 +2,7 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Mise à jour à partir de l'appli; Android demande quand même l'accord. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
-    <!-- Appli de télé : pas d'écran tactile, tout se fait à la manette. -->
+    <!-- La même appli sert la télé (à la manette) et le téléphone (au doigt). -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
     <uses-feature android:name="android.software.leanback" android:required="false"/>
     <!-- Pas de copie infonuagique : les identifiants restent sur l'appareil. -->

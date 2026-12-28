@@ -10,6 +10,7 @@ import 'card_menu.dart';
 import 'focus_tile.dart';
 import 'player_screen.dart';
 import 'section.dart';
+import 'shop_screen.dart';
 
 Future<void> playChannel(
   BuildContext context,
@@ -17,19 +18,22 @@ Future<void> playChannel(
   XtreamClient client,
   Catalog catalog,
   Favorites favorites,
-) => Navigator.of(context).push(
-  MaterialPageRoute<void>(
-    builder: (_) => SectionTheme(
-      Section.live,
-      child: PlayerScreen(
-        channel: channel,
-        client: client,
-        catalog: catalog,
-        favorites: favorites,
+) async {
+  if (!await mayWatch(context) || !context.mounted) return;
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => SectionTheme(
+        Section.live,
+        child: PlayerScreen(
+          channel: channel,
+          client: client,
+          catalog: catalog,
+          favorites: favorites,
+        ),
       ),
     ),
-  ),
-);
+  );
+}
 
 /// Ligne d'une chaîne : un clic la joue, un appui long l'ajoute aux favoris ou
 /// l'en retire.

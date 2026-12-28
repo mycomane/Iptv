@@ -72,6 +72,9 @@ class ChannelName {
 
   static final _separators = RegExp(r'[^\p{L}\p{M}\p{N}+]+', unicode: true);
 
+  /// Les mots d'un texte quelconque, écrits comme [words].
+  static List<String> wordsIn(String text) => _split(_plain(text));
+
   static List<String> _split(String text) =>
       text.split(_separators).where((w) => w.isNotEmpty).toList();
 

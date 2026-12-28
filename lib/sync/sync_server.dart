@@ -4,8 +4,8 @@ import 'package:http/http.dart' as http;
 
 /// Adresse et clé publique du projet Supabase. La clé est faite pour être dans
 /// l'appli : elle n'ouvre que les deux fonctions de supabase/synchro.sql.
-const _url = 'https://eeynpicqgfenyqjtdfcr.supabase.co';
-const _key = 'sb_publishable_RS29tiQOU_Db3WrDlXQHYQ_cnJERB54';
+const supabaseUrl = 'https://eeynpicqgfenyqjtdfcr.supabase.co';
+const supabaseKey = 'sb_publishable_RS29tiQOU_Db3WrDlXQHYQ_cnJERB54';
 
 class SyncException implements Exception {
   const SyncException(this.message);
@@ -18,10 +18,13 @@ typedef SyncAnswer = ({List<SealedNote> notes, bool more, int seen});
 
 /// Le carnet partagé, vu de l'appareil.
 class SyncServer {
-  SyncServer({http.Client? httpClient, String url = _url, String key = _key})
-    : _http = httpClient ?? http.Client(),
-      _base = url,
-      _apiKey = key;
+  SyncServer({
+    http.Client? httpClient,
+    String url = supabaseUrl,
+    String key = supabaseKey,
+  }) : _http = httpClient ?? http.Client(),
+       _base = url,
+       _apiKey = key;
 
   static const _timeout = Duration(seconds: 20);
 
@@ -41,7 +44,7 @@ class SyncServer {
     List<SealedNote> notes = const [],
     bool create = false,
   }) async {
-    final json = await _call('trivue_sync', {
+    final json = await call('trivue_sync', {
       'p_token': token,
       'p_since': since,
       'p_notes': [
@@ -73,15 +76,24 @@ class SyncServer {
   }
 
   Future<void> erase(String token) =>
-      _call('trivue_effacer', {'p_token': token});
+      call('trivue_effacer', {'p_token': token});
 
-  Future<Object?> _call(String function, Map<String, Object?> body) async {
+  /// Appelle une fonction du service. [session] : jeton du compte Trivue.
+  Future<Object?> call(
+    String function,
+    Map<String, Object?> body, {
+    String? session,
+  }) async {
     final http.Response response;
     try {
       response = await _http
           .post(
             Uri.parse('$_base/rest/v1/rpc/$function'),
-            headers: {'apikey': _apiKey, 'Content-Type': 'application/json'},
+            headers: {
+              'apikey': _apiKey,
+              'Content-Type': 'application/json',
+              if (session != null) 'Authorization': 'Bearer $session',
+            },
             body: jsonEncode(body),
           )
           .timeout(_timeout);

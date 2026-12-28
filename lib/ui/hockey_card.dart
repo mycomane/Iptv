@@ -107,7 +107,12 @@ String whenOf(Game game, DateTime now) {
   if (game.isNear(now)) {
     return 'Dans ${(game.start.difference(now).inSeconds / 60).ceil()} min';
   }
-  final start = game.start.toLocal();
+  return whenStarts(game.start, now);
+}
+
+/// « Demain à 19 h 30 », à l'heure de l'appareil.
+String whenStarts(DateTime at, DateTime now) {
+  final start = at.toLocal();
   final today = now.toLocal();
   final days = DateTime.utc(
     start.year,
