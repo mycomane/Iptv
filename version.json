@@ -1,9 +1,9 @@
 {
-  "version": "0.13.2",
-  "commit": "0e3aa14262b49f9950f2179003e1b622c619d881",
-  "sha256": "a6a9cd130b1aed9edc9c4b52fb343d804476e2a264a5cbbbe395947f7004acec",
+  "version": "0.14.0",
+  "commit": "225f70e253ac0fe8612303416037e1a816d2bb96",
+  "sha256": "fef3d733a93614a1e2654ea5392dfce0284cc90662803ea0bc2fcea533654c17",
   "files": {
-    "arm64-v8a": "dc28868d00a0ebc194d80a17fdbcf72665e88a79fb65cd78acbb571efa98cfff"
+    "arm64-v8a": "eb77e541bf9448565dc8adc064ec8a6d6ababeebaacedd76a9f38e5a2e09597d"
   },
-  "notes": "Sous-titres fermés au départ. Sur iPhone : lecteur debout ou couché, plein écran."
+  "notes": "Mes appareils : Ma liste et les reprises suivent entre la télé et l’iPhone."
 }
