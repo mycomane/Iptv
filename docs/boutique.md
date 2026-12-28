@@ -58,7 +58,7 @@ password are in the sign-in fields of this submission.
 7 days" is a free non-consumable (Apple) or free with no purchase (Google).
 After 7 days the app still opens, but playback needs the one-time purchase
 "Trivue for life". No subscription, no ads. "Restore my purchases" is on the
-same screen, also reached from the crown icon on the home screen.
+same screen, also reached from the badge icon on the home screen.
 
 **Account (optional).** It lets one purchase work on all of the user's devices.
 Sign in with an email address and a one-time code; "Delete my account" is on
