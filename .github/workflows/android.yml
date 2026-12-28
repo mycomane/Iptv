@@ -39,6 +39,8 @@ jobs:
           nohup "$ANDROID_HOME/emulator/emulator" -avd essai -no-window -no-audio -no-boot-anim \
             -no-snapshot -gpu swiftshader_indirect -memory 4096 \
             -feature -HardwareDecoder > emulateur.log 2>&1 &
+          # -HardwareDecoder : sans la puce factice, l'appli essaie l'affichage
+          # direct, échoue, et doit passer d'elle-même au standard.
           sleep 15
           kill -0 $! || { cat emulateur.log; exit 1; }
       - name: Installer Flutter
@@ -62,6 +64,7 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           flutter build apk --debug --target-platform android-x64 \
             --dart-define=BOUTIQUE=true -t tool/iphone_demo.dart
+          tool/apk_simulateur.sh build/app/outputs/flutter-apk/app-debug.apk
       - name: Démarrer le faux fournisseur
         run: |
           rate=$(( $(stat -c %s essai.ts) / 60 ))
@@ -72,9 +75,6 @@ jobs:
           adb root; sleep 3; adb wait-for-device
           adb shell settings put secure immersive_mode_confirmations confirmed
           adb reverse tcp:9300 tcp:9300
-          # Sans la puce factice, l'appli prend son vrai chemin : MediaCodec
-          # qui écrit directement à l'écran.
-          adb shell dumpsys media.player | grep -oE '"(c2|OMX)[^"]*(avc|h264)[^"]*"' | sort -u
       - name: Photographier les écrans
         run: tool/visite_android.sh ecrans
       - uses: actions/upload-artifact@v4
