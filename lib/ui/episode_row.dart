@@ -27,6 +27,7 @@ class EpisodeRow extends StatefulWidget {
     required this.sheets,
     required this.fallback,
     required this.onPlay,
+    required this.onMark,
   });
 
   final VodTitle series;
@@ -43,6 +44,9 @@ class EpisodeRow extends StatefulWidget {
   final String? fallback;
   final void Function(Episode episode) onPlay;
 
+  /// Appui long : le marquer vu, ou non vu.
+  final void Function(Episode episode) onMark;
+
   @override
   State<EpisodeRow> createState() => _EpisodeRowState();
 }
@@ -57,7 +61,9 @@ class _EpisodeRowState extends State<EpisodeRow> {
         max(0, widget.episodes.indexWhere((e) => e.id == widget.first?.id)) *
         (_width + _gap),
   );
-  final _firstFocus = FocusNode(debugLabel: 'épisode rendu');
+
+  /// Un par épisode : la sélection reste en place quand on en marque un.
+  final _focus = <int, FocusNode>{};
   bool _entered = false;
   Map<int, EpisodeSheet> _known = const {};
   int? _asked;
@@ -77,7 +83,9 @@ class _EpisodeRowState extends State<EpisodeRow> {
   @override
   void dispose() {
     _scroll.dispose();
-    _firstFocus.dispose();
+    for (final node in _focus.values) {
+      node.dispose();
+    }
     super.dispose();
   }
 
@@ -96,7 +104,8 @@ class _EpisodeRowState extends State<EpisodeRow> {
       if (_entered) return;
       _entered = true;
       // Au doigt, on a peut-être déjà fait défiler la rangée ailleurs.
-      if (_firstFocus.context != null) _firstFocus.requestFocus();
+      final node = _focus[widget.first?.id];
+      if (node?.context != null) node!.requestFocus();
     },
     child: SizedBox(
       height: _height,
@@ -131,8 +140,11 @@ class _EpisodeRowState extends State<EpisodeRow> {
         ? null
         : spoken(duration);
     return Pressable(
-      focusNode: episode.id == widget.first?.id ? _firstFocus : null,
+      focusNode: _focus[episode.id] ??= FocusNode(
+        debugLabel: 'épisode ${episode.number}',
+      ),
       onPressed: () => widget.onPlay(episode),
+      onLongPress: () => widget.onMark(episode),
       builder: (context, focused) {
         final ThemeData(colorScheme: colors, textTheme: texts) = Theme.of(
           context,

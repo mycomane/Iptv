@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:drift/drift.dart';
 
 import '../catalog/channel_name.dart';
@@ -140,7 +142,24 @@ class Watching {
         .getSingleOrNull(),
   );
 
-  Future<void> save(VodItem item, Duration position, Duration duration) {
+  Future<void> save(VodItem item, Duration position, Duration duration) =>
+      _mark(
+        item,
+        position: position.inSeconds,
+        duration: duration.inSeconds,
+        finished:
+            duration > Duration.zero &&
+            position.inSeconds >= duration.inSeconds * _finishedShare,
+        at: DateTime.now().millisecondsSinceEpoch,
+      );
+
+  Future<void> _mark(
+    VodItem item, {
+    required int position,
+    required int duration,
+    required bool finished,
+    required int at,
+  }) {
     final VodItem(:title, :episode) = item;
     return _db
         .into(_db.progressEntries)
@@ -150,13 +169,11 @@ class Watching {
             contentKey: item.key,
             groupKey: item.groupKey,
             kind: title.kind.name,
-            position: position.inSeconds,
-            duration: duration.inSeconds,
-            finished:
-                duration > Duration.zero &&
-                position.inSeconds >= duration.inSeconds * _finishedShare,
+            position: position,
+            duration: duration,
+            finished: finished,
             listed: const Value(true),
-            updatedAt: DateTime.now().millisecondsSinceEpoch,
+            updatedAt: at,
             source: _server,
             titleId: title.id,
             titleName: title.name,
@@ -170,6 +187,97 @@ class Watching {
           ),
         );
   }
+
+  /// « Je suis rendu ici » : [upTo] et tout ce qui le précède sont vus, même
+  /// sans avoir été regardés dans l'appli. Rend le nombre d'épisodes changés.
+  Future<int> markSeen(VodTitle series, List<Episode> episodes, Episode upTo) =>
+      _db.transaction(() async {
+        final (:rows, :now) = await _marks(series);
+        // Déjà rendu plus loin : ces marques ne doivent pas ramener en arrière.
+        final further = rows.values.any(
+          (r) =>
+              (r.finished || r.position > 0) &&
+              _order(r.season ?? 0, r.episode ?? 0, upTo) > 0,
+        );
+        final oldest = rows.values.map((r) => r.updatedAt).fold(now, min);
+        final at = further ? oldest - 1 : now;
+        var changed = 0;
+        for (final e in episodes) {
+          final last = rows[VodItem(series, e).key];
+          final before = _order(e.season, e.number, upTo) < 0;
+          if (before && (e.season == 0 || upTo.season == 0)) continue;
+          if (_order(e.season, e.number, upTo) > 0) continue;
+          final seen = last?.finished ?? false;
+          if (!seen) changed++;
+          // Celui qu'on marque doit rester le dernier en date.
+          if (seen && (before || further)) continue;
+          await _mark(
+            VodItem(series, e),
+            // La place reste, pour qui changerait d'idée.
+            position: last?.position ?? 0,
+            duration: last?.duration ?? e.duration?.inSeconds ?? 0,
+            finished: true,
+            at: before ? at - 1 : at,
+          );
+        }
+        return changed;
+      });
+
+  /// L'inverse : [from] et tout ce qui le suit redeviennent à voir. Les lignes
+  /// restent, sinon les autres appareils ne sauraient rien du changement.
+  Future<int> markUnseen(
+    VodTitle series,
+    List<Episode> episodes,
+    Episode from,
+  ) => _db.transaction(() async {
+    final (:rows, :now) = await _marks(series);
+    var changed = 0;
+    for (final e in episodes) {
+      final last = rows[VodItem(series, e).key];
+      final after = _order(e.season, e.number, from) > 0;
+      if (_order(e.season, e.number, from) < 0) continue;
+      if (after && from.season == 0) continue;
+      if (last == null || after && !last.finished && last.position == 0) {
+        continue;
+      }
+      if (last.finished) changed++;
+      final watched = last.position >= last.duration * _finishedShare || after;
+      await _mark(
+        VodItem(series, e),
+        position: watched ? 0 : last.position,
+        duration: last.duration,
+        finished: false,
+        at: after || from.season == 0 ? last.updatedAt - 1 : now,
+      );
+    }
+    // Plus rien de vu : la série n'est plus commencée.
+    final left = await _db.progressOf(_user, VodItem.groupKeyOf(series)).get();
+    if (!left.any((r) => r.finished || r.position > 0)) {
+      await _db.unlist(_user, VodItem.groupKeyOf(series));
+    }
+    return changed;
+  });
+
+  /// Ce qu'on sait de la série, et une heure qui passe après tout le reste.
+  Future<({Map<String, ProgressRow> rows, int now})> _marks(
+    VodTitle series,
+  ) async {
+    final rows = {
+      for (final r
+          in await _db.progressOf(_user, VodItem.groupKeyOf(series)).get())
+        r.contentKey: r,
+    };
+    final clock = DateTime.now().millisecondsSinceEpoch;
+    return (
+      rows: rows,
+      now: rows.values.map((r) => r.updatedAt + 2).fold(clock, max),
+    );
+  }
+
+  static int _order(int season, int number, Episode other) =>
+      season != other.season
+      ? season.compareTo(other.season)
+      : number.compareTo(other.number);
 
   /// Nom de la dernière catégorie ouverte, montrée à l'accueil.
   Future<String?> homeCategory(TitleKind kind) =>

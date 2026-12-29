@@ -25,7 +25,7 @@ import 'package:media_kit/media_kit.dart';
 
 /// Une photo, puis le geste suivant : un texte à toucher, `<` pour revenir, `.`
 /// pour montrer les boutons du lecteur en touchant l'image, `+` pour
-/// descendre dans la page, ou rien.
+/// descendre dans la page, `!` devant un texte pour y garder le doigt, ou rien.
 const _walk = [
   ('accueil', 'Chaînes'),
   ('chaines', 'Sports'),
@@ -62,7 +62,10 @@ const _walk = [
   ('series', 'Catégorie 20'),
   ('affiches4', 'numéro 55'),
   ('serie', '+'),
-  ('serie-milieu', '+'),
+  ('serie-milieu', 'Saison 2'),
+  ('serie-saison', '!2. '),
+  ('serie-menu', 'Marquer comme vu'),
+  ('serie-vue', '+'),
   ('serie-bas', '<'),
   ('affiches5', '<'),
   ('series2', '<'),
@@ -105,7 +108,17 @@ final _shopWalk = [
   ('nouvel-episode', tr('S1 É1', 'S1 E1')),
   ('episode2', ''),
   ('episode2-image', '<'),
-  ('episode-vu', tr('Équipe favorite', 'Favorite team')),
+  ('episode-vu', tr('Séries', 'Series')),
+  ('series3', 'Catégorie 20'),
+  ('affiches5', 'numéro 55'),
+  ('serie3', '+'),
+  ('serie-milieu', tr('Saison 2', 'Season 2')),
+  ('serie-saison', '!2. '),
+  ('serie-menu', tr('Marquer comme vu', 'Mark as watched')),
+  ('serie-vue', '<'),
+  ('affiches6', '<'),
+  ('series4', '<'),
+  ('accueil-vu', tr('Équipe favorite', 'Favorite team')),
   ('equipe', '<'),
   ('accueil4', tr('Mon compte', 'My account')),
   ('compte', '<'),
@@ -199,15 +212,20 @@ Future<void> _run() async {
       if (!shown) _tapImage();
       continue;
     }
-    var target = _named(step);
+    final hold = step.startsWith('!');
+    final name = hold ? step.substring(1) : step;
+    var target = _named(name);
     if (target == null) {
       // Un Mac lent : les boutons du lecteur se sont cachés entre-temps.
       _tapImage();
       await Future<void>.delayed(const Duration(seconds: 1));
-      target = _named(step);
+      target = _named(name);
     }
     final box = target?.renderObject;
-    if (box is RenderBox) _tap(box.localToGlobal(box.size.center(Offset.zero)));
+    if (box is RenderBox) {
+      final at = box.localToGlobal(box.size.center(Offset.zero));
+      hold ? await _hold(at) : _tap(at);
+    }
   }
   _request.writeAsStringSync('fin');
 }
@@ -301,6 +319,16 @@ class _DemoKey implements TrendsKey {
 
   @override
   Future<void> save(String? key) async {}
+}
+
+Future<void> _hold(Offset at) async {
+  GestureBinding.instance.handlePointerEvent(
+    PointerDownEvent(pointer: 9, position: at),
+  );
+  await Future<void>.delayed(const Duration(seconds: 1));
+  GestureBinding.instance.handlePointerEvent(
+    PointerUpEvent(pointer: 9, position: at),
+  );
 }
 
 void _tap(Offset at) => GestureBinding.instance

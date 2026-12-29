@@ -28,4 +28,5 @@ freshSeries:
 reachedEpisode:
   SELECT COUNT(*) > 0 FROM progress_entries
   WHERE user_profile_id = :user AND group_key = :key
+    AND (finished OR position > 0)
     AND (season > :season OR (season = :season AND episode >= :episode));

@@ -8,12 +8,14 @@ import '../sheet/title_sheet.dart';
 import '../vod/models.dart';
 import '../vod/watching.dart';
 import '../xtream/client.dart';
+import 'card_menu.dart';
 import 'episode_row.dart';
 import 'panes.dart';
 import 'pressable.dart';
 import 'rows.dart';
 import 'title_actions.dart';
 import 'title_page.dart';
+import 'touch.dart';
 
 /// Fiche d'une série : reprendre, ou choisir une saison puis un épisode.
 class SeriesScreen extends StatefulWidget {
@@ -91,6 +93,48 @@ class _SeriesScreenState extends State<SeriesScreen> {
   void _play(Episode episode) =>
       widget.actions.play(context, VodItem(widget.series, episode));
 
+  Future<void> _mark(Episode episode) async {
+    final seen =
+        _progress?[VodItem(widget.series, episode).key]?.finished ?? false;
+    final action = await episodeMenu(
+      context,
+      title: '${plainName(widget.series.name)} · ${episode.label}',
+      seen: seen,
+    );
+    final episodes = _details?.episodes;
+    if (action == null || episodes == null || !mounted) return;
+    // On reste sur la saison qu'on regardait.
+    setState(() => _season = episode.season);
+    final watching = widget.actions.watching;
+    final count = await switch (action) {
+      EpisodeAction.seen => watching.markSeen(widget.series, episodes, episode),
+      EpisodeAction.unseen => watching.markUnseen(
+        widget.series,
+        episodes,
+        episode,
+      ),
+    };
+    if (!mounted) return;
+    final done = action == EpisodeAction.seen;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            count == 1
+                ? tr(
+                    'Épisode marqué ${done ? 'vu' : 'non vu'}.',
+                    'Episode marked as ${done ? 'watched' : 'unwatched'}.',
+                  )
+                : tr(
+                    '$count épisodes marqués ${done ? 'vus' : 'non vus'}.',
+                    '$count episodes marked as ${done ? 'watched' : 'unwatched'}.',
+                  ),
+          ),
+        ),
+      );
+  }
+
   /// Dernier épisode commencé, ou celui qui suit le dernier terminé.
   Episode? _nextUp(SeriesDetails details, Map<String, Progress> progress) {
     final last = progress.values.firstOrNull;
@@ -123,7 +167,10 @@ class _SeriesScreenState extends State<SeriesScreen> {
               runSpacing: 10,
               children: [
                 PlayButton(
-                  label: progress!.isEmpty
+                  label:
+                      !progress!.values.any(
+                        (p) => p.finished || p.position > Duration.zero,
+                      )
                       ? tr('Commencer', 'Start')
                       : tr(
                           'Continuer : ${next.label}',
@@ -205,6 +252,19 @@ class _SeriesScreenState extends State<SeriesScreen> {
               details.info.backdrop ??
               widget.series.poster,
           onPlay: _play,
+          onMark: (episode) => unawaited(_mark(episode)),
+        ),
+        Padding(
+          padding: rowSide,
+          child: Text(
+            tr(
+              '${touchOnly ? 'Garde le doigt' : 'Maintiens OK'} sur un épisode '
+                  'pour le marquer vu, avec tous ceux d’avant.',
+              '${touchOnly ? 'Touch and hold' : 'Hold OK on'} an episode to '
+                  'mark it and all earlier ones as watched.',
+            ),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ),
       ],
     );

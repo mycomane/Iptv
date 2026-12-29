@@ -684,6 +684,27 @@ void main() {
     await press(tester, LogicalKeyboardKey.select);
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(_focusedText(tester), startsWith('2. '));
+    // Déjà vu ailleurs : OK maintenu, puis « Marquer comme vu ».
+    Future<void> hold() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+    }
+
+    await hold();
+    expect(_focusedText(tester), 'Marquer comme vu');
+    await press(tester, LogicalKeyboardKey.select);
+    expect(find.text('2 épisodes marqués vus.'), findsOneWidget);
+    expect(find.text('Vu'), findsNWidgets(2));
+    expect(find.text('Continuer : S1 É3'), findsOneWidget);
+    expect(_focusedText(tester), startsWith('2. '));
+    await hold();
+    expect(_focusedText(tester), 'Marquer comme non vu');
+    await press(tester, LogicalKeyboardKey.select);
+    expect(find.text('Reste 30 min'), findsOneWidget);
+    expect(_focusedText(tester), startsWith('2. '));
     await press(tester, LogicalKeyboardKey.arrowUp);
     await press(tester, LogicalKeyboardKey.arrowUp);
     expect(_focusedText(tester), 'Continuer : S1 É2');

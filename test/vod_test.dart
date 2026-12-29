@@ -227,6 +227,82 @@ void main() {
       expect(await watching.continuing(TitleKind.series).first, isEmpty);
     });
 
+    test('marquer vu jusqu’ici, puis non vu à partir d’ici', () async {
+      final all = [
+        for (var s = 0; s <= 3; s++)
+          for (var n = 1; n <= 4; n++)
+            Episode(id: s * 10 + n, season: s, number: n),
+      ];
+      Episode at(int s, int n) =>
+          all.singleWhere((e) => e.season == s && e.number == n);
+      await catalog.vod.saveSeriesSheet(50, {
+        'episodes': {
+          for (var s = 0; s <= 3; s++)
+            '$s': [
+              for (var n = 1; n <= 4; n++) {'id': s * 10 + n, 'episode_num': n},
+            ],
+        },
+      });
+      Future<List<String>> seen() async => [
+        for (final MapEntry(:key, :value)
+            in (await watching.of(series).first).entries)
+          if (value.finished) key.split('|').last,
+      ]..sort();
+      Future<String?> next() async =>
+          (await watching.continuing(TitleKind.series).first)
+              .firstOrNull
+              ?.item
+              .episode
+              ?.label;
+
+      // Commencé, puis oublié.
+      await watching.save(
+        VodItem(series, at(1, 2)),
+        const Duration(minutes: 20),
+        _hour,
+      );
+      expect(await watching.markSeen(series, all, at(2, 3)), 7);
+      expect(await seen(), [
+        for (var n = 1; n <= 4; n++) 's1e$n',
+        for (var n = 1; n <= 3; n++) 's2e$n',
+      ]);
+      expect(await next(), at(2, 4).label);
+
+      // Un oubli plus tôt ne ramène pas en arrière.
+      expect(await watching.markSeen(series, all, at(1, 3)), 0);
+      expect(await next(), at(2, 4).label);
+
+      expect(await watching.markUnseen(series, all, at(1, 2)), 6);
+      expect(await seen(), ['s1e1']);
+      expect(await next(), at(1, 2).label);
+      // La place d'avant est revenue.
+      final kept = await watching.last(VodItem(series, at(1, 2)));
+      expect(kept!.position.inMinutes, 20);
+
+      // Un spécial ne touche que lui.
+      expect(await watching.markSeen(series, all, at(0, 2)), 1);
+      expect(await seen(), ['s0e2', 's1e1']);
+      expect(await next(), at(1, 2).label);
+
+      // Tout vu, puis un nouvel épisode n'est pas confondu avec les marques.
+      expect(await watching.markSeen(series, all, at(3, 4)), 11);
+      expect(await next(), isNull);
+      expect(await watching.markUnseen(series, all, at(3, 4)), 1);
+      expect(await next(), at(3, 4).label);
+      expect(
+        await library
+            .reachedEpisode(1, VodItem(series).groupKey, 3, 4)
+            .getSingle(),
+        isFalse,
+      );
+
+      // Plus rien de vu : la série sort de la rangée.
+      await watching.markUnseen(series, all, at(0, 2));
+      await watching.markUnseen(series, all, at(1, 1));
+      expect(await seen(), isEmpty);
+      expect(await next(), isNull);
+    });
+
     test('nouvel épisode : pastille, tête de liste, puis éteinte', () async {
       var now = DateTime.now();
       final news = NewEpisodes(library, catalog.vod, _old, clock: () => now);

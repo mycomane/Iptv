@@ -3582,7 +3582,7 @@ abstract class _$LibraryDatabase extends GeneratedDatabase {
     int? episode,
   ) {
     return customSelect(
-      'SELECT COUNT(*) > 0 AS _c0 FROM progress_entries WHERE user_profile_id = ?1 AND group_key = ?2 AND (season > ?3 OR (season = ?3 AND episode >= ?4))',
+      'SELECT COUNT(*) > 0 AS _c0 FROM progress_entries WHERE user_profile_id = ?1 AND group_key = ?2 AND (finished OR position > 0) AND (season > ?3 OR (season = ?3 AND episode >= ?4))',
       variables: [
         Variable<int>(user),
         Variable<String>(key),
