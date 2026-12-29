@@ -109,6 +109,8 @@ final _shopWalk = [
   ('episode2', ''),
   ('episode2-image', '<'),
   ('episode-vu', tr('Séries', 'Series')),
+  // S'ouvre sur « Continuer à regarder ».
+  ('continuer', '<'),
   ('series3', 'Catégorie 20'),
   ('affiches5', 'numéro 55'),
   ('serie3', '+'),
