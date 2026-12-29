@@ -40,22 +40,51 @@ done
 adb logcat -d > "$out/journal.txt"
 if [ "$photo" = fin ]; then
   # Quitter l'appli pendant une chaîne : l'image continue dans un coin.
+  shot() { adb exec-out screencap -p > "$out/$n-$1.png"; n=$((n + 1)); }
+  # Trivue tient-elle encore le son? Sinon, elle a cessé de jouer.
+  sound() { echo "$1 : $(adb shell dumpsys audio | grep -A6 'Audio Focus stack' | grep -c "pack: $app")" >> "$out/son.txt"; }
+  # Le milieu de la petite fenêtre.
+  middle() {
+    adb shell dumpsys activity activities | tr -d '\r' \
+      | grep -oE 'mBounds=Rect\([^)]*\).*mWindowingMode=pinned' | head -1 \
+      | sed -E 's/^mBounds=Rect\(([0-9]+), ([0-9]+) - ([0-9]+), ([0-9]+)\).*/\1 \2 \3 \4/' \
+      | awk '{print int(($1 + $3) / 2), int(($2 + $4) / 2)}'
+  }
   adb shell input keyevent HOME
-  sleep 4
-  adb exec-out screencap -p > "$out/$n-fenetre.png"
-  adb shell dumpsys activity activities | grep -m1 -oE 'mBounds=Rect\([^)]*\).*pinned.*' > "$out/fenetre.txt"
   sleep 6
-  adb exec-out screencap -p > "$out/$((n + 1))-fenetre-plus-tard.png"
-  # Toucher la fenêtre montre les boutons d'Android.
-  size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)
-  adb shell input tap $((${size%x*} * 3 / 4)) $((${size#*x} * 4 / 5))
+  shot fenetre
+  sound 'petite fenêtre'
+  adb shell input tap $(middle)
   sleep 1
-  adb exec-out screencap -p > "$out/$((n + 2))-fenetre-boutons.png"
-  adb shell am start -n $app/.MainActivity
+  shot fenetre-boutons
+  # Le même signal que le bouton pause.
+  adb shell am broadcast -a $app.PETITE_FENETRE -p $app
+  sleep 2
+  shot fenetre-pause
+  sleep 3
+  shot fenetre-pause2
+  sound pause
+  adb shell am broadcast -a $app.PETITE_FENETRE -p $app
+  sleep 5
+  shot fenetre-reprise
+  sound reprise
+  adb shell input keyevent SLEEP
+  sleep 5
+  sound 'écran éteint'
+  adb shell input keyevent WAKEUP
+  adb shell wm dismiss-keyguard
+  sleep 12
+  shot fenetre-reveil
+  sound réveil
+  # La jeter vers le bas la ferme.
+  adb shell input swipe $(middle) 540 2390 900
   sleep 4
-  adb exec-out screencap -p > "$out/$((n + 3))-agrandie.png"
-  adb shell dumpsys audio | grep -A6 'Audio Focus stack' > "$out/son.txt"
-  n=$((n + 4))
+  shot fermee
+  sound fermée
+  adb shell am start -n $app/.MainActivity
+  sleep 12
+  shot retour
+  sound retour
   # Changer la langue de l'appli sans la relancer, comme dans les réglages.
   adb shell cmd locale set-app-locales $app --locales fr-CA
   sleep 5
