@@ -1,9 +1,9 @@
 {
-  "version": "0.14.0",
-  "commit": "225f70e253ac0fe8612303416037e1a816d2bb96",
-  "sha256": "fef3d733a93614a1e2654ea5392dfce0284cc90662803ea0bc2fcea533654c17",
+  "version": "0.19.0",
+  "commit": "a6b073506d3a3d6ab69a36381b634f1ee0a78765",
+  "sha256": "cc60a2e4b6d531a4f84a636c3808e6b339f774518037407c14e04bda1947e594",
   "files": {
-    "arm64-v8a": "eb77e541bf9448565dc8adc064ec8a6d6ababeebaacedd76a9f38e5a2e09597d"
+    "arm64-v8a": "efa527f2036b0f8bb1d19df3f61bc3097b304737ff69e176c5d68cf442765110"
   },
-  "notes": "Mes appareils : Ma liste et les reprises suivent entre la télé et l’iPhone."
+  "notes": "Nouveaux épisodes signalés. Garde OK sur un épisode pour le marquer vu. Nouvel écran d’ouverture."
 }
