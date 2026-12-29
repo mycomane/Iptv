@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../sheet/title_sheets.dart';
 import '../vod/models.dart';
 import '../vod/my_list.dart';
+import '../vod/new_episodes.dart';
 import '../vod/vod_catalog.dart';
 import '../vod/watching.dart';
 import '../xtream/client.dart';
@@ -26,6 +27,7 @@ class TitleActions {
     required this.catalog,
     required this.watching,
     required this.myList,
+    required this.news,
     required this.sheets,
   });
 
@@ -33,6 +35,10 @@ class TitleActions {
   final VodCatalog catalog;
   final Watching watching;
   final MyList myList;
+  final NewEpisodes news;
+
+  String? _badge(VodTitle title) =>
+      news.has(title) ? tr('Nouvel épisode', 'New episode') : null;
   final TitleSheets sheets;
 
   Poster poster(BuildContext context, VodTitle title) => (
@@ -40,6 +46,7 @@ class TitleActions {
     subtitle: title.year,
     image: title.poster,
     progress: null,
+    badge: null,
     onPressed: () => _open(context, title),
     onLongPress: () => unawaited(_toggle(context, title)),
   );
@@ -49,6 +56,7 @@ class TitleActions {
     subtitle: saved.title.year,
     image: saved.title.poster,
     progress: null,
+    badge: _badge(saved.title),
     onPressed: actions.drop ?? () => unawaited(_openSaved(context, saved)),
     onLongPress: actions.onLongPress,
   );
@@ -90,6 +98,7 @@ class TitleActions {
           : versions.first.year,
       image: versions.map((v) => v.poster).nonNulls.firstOrNull,
       progress: null,
+      badge: null,
       onPressed: () => versions.length > 1
           ? unawaited(_chooseVersion(context, trend))
           : _open(context, versions.first, tmdbId: trend.id),
@@ -134,6 +143,7 @@ class TitleActions {
       subtitle: [?episode, ?rest].join(' · '),
       image: progress.item.title.poster,
       progress: rest == null ? null : progress.share,
+      badge: _badge(progress.item.title),
       onPressed: () => unawaited(_resume(context, progress)),
       onLongPress: () => unawaited(_forget(context, progress.item)),
     );

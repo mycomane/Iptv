@@ -10,6 +10,9 @@ typedef Poster = ({
 
   /// Part déjà regardée, de 0 à 1.
   double? progress,
+
+  /// Pastille dans le coin, « Nouvel épisode ».
+  String? badge,
   VoidCallback onPressed,
   VoidCallback? onLongPress,
 });
@@ -97,6 +100,30 @@ class PosterTile extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   PosterImage(poster.image, title: poster.title),
+                  if (poster.badge case final badge?)
+                    Align(
+                      alignment: Alignment.topLeft,
+                      child: Container(
+                        margin: const EdgeInsets.all(6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.primary,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          badge,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: texts.labelSmall?.copyWith(
+                            color: colors.onPrimary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
                   if (poster.progress case final progress?)
                     Align(
                       alignment: Alignment.bottomCenter,

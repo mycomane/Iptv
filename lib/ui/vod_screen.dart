@@ -46,6 +46,7 @@ class _VodScreenState extends State<VodScreen> {
   void initState() {
     super.initState();
     widget.sync.addListener(_onSync);
+    _actions.news.addListener(_onNews);
     _progress = _actions.watching.continuing(_kind).listen(_onProgress);
     unawaited(widget.sync.refreshIfOld());
     _onSync();
@@ -54,10 +55,13 @@ class _VodScreenState extends State<VodScreen> {
   @override
   void dispose() {
     widget.sync.removeListener(_onSync);
+    _actions.news.removeListener(_onNews);
     unawaited(_progress?.cancel());
     _continueFocus.dispose();
     super.dispose();
   }
+
+  void _onNews() => setState(() {});
 
   void _onProgress(List<Progress> started) {
     final first = _started == null;
@@ -202,7 +206,7 @@ class _VodScreenState extends State<VodScreen> {
     final leading = onBack == null ? null : BackButton(onPressed: onBack);
     final selected = _selected;
     if (selected == null) {
-      final started = _started ?? const [];
+      final started = _actions.news.first(_started ?? const []);
       return Pane(
         key: const ValueKey('continuer'),
         title: tr('Continuer à regarder', 'Continue watching'),

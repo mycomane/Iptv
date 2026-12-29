@@ -8,6 +8,7 @@ import 'package:iptv/catalog/database.dart';
 import 'package:iptv/favorites/library_database.dart';
 import 'package:iptv/vod/models.dart';
 import 'package:iptv/vod/my_list.dart';
+import 'package:iptv/vod/new_episodes.dart';
 import 'package:iptv/vod/watching.dart';
 import 'package:iptv/xtream/models.dart';
 
@@ -226,6 +227,81 @@ void main() {
       expect(await watching.continuing(TitleKind.series).first, isEmpty);
     });
 
+    test('nouvel épisode : pastille, tête de liste, puis éteinte', () async {
+      var now = DateTime.now();
+      final news = NewEpisodes(library, catalog.vod, _old, clock: () => now);
+      addTearDown(news.dispose);
+      const saved = VodTitle(kind: TitleKind.series, id: 60, name: 'Autre');
+      const recent = VodTitle(kind: TitleKind.series, id: 70, name: 'Récente');
+      final counts = {50: 2, 60: 3, 70: 5};
+      var asked = 0;
+      Future<void> check() async {
+        await news.check((id) async {
+          asked++;
+          final count = counts[id];
+          if (count == null) return null;
+          return {
+            'episodes': {
+              '0': [
+                {'id': 1, 'episode_num': 99},
+              ],
+              '1': [
+                for (var n = 1; n <= count; n++)
+                  {'id': 100 + n, 'episode_num': n},
+              ],
+            },
+          };
+        }, keepGoing: () => true);
+        await pumpEventQueue();
+      }
+
+      await watching.save(VodItem(series, ep(2)), _hour, _hour);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      await watching.save(VodItem(recent, ep(1)), _hour ~/ 2, _hour);
+      await MyList(library, catalog.vod, _old).toggle(saved);
+      await check();
+      // Rien de nouveau la première fois : on prend note.
+      expect([series, saved, recent].where(news.has), isEmpty);
+      expect(await watching.continuing(TitleKind.series).first, hasLength(1));
+      counts
+        ..[50] = 3
+        ..[60] = 4;
+      await check();
+      expect(asked, 3, reason: 'pas deux fois en six heures');
+
+      now = now.add(const Duration(hours: 7));
+      await check();
+      expect([series, saved, recent].where(news.has), [series, saved]);
+      final started = news.first(
+        await watching.continuing(TitleKind.series).first,
+      );
+      expect([for (final p in started) p.item.title.id], [50, 70]);
+      expect(started.first.item.episode!.number, 3);
+
+      // Une fiche écourtée puis rétablie n'annonce rien.
+      for (final count in [1, 5]) {
+        counts[70] = count;
+        now = now.add(const Duration(hours: 7));
+        await check();
+      }
+      expect(news.has(recent), isFalse);
+      // Regardé, ici ou ailleurs.
+      await library.customUpdate(
+        'UPDATE progress_entries SET updated_at = ? WHERE title_id = 50',
+        variables: [Variable.withInt(now.millisecondsSinceEpoch)],
+        updates: {library.progressEntries},
+      );
+      await pumpEventQueue();
+      expect([series, saved].where(news.has), [saved]);
+
+      // Déjà commencé avant qu'on le remarque.
+      counts[70] = 6;
+      await watching.save(VodItem(recent, ep(6)), _hour ~/ 2, _hour);
+      now = now.add(const Duration(hours: 7));
+      await check();
+      expect(news.has(recent), isFalse);
+    });
+
     test('retiré de la liste, sans perdre sa place', () async {
       final item = VodItem(series, ep(1));
       await watching.save(item, const Duration(minutes: 10), _hour);
@@ -266,6 +342,7 @@ void main() {
       await library.customStatement('DROP TABLE progress_entries');
       await library.customStatement('DROP TABLE home_categories');
       await library.customStatement('DROP TABLE saved_titles');
+      await library.customStatement('DROP TABLE series_news');
       await library.customStatement('DROP TABLE sync_notes');
       await library.customStatement('DROP TABLE sync_states');
       await library.customStatement(
@@ -300,6 +377,7 @@ void main() {
       final watching = Watching(after, afterCatalog.vod, _old);
       await watching.save(VodItem(_movie(1, 'A')), _hour ~/ 2, _hour);
       expect((await watching.continuing(TitleKind.movie).first).length, 1);
+      expect(await after.select(after.seriesNews).get(), isEmpty);
       final list = MyList(after, afterCatalog.vod, _old);
       expect(await list.toggle(_movie(1, 'A')), isTrue);
       expect((await list.of(TitleKind.movie).first).length, 1);

@@ -24,7 +24,7 @@ adb logcat -c
 adb shell am start -W -n $app/.MainActivity
 n=10
 still=0
-while [ $still -lt 200 ]; do
+while [ $still -lt 260 ]; do
   sleep 0.5
   photo=$(adb shell cat /data/data/$app/files/demo 2> /dev/null | tr -d '\r')
   [ "$photo" = fin ] && break

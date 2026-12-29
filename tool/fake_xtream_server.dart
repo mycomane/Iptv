@@ -46,6 +46,10 @@ class FakeXtreamServer {
   /// Titres ajoutés pour imiter un gros fournisseur.
   int extraTitles = 0;
 
+  /// Un épisode s'ajoute à chaque série dès qu'on en a regardé une.
+  bool growing = false;
+  bool _grown = false;
+
   int openLive = 0;
   int peakLive = 0;
   final List<String> requests = [];
@@ -117,6 +121,7 @@ class FakeXtreamServer {
     }
     if (uri.path.startsWith('/movie/$username/$password/') ||
         uri.path.startsWith('/series/$username/$password/')) {
+      _grown |= growing && uri.path.startsWith('/series/');
       return _file(request);
     }
     response.statusCode = HttpStatus.notFound;
@@ -433,7 +438,7 @@ class FakeXtreamServer {
         'episodes': {
           for (var s = 1; s <= 2; s++)
             '$s': [
-              for (var e = 1; e <= 3; e++)
+              for (var e = 1; e <= (_grown && s == 2 ? 4 : 3); e++)
                 {
                   'id': '${9000 + s * 10 + e}',
                   'episode_num': '$e',
@@ -519,11 +524,13 @@ class FakeXtreamServer {
 }
 
 Future<void> main(List<String> args) async {
-  final server = await FakeXtreamServer.start(
-    ts: await File(args[0]).readAsBytes(),
-    bytesPerSecond: int.parse(args[1]),
-    port: args.length > 2 ? int.parse(args[2]) : 8080,
-  );
+  final server =
+      await FakeXtreamServer.start(
+          ts: await File(args[0]).readAsBytes(),
+          bytesPerSecond: int.parse(args[1]),
+          port: args.length > 2 ? int.parse(args[2]) : 8080,
+        )
+        ..growing = true;
   if (args.length > 3) server.extraChannels = int.parse(args[3]);
   if (args.length > 4) server.file = await File(args[4]).readAsBytes();
   if (args.length > 5) server.extraTitles = int.parse(args[5]);

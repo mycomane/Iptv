@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:drift/drift.dart' show DatabaseConnection;
+import 'package:drift/drift.dart' show DatabaseConnection, Value;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -553,6 +553,56 @@ void main() {
     expect(_focusedText(tester), 'Retirer de Ma liste');
     await press(tester, LogicalKeyboardKey.select);
     expect(find.text('Sports B'), findsNothing);
+  });
+
+  testWidgets('nouvel épisode : pastille à l’accueil et dans les séries', (
+    tester,
+  ) async {
+    tvScreen(tester);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final watching = Watching(library, catalog.vod, profile.server);
+    for (final id in [1, 2]) {
+      final series = VodTitle(
+        kind: TitleKind.series,
+        id: id,
+        name: 'Titre $id',
+      );
+      await watching.save(
+        VodItem(series, const Episode(id: 2, season: 1, number: 2)),
+        const Duration(minutes: 10),
+        const Duration(minutes: 40),
+      );
+    }
+    await library
+        .into(library.seriesNews)
+        .insert(
+          SeriesNewsCompanion.insert(
+            groupKey: VodItem.groupKeyOf(
+              const VodTitle(kind: TitleKind.series, id: 1, name: 'Titre 1'),
+            ),
+            season: 2,
+            episode: 3,
+            foundAt: Value(now + 60000),
+            checkedAt: now,
+          ),
+        );
+    await tester.pumpWidget(
+      IptvApp(
+        store: _MemoryStore(),
+        catalog: catalog,
+        library: library,
+        initialProfile: profile,
+        createClient: _FakeClient.new,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Nouvel épisode'), findsOneWidget);
+    expect(_focusedText(tester), 'Titre 1');
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    await press(tester, LogicalKeyboardKey.select);
+    expect(find.text('Continuer à regarder'), findsWidgets);
+    expect(find.text('Nouvel épisode'), findsOneWidget);
   });
 
   testWidgets('séries : catégorie, affiche, saison, épisode, retour', (

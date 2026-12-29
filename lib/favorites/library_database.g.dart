@@ -501,11 +501,11 @@ class SyncStatesCompanion extends UpdateCompanion<SyncStateRow> {
   }
 }
 
-class SavedTitles extends Table with TableInfo<SavedTitles, SavedRow> {
+class SeriesNews extends Table with TableInfo<SeriesNews, SeriesNewsRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
-  SavedTitles(this.attachedDatabase, [this._alias]);
+  SeriesNews(this.attachedDatabase, [this._alias]);
   static const VerificationMeta _userProfileIdMeta = const VerificationMeta(
     'userProfileId',
   );
@@ -529,107 +529,65 @@ class SavedTitles extends Table with TableInfo<SavedTitles, SavedRow> {
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
-  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
-  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
-    'kind',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  static const VerificationMeta _addedAtMeta = const VerificationMeta(
-    'addedAt',
-  );
-  late final GeneratedColumn<int> addedAt = GeneratedColumn<int>(
-    'added_at',
+  static const VerificationMeta _seasonMeta = const VerificationMeta('season');
+  late final GeneratedColumn<int> season = GeneratedColumn<int>(
+    'season',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
-  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
-  late final GeneratedColumn<String> source = GeneratedColumn<String>(
-    'source',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
+  static const VerificationMeta _episodeMeta = const VerificationMeta(
+    'episode',
   );
-  static const VerificationMeta _titleIdMeta = const VerificationMeta(
-    'titleId',
-  );
-  late final GeneratedColumn<int> titleId = GeneratedColumn<int>(
-    'title_id',
+  late final GeneratedColumn<int> episode = GeneratedColumn<int>(
+    'episode',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
-  static const VerificationMeta _titleNameMeta = const VerificationMeta(
-    'titleName',
+  static const VerificationMeta _foundAtMeta = const VerificationMeta(
+    'foundAt',
   );
-  late final GeneratedColumn<String> titleName = GeneratedColumn<String>(
-    'title_name',
+  late final GeneratedColumn<int> foundAt = GeneratedColumn<int>(
+    'found_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _checkedAtMeta = const VerificationMeta(
+    'checkedAt',
+  );
+  late final GeneratedColumn<int> checkedAt = GeneratedColumn<int>(
+    'checked_at',
     aliasedName,
     false,
-    type: DriftSqlType.string,
+    type: DriftSqlType.int,
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
-  );
-  static const VerificationMeta _posterMeta = const VerificationMeta('poster');
-  late final GeneratedColumn<String> poster = GeneratedColumn<String>(
-    'poster',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: '',
-  );
-  static const VerificationMeta _yearMeta = const VerificationMeta('year');
-  late final GeneratedColumn<String> year = GeneratedColumn<String>(
-    'year',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: '',
-  );
-  static const VerificationMeta _extensionMeta = const VerificationMeta(
-    'extension',
-  );
-  late final GeneratedColumn<String> extension = GeneratedColumn<String>(
-    'extension',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: '',
   );
   @override
   List<GeneratedColumn> get $columns => [
     userProfileId,
     groupKey,
-    kind,
-    addedAt,
-    source,
-    titleId,
-    titleName,
-    poster,
-    year,
-    extension,
+    season,
+    episode,
+    foundAt,
+    checkedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'saved_titles';
+  static const String $name = 'series_news';
   @override
   VerificationContext validateIntegrity(
-    Insertable<SavedRow> instance, {
+    Insertable<SeriesNewsRow> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -651,63 +609,35 @@ class SavedTitles extends Table with TableInfo<SavedTitles, SavedRow> {
     } else if (isInserting) {
       context.missing(_groupKeyMeta);
     }
-    if (data.containsKey('kind')) {
+    if (data.containsKey('season')) {
       context.handle(
-        _kindMeta,
-        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+        _seasonMeta,
+        season.isAcceptableOrUnknown(data['season']!, _seasonMeta),
       );
     } else if (isInserting) {
-      context.missing(_kindMeta);
+      context.missing(_seasonMeta);
     }
-    if (data.containsKey('added_at')) {
+    if (data.containsKey('episode')) {
       context.handle(
-        _addedAtMeta,
-        addedAt.isAcceptableOrUnknown(data['added_at']!, _addedAtMeta),
+        _episodeMeta,
+        episode.isAcceptableOrUnknown(data['episode']!, _episodeMeta),
       );
     } else if (isInserting) {
-      context.missing(_addedAtMeta);
+      context.missing(_episodeMeta);
     }
-    if (data.containsKey('source')) {
+    if (data.containsKey('found_at')) {
       context.handle(
-        _sourceMeta,
-        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+        _foundAtMeta,
+        foundAt.isAcceptableOrUnknown(data['found_at']!, _foundAtMeta),
+      );
+    }
+    if (data.containsKey('checked_at')) {
+      context.handle(
+        _checkedAtMeta,
+        checkedAt.isAcceptableOrUnknown(data['checked_at']!, _checkedAtMeta),
       );
     } else if (isInserting) {
-      context.missing(_sourceMeta);
-    }
-    if (data.containsKey('title_id')) {
-      context.handle(
-        _titleIdMeta,
-        titleId.isAcceptableOrUnknown(data['title_id']!, _titleIdMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_titleIdMeta);
-    }
-    if (data.containsKey('title_name')) {
-      context.handle(
-        _titleNameMeta,
-        titleName.isAcceptableOrUnknown(data['title_name']!, _titleNameMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_titleNameMeta);
-    }
-    if (data.containsKey('poster')) {
-      context.handle(
-        _posterMeta,
-        poster.isAcceptableOrUnknown(data['poster']!, _posterMeta),
-      );
-    }
-    if (data.containsKey('year')) {
-      context.handle(
-        _yearMeta,
-        year.isAcceptableOrUnknown(data['year']!, _yearMeta),
-      );
-    }
-    if (data.containsKey('extension')) {
-      context.handle(
-        _extensionMeta,
-        extension.isAcceptableOrUnknown(data['extension']!, _extensionMeta),
-      );
+      context.missing(_checkedAtMeta);
     }
     return context;
   }
@@ -715,9 +645,9 @@ class SavedTitles extends Table with TableInfo<SavedTitles, SavedRow> {
   @override
   Set<GeneratedColumn> get $primaryKey => {userProfileId, groupKey};
   @override
-  SavedRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+  SeriesNewsRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return SavedRow(
+    return SeriesNewsRow(
       userProfileId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}user_profile_id'],
@@ -726,44 +656,28 @@ class SavedTitles extends Table with TableInfo<SavedTitles, SavedRow> {
         DriftSqlType.string,
         data['${effectivePrefix}group_key'],
       )!,
-      kind: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}kind'],
-      )!,
-      addedAt: attachedDatabase.typeMapping.read(
+      season: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}added_at'],
+        data['${effectivePrefix}season'],
       )!,
-      source: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}source'],
-      )!,
-      titleId: attachedDatabase.typeMapping.read(
+      episode: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}title_id'],
+        data['${effectivePrefix}episode'],
       )!,
-      titleName: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}title_name'],
+      foundAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}found_at'],
+      ),
+      checkedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}checked_at'],
       )!,
-      poster: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}poster'],
-      ),
-      year: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}year'],
-      ),
-      extension: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}extension'],
-      ),
     );
   }
 
   @override
-  SavedTitles createAlias(String alias) {
-    return SavedTitles(attachedDatabase, alias);
+  SeriesNews createAlias(String alias) {
+    return SeriesNews(attachedDatabase, alias);
   }
 
   @override
@@ -774,90 +688,64 @@ class SavedTitles extends Table with TableInfo<SavedTitles, SavedRow> {
   bool get dontWriteConstraints => true;
 }
 
-class SavedRow extends DataClass implements Insertable<SavedRow> {
+class SeriesNewsRow extends DataClass implements Insertable<SeriesNewsRow> {
   final int userProfileId;
 
-  /// Tiré du nom, pas du numéro : survit à un changement de fournisseur.
+  /// Comme dans progress_entries.
   final String groupKey;
-  final String kind;
-  final int addedAt;
+  final int season;
+  final int episode;
 
-  /// Serveur auquel appartient title_id.
-  final String source;
-  final int titleId;
-  final String titleName;
-  final String? poster;
-  final String? year;
-  final String? extension;
-  const SavedRow({
+  /// Quand un épisode plus récent est apparu; vide si aucun.
+  final int? foundAt;
+  final int checkedAt;
+  const SeriesNewsRow({
     required this.userProfileId,
     required this.groupKey,
-    required this.kind,
-    required this.addedAt,
-    required this.source,
-    required this.titleId,
-    required this.titleName,
-    this.poster,
-    this.year,
-    this.extension,
+    required this.season,
+    required this.episode,
+    this.foundAt,
+    required this.checkedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['user_profile_id'] = Variable<int>(userProfileId);
     map['group_key'] = Variable<String>(groupKey);
-    map['kind'] = Variable<String>(kind);
-    map['added_at'] = Variable<int>(addedAt);
-    map['source'] = Variable<String>(source);
-    map['title_id'] = Variable<int>(titleId);
-    map['title_name'] = Variable<String>(titleName);
-    if (!nullToAbsent || poster != null) {
-      map['poster'] = Variable<String>(poster);
+    map['season'] = Variable<int>(season);
+    map['episode'] = Variable<int>(episode);
+    if (!nullToAbsent || foundAt != null) {
+      map['found_at'] = Variable<int>(foundAt);
     }
-    if (!nullToAbsent || year != null) {
-      map['year'] = Variable<String>(year);
-    }
-    if (!nullToAbsent || extension != null) {
-      map['extension'] = Variable<String>(extension);
-    }
+    map['checked_at'] = Variable<int>(checkedAt);
     return map;
   }
 
-  SavedTitlesCompanion toCompanion(bool nullToAbsent) {
-    return SavedTitlesCompanion(
+  SeriesNewsCompanion toCompanion(bool nullToAbsent) {
+    return SeriesNewsCompanion(
       userProfileId: Value(userProfileId),
       groupKey: Value(groupKey),
-      kind: Value(kind),
-      addedAt: Value(addedAt),
-      source: Value(source),
-      titleId: Value(titleId),
-      titleName: Value(titleName),
-      poster: poster == null && nullToAbsent
+      season: Value(season),
+      episode: Value(episode),
+      foundAt: foundAt == null && nullToAbsent
           ? const Value.absent()
-          : Value(poster),
-      year: year == null && nullToAbsent ? const Value.absent() : Value(year),
-      extension: extension == null && nullToAbsent
-          ? const Value.absent()
-          : Value(extension),
+          : Value(foundAt),
+      checkedAt: Value(checkedAt),
     );
   }
 
-  factory SavedRow.fromJson(
+  factory SeriesNewsRow.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return SavedRow(
+    return SeriesNewsRow(
       userProfileId: serializer.fromJson<int>(json['user_profile_id']),
       groupKey: serializer.fromJson<String>(json['group_key']),
-      kind: serializer.fromJson<String>(json['kind']),
-      addedAt: serializer.fromJson<int>(json['added_at']),
-      source: serializer.fromJson<String>(json['source']),
-      titleId: serializer.fromJson<int>(json['title_id']),
-      titleName: serializer.fromJson<String>(json['title_name']),
-      poster: serializer.fromJson<String?>(json['poster']),
-      year: serializer.fromJson<String?>(json['year']),
-      extension: serializer.fromJson<String?>(json['extension']),
+      season: serializer.fromJson<int>(json['season']),
+      episode: serializer.fromJson<int>(json['episode']),
+      foundAt: serializer.fromJson<int?>(json['found_at']),
+      checkedAt: serializer.fromJson<int>(json['checked_at']),
     );
   }
   @override
@@ -866,198 +754,134 @@ class SavedRow extends DataClass implements Insertable<SavedRow> {
     return <String, dynamic>{
       'user_profile_id': serializer.toJson<int>(userProfileId),
       'group_key': serializer.toJson<String>(groupKey),
-      'kind': serializer.toJson<String>(kind),
-      'added_at': serializer.toJson<int>(addedAt),
-      'source': serializer.toJson<String>(source),
-      'title_id': serializer.toJson<int>(titleId),
-      'title_name': serializer.toJson<String>(titleName),
-      'poster': serializer.toJson<String?>(poster),
-      'year': serializer.toJson<String?>(year),
-      'extension': serializer.toJson<String?>(extension),
+      'season': serializer.toJson<int>(season),
+      'episode': serializer.toJson<int>(episode),
+      'found_at': serializer.toJson<int?>(foundAt),
+      'checked_at': serializer.toJson<int>(checkedAt),
     };
   }
 
-  SavedRow copyWith({
+  SeriesNewsRow copyWith({
     int? userProfileId,
     String? groupKey,
-    String? kind,
-    int? addedAt,
-    String? source,
-    int? titleId,
-    String? titleName,
-    Value<String?> poster = const Value.absent(),
-    Value<String?> year = const Value.absent(),
-    Value<String?> extension = const Value.absent(),
-  }) => SavedRow(
+    int? season,
+    int? episode,
+    Value<int?> foundAt = const Value.absent(),
+    int? checkedAt,
+  }) => SeriesNewsRow(
     userProfileId: userProfileId ?? this.userProfileId,
     groupKey: groupKey ?? this.groupKey,
-    kind: kind ?? this.kind,
-    addedAt: addedAt ?? this.addedAt,
-    source: source ?? this.source,
-    titleId: titleId ?? this.titleId,
-    titleName: titleName ?? this.titleName,
-    poster: poster.present ? poster.value : this.poster,
-    year: year.present ? year.value : this.year,
-    extension: extension.present ? extension.value : this.extension,
+    season: season ?? this.season,
+    episode: episode ?? this.episode,
+    foundAt: foundAt.present ? foundAt.value : this.foundAt,
+    checkedAt: checkedAt ?? this.checkedAt,
   );
-  SavedRow copyWithCompanion(SavedTitlesCompanion data) {
-    return SavedRow(
+  SeriesNewsRow copyWithCompanion(SeriesNewsCompanion data) {
+    return SeriesNewsRow(
       userProfileId: data.userProfileId.present
           ? data.userProfileId.value
           : this.userProfileId,
       groupKey: data.groupKey.present ? data.groupKey.value : this.groupKey,
-      kind: data.kind.present ? data.kind.value : this.kind,
-      addedAt: data.addedAt.present ? data.addedAt.value : this.addedAt,
-      source: data.source.present ? data.source.value : this.source,
-      titleId: data.titleId.present ? data.titleId.value : this.titleId,
-      titleName: data.titleName.present ? data.titleName.value : this.titleName,
-      poster: data.poster.present ? data.poster.value : this.poster,
-      year: data.year.present ? data.year.value : this.year,
-      extension: data.extension.present ? data.extension.value : this.extension,
+      season: data.season.present ? data.season.value : this.season,
+      episode: data.episode.present ? data.episode.value : this.episode,
+      foundAt: data.foundAt.present ? data.foundAt.value : this.foundAt,
+      checkedAt: data.checkedAt.present ? data.checkedAt.value : this.checkedAt,
     );
   }
 
   @override
   String toString() {
-    return (StringBuffer('SavedRow(')
+    return (StringBuffer('SeriesNewsRow(')
           ..write('userProfileId: $userProfileId, ')
           ..write('groupKey: $groupKey, ')
-          ..write('kind: $kind, ')
-          ..write('addedAt: $addedAt, ')
-          ..write('source: $source, ')
-          ..write('titleId: $titleId, ')
-          ..write('titleName: $titleName, ')
-          ..write('poster: $poster, ')
-          ..write('year: $year, ')
-          ..write('extension: $extension')
+          ..write('season: $season, ')
+          ..write('episode: $episode, ')
+          ..write('foundAt: $foundAt, ')
+          ..write('checkedAt: $checkedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
-    userProfileId,
-    groupKey,
-    kind,
-    addedAt,
-    source,
-    titleId,
-    titleName,
-    poster,
-    year,
-    extension,
-  );
+  int get hashCode =>
+      Object.hash(userProfileId, groupKey, season, episode, foundAt, checkedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is SavedRow &&
+      (other is SeriesNewsRow &&
           other.userProfileId == this.userProfileId &&
           other.groupKey == this.groupKey &&
-          other.kind == this.kind &&
-          other.addedAt == this.addedAt &&
-          other.source == this.source &&
-          other.titleId == this.titleId &&
-          other.titleName == this.titleName &&
-          other.poster == this.poster &&
-          other.year == this.year &&
-          other.extension == this.extension);
+          other.season == this.season &&
+          other.episode == this.episode &&
+          other.foundAt == this.foundAt &&
+          other.checkedAt == this.checkedAt);
 }
 
-class SavedTitlesCompanion extends UpdateCompanion<SavedRow> {
+class SeriesNewsCompanion extends UpdateCompanion<SeriesNewsRow> {
   final Value<int> userProfileId;
   final Value<String> groupKey;
-  final Value<String> kind;
-  final Value<int> addedAt;
-  final Value<String> source;
-  final Value<int> titleId;
-  final Value<String> titleName;
-  final Value<String?> poster;
-  final Value<String?> year;
-  final Value<String?> extension;
+  final Value<int> season;
+  final Value<int> episode;
+  final Value<int?> foundAt;
+  final Value<int> checkedAt;
   final Value<int> rowid;
-  const SavedTitlesCompanion({
+  const SeriesNewsCompanion({
     this.userProfileId = const Value.absent(),
     this.groupKey = const Value.absent(),
-    this.kind = const Value.absent(),
-    this.addedAt = const Value.absent(),
-    this.source = const Value.absent(),
-    this.titleId = const Value.absent(),
-    this.titleName = const Value.absent(),
-    this.poster = const Value.absent(),
-    this.year = const Value.absent(),
-    this.extension = const Value.absent(),
+    this.season = const Value.absent(),
+    this.episode = const Value.absent(),
+    this.foundAt = const Value.absent(),
+    this.checkedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
-  SavedTitlesCompanion.insert({
+  SeriesNewsCompanion.insert({
     this.userProfileId = const Value.absent(),
     required String groupKey,
-    required String kind,
-    required int addedAt,
-    required String source,
-    required int titleId,
-    required String titleName,
-    this.poster = const Value.absent(),
-    this.year = const Value.absent(),
-    this.extension = const Value.absent(),
+    required int season,
+    required int episode,
+    this.foundAt = const Value.absent(),
+    required int checkedAt,
     this.rowid = const Value.absent(),
   }) : groupKey = Value(groupKey),
-       kind = Value(kind),
-       addedAt = Value(addedAt),
-       source = Value(source),
-       titleId = Value(titleId),
-       titleName = Value(titleName);
-  static Insertable<SavedRow> custom({
+       season = Value(season),
+       episode = Value(episode),
+       checkedAt = Value(checkedAt);
+  static Insertable<SeriesNewsRow> custom({
     Expression<int>? userProfileId,
     Expression<String>? groupKey,
-    Expression<String>? kind,
-    Expression<int>? addedAt,
-    Expression<String>? source,
-    Expression<int>? titleId,
-    Expression<String>? titleName,
-    Expression<String>? poster,
-    Expression<String>? year,
-    Expression<String>? extension,
+    Expression<int>? season,
+    Expression<int>? episode,
+    Expression<int>? foundAt,
+    Expression<int>? checkedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (userProfileId != null) 'user_profile_id': userProfileId,
       if (groupKey != null) 'group_key': groupKey,
-      if (kind != null) 'kind': kind,
-      if (addedAt != null) 'added_at': addedAt,
-      if (source != null) 'source': source,
-      if (titleId != null) 'title_id': titleId,
-      if (titleName != null) 'title_name': titleName,
-      if (poster != null) 'poster': poster,
-      if (year != null) 'year': year,
-      if (extension != null) 'extension': extension,
+      if (season != null) 'season': season,
+      if (episode != null) 'episode': episode,
+      if (foundAt != null) 'found_at': foundAt,
+      if (checkedAt != null) 'checked_at': checkedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
 
-  SavedTitlesCompanion copyWith({
+  SeriesNewsCompanion copyWith({
     Value<int>? userProfileId,
     Value<String>? groupKey,
-    Value<String>? kind,
-    Value<int>? addedAt,
-    Value<String>? source,
-    Value<int>? titleId,
-    Value<String>? titleName,
-    Value<String?>? poster,
-    Value<String?>? year,
-    Value<String?>? extension,
+    Value<int>? season,
+    Value<int>? episode,
+    Value<int?>? foundAt,
+    Value<int>? checkedAt,
     Value<int>? rowid,
   }) {
-    return SavedTitlesCompanion(
+    return SeriesNewsCompanion(
       userProfileId: userProfileId ?? this.userProfileId,
       groupKey: groupKey ?? this.groupKey,
-      kind: kind ?? this.kind,
-      addedAt: addedAt ?? this.addedAt,
-      source: source ?? this.source,
-      titleId: titleId ?? this.titleId,
-      titleName: titleName ?? this.titleName,
-      poster: poster ?? this.poster,
-      year: year ?? this.year,
-      extension: extension ?? this.extension,
+      season: season ?? this.season,
+      episode: episode ?? this.episode,
+      foundAt: foundAt ?? this.foundAt,
+      checkedAt: checkedAt ?? this.checkedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1071,29 +895,17 @@ class SavedTitlesCompanion extends UpdateCompanion<SavedRow> {
     if (groupKey.present) {
       map['group_key'] = Variable<String>(groupKey.value);
     }
-    if (kind.present) {
-      map['kind'] = Variable<String>(kind.value);
+    if (season.present) {
+      map['season'] = Variable<int>(season.value);
     }
-    if (addedAt.present) {
-      map['added_at'] = Variable<int>(addedAt.value);
+    if (episode.present) {
+      map['episode'] = Variable<int>(episode.value);
     }
-    if (source.present) {
-      map['source'] = Variable<String>(source.value);
+    if (foundAt.present) {
+      map['found_at'] = Variable<int>(foundAt.value);
     }
-    if (titleId.present) {
-      map['title_id'] = Variable<int>(titleId.value);
-    }
-    if (titleName.present) {
-      map['title_name'] = Variable<String>(titleName.value);
-    }
-    if (poster.present) {
-      map['poster'] = Variable<String>(poster.value);
-    }
-    if (year.present) {
-      map['year'] = Variable<String>(year.value);
-    }
-    if (extension.present) {
-      map['extension'] = Variable<String>(extension.value);
+    if (checkedAt.present) {
+      map['checked_at'] = Variable<int>(checkedAt.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -1103,17 +915,13 @@ class SavedTitlesCompanion extends UpdateCompanion<SavedRow> {
 
   @override
   String toString() {
-    return (StringBuffer('SavedTitlesCompanion(')
+    return (StringBuffer('SeriesNewsCompanion(')
           ..write('userProfileId: $userProfileId, ')
           ..write('groupKey: $groupKey, ')
-          ..write('kind: $kind, ')
-          ..write('addedAt: $addedAt, ')
-          ..write('source: $source, ')
-          ..write('titleId: $titleId, ')
-          ..write('titleName: $titleName, ')
-          ..write('poster: $poster, ')
-          ..write('year: $year, ')
-          ..write('extension: $extension, ')
+          ..write('season: $season, ')
+          ..write('episode: $episode, ')
+          ..write('foundAt: $foundAt, ')
+          ..write('checkedAt: $checkedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2181,6 +1989,625 @@ class ProgressEntriesCompanion extends UpdateCompanion<ProgressRow> {
   }
 }
 
+class SavedTitles extends Table with TableInfo<SavedTitles, SavedRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  SavedTitles(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _userProfileIdMeta = const VerificationMeta(
+    'userProfileId',
+  );
+  late final GeneratedColumn<int> userProfileId = GeneratedColumn<int>(
+    'user_profile_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 1',
+    defaultValue: const CustomExpression('1'),
+  );
+  static const VerificationMeta _groupKeyMeta = const VerificationMeta(
+    'groupKey',
+  );
+  late final GeneratedColumn<String> groupKey = GeneratedColumn<String>(
+    'group_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _addedAtMeta = const VerificationMeta(
+    'addedAt',
+  );
+  late final GeneratedColumn<int> addedAt = GeneratedColumn<int>(
+    'added_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _titleIdMeta = const VerificationMeta(
+    'titleId',
+  );
+  late final GeneratedColumn<int> titleId = GeneratedColumn<int>(
+    'title_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _titleNameMeta = const VerificationMeta(
+    'titleName',
+  );
+  late final GeneratedColumn<String> titleName = GeneratedColumn<String>(
+    'title_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _posterMeta = const VerificationMeta('poster');
+  late final GeneratedColumn<String> poster = GeneratedColumn<String>(
+    'poster',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _yearMeta = const VerificationMeta('year');
+  late final GeneratedColumn<String> year = GeneratedColumn<String>(
+    'year',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _extensionMeta = const VerificationMeta(
+    'extension',
+  );
+  late final GeneratedColumn<String> extension = GeneratedColumn<String>(
+    'extension',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    userProfileId,
+    groupKey,
+    kind,
+    addedAt,
+    source,
+    titleId,
+    titleName,
+    poster,
+    year,
+    extension,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'saved_titles';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SavedRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('user_profile_id')) {
+      context.handle(
+        _userProfileIdMeta,
+        userProfileId.isAcceptableOrUnknown(
+          data['user_profile_id']!,
+          _userProfileIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('group_key')) {
+      context.handle(
+        _groupKeyMeta,
+        groupKey.isAcceptableOrUnknown(data['group_key']!, _groupKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_groupKeyMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('added_at')) {
+      context.handle(
+        _addedAtMeta,
+        addedAt.isAcceptableOrUnknown(data['added_at']!, _addedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_addedAtMeta);
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('title_id')) {
+      context.handle(
+        _titleIdMeta,
+        titleId.isAcceptableOrUnknown(data['title_id']!, _titleIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleIdMeta);
+    }
+    if (data.containsKey('title_name')) {
+      context.handle(
+        _titleNameMeta,
+        titleName.isAcceptableOrUnknown(data['title_name']!, _titleNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleNameMeta);
+    }
+    if (data.containsKey('poster')) {
+      context.handle(
+        _posterMeta,
+        poster.isAcceptableOrUnknown(data['poster']!, _posterMeta),
+      );
+    }
+    if (data.containsKey('year')) {
+      context.handle(
+        _yearMeta,
+        year.isAcceptableOrUnknown(data['year']!, _yearMeta),
+      );
+    }
+    if (data.containsKey('extension')) {
+      context.handle(
+        _extensionMeta,
+        extension.isAcceptableOrUnknown(data['extension']!, _extensionMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {userProfileId, groupKey};
+  @override
+  SavedRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SavedRow(
+      userProfileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_profile_id'],
+      )!,
+      groupKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}group_key'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      addedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}added_at'],
+      )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      titleId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}title_id'],
+      )!,
+      titleName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title_name'],
+      )!,
+      poster: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}poster'],
+      ),
+      year: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}year'],
+      ),
+      extension: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}extension'],
+      ),
+    );
+  }
+
+  @override
+  SavedTitles createAlias(String alias) {
+    return SavedTitles(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY (user_profile_id, group_key)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class SavedRow extends DataClass implements Insertable<SavedRow> {
+  final int userProfileId;
+
+  /// Tiré du nom, pas du numéro : survit à un changement de fournisseur.
+  final String groupKey;
+  final String kind;
+  final int addedAt;
+
+  /// Serveur auquel appartient title_id.
+  final String source;
+  final int titleId;
+  final String titleName;
+  final String? poster;
+  final String? year;
+  final String? extension;
+  const SavedRow({
+    required this.userProfileId,
+    required this.groupKey,
+    required this.kind,
+    required this.addedAt,
+    required this.source,
+    required this.titleId,
+    required this.titleName,
+    this.poster,
+    this.year,
+    this.extension,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['user_profile_id'] = Variable<int>(userProfileId);
+    map['group_key'] = Variable<String>(groupKey);
+    map['kind'] = Variable<String>(kind);
+    map['added_at'] = Variable<int>(addedAt);
+    map['source'] = Variable<String>(source);
+    map['title_id'] = Variable<int>(titleId);
+    map['title_name'] = Variable<String>(titleName);
+    if (!nullToAbsent || poster != null) {
+      map['poster'] = Variable<String>(poster);
+    }
+    if (!nullToAbsent || year != null) {
+      map['year'] = Variable<String>(year);
+    }
+    if (!nullToAbsent || extension != null) {
+      map['extension'] = Variable<String>(extension);
+    }
+    return map;
+  }
+
+  SavedTitlesCompanion toCompanion(bool nullToAbsent) {
+    return SavedTitlesCompanion(
+      userProfileId: Value(userProfileId),
+      groupKey: Value(groupKey),
+      kind: Value(kind),
+      addedAt: Value(addedAt),
+      source: Value(source),
+      titleId: Value(titleId),
+      titleName: Value(titleName),
+      poster: poster == null && nullToAbsent
+          ? const Value.absent()
+          : Value(poster),
+      year: year == null && nullToAbsent ? const Value.absent() : Value(year),
+      extension: extension == null && nullToAbsent
+          ? const Value.absent()
+          : Value(extension),
+    );
+  }
+
+  factory SavedRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SavedRow(
+      userProfileId: serializer.fromJson<int>(json['user_profile_id']),
+      groupKey: serializer.fromJson<String>(json['group_key']),
+      kind: serializer.fromJson<String>(json['kind']),
+      addedAt: serializer.fromJson<int>(json['added_at']),
+      source: serializer.fromJson<String>(json['source']),
+      titleId: serializer.fromJson<int>(json['title_id']),
+      titleName: serializer.fromJson<String>(json['title_name']),
+      poster: serializer.fromJson<String?>(json['poster']),
+      year: serializer.fromJson<String?>(json['year']),
+      extension: serializer.fromJson<String?>(json['extension']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'user_profile_id': serializer.toJson<int>(userProfileId),
+      'group_key': serializer.toJson<String>(groupKey),
+      'kind': serializer.toJson<String>(kind),
+      'added_at': serializer.toJson<int>(addedAt),
+      'source': serializer.toJson<String>(source),
+      'title_id': serializer.toJson<int>(titleId),
+      'title_name': serializer.toJson<String>(titleName),
+      'poster': serializer.toJson<String?>(poster),
+      'year': serializer.toJson<String?>(year),
+      'extension': serializer.toJson<String?>(extension),
+    };
+  }
+
+  SavedRow copyWith({
+    int? userProfileId,
+    String? groupKey,
+    String? kind,
+    int? addedAt,
+    String? source,
+    int? titleId,
+    String? titleName,
+    Value<String?> poster = const Value.absent(),
+    Value<String?> year = const Value.absent(),
+    Value<String?> extension = const Value.absent(),
+  }) => SavedRow(
+    userProfileId: userProfileId ?? this.userProfileId,
+    groupKey: groupKey ?? this.groupKey,
+    kind: kind ?? this.kind,
+    addedAt: addedAt ?? this.addedAt,
+    source: source ?? this.source,
+    titleId: titleId ?? this.titleId,
+    titleName: titleName ?? this.titleName,
+    poster: poster.present ? poster.value : this.poster,
+    year: year.present ? year.value : this.year,
+    extension: extension.present ? extension.value : this.extension,
+  );
+  SavedRow copyWithCompanion(SavedTitlesCompanion data) {
+    return SavedRow(
+      userProfileId: data.userProfileId.present
+          ? data.userProfileId.value
+          : this.userProfileId,
+      groupKey: data.groupKey.present ? data.groupKey.value : this.groupKey,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      addedAt: data.addedAt.present ? data.addedAt.value : this.addedAt,
+      source: data.source.present ? data.source.value : this.source,
+      titleId: data.titleId.present ? data.titleId.value : this.titleId,
+      titleName: data.titleName.present ? data.titleName.value : this.titleName,
+      poster: data.poster.present ? data.poster.value : this.poster,
+      year: data.year.present ? data.year.value : this.year,
+      extension: data.extension.present ? data.extension.value : this.extension,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedRow(')
+          ..write('userProfileId: $userProfileId, ')
+          ..write('groupKey: $groupKey, ')
+          ..write('kind: $kind, ')
+          ..write('addedAt: $addedAt, ')
+          ..write('source: $source, ')
+          ..write('titleId: $titleId, ')
+          ..write('titleName: $titleName, ')
+          ..write('poster: $poster, ')
+          ..write('year: $year, ')
+          ..write('extension: $extension')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    userProfileId,
+    groupKey,
+    kind,
+    addedAt,
+    source,
+    titleId,
+    titleName,
+    poster,
+    year,
+    extension,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SavedRow &&
+          other.userProfileId == this.userProfileId &&
+          other.groupKey == this.groupKey &&
+          other.kind == this.kind &&
+          other.addedAt == this.addedAt &&
+          other.source == this.source &&
+          other.titleId == this.titleId &&
+          other.titleName == this.titleName &&
+          other.poster == this.poster &&
+          other.year == this.year &&
+          other.extension == this.extension);
+}
+
+class SavedTitlesCompanion extends UpdateCompanion<SavedRow> {
+  final Value<int> userProfileId;
+  final Value<String> groupKey;
+  final Value<String> kind;
+  final Value<int> addedAt;
+  final Value<String> source;
+  final Value<int> titleId;
+  final Value<String> titleName;
+  final Value<String?> poster;
+  final Value<String?> year;
+  final Value<String?> extension;
+  final Value<int> rowid;
+  const SavedTitlesCompanion({
+    this.userProfileId = const Value.absent(),
+    this.groupKey = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.addedAt = const Value.absent(),
+    this.source = const Value.absent(),
+    this.titleId = const Value.absent(),
+    this.titleName = const Value.absent(),
+    this.poster = const Value.absent(),
+    this.year = const Value.absent(),
+    this.extension = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SavedTitlesCompanion.insert({
+    this.userProfileId = const Value.absent(),
+    required String groupKey,
+    required String kind,
+    required int addedAt,
+    required String source,
+    required int titleId,
+    required String titleName,
+    this.poster = const Value.absent(),
+    this.year = const Value.absent(),
+    this.extension = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : groupKey = Value(groupKey),
+       kind = Value(kind),
+       addedAt = Value(addedAt),
+       source = Value(source),
+       titleId = Value(titleId),
+       titleName = Value(titleName);
+  static Insertable<SavedRow> custom({
+    Expression<int>? userProfileId,
+    Expression<String>? groupKey,
+    Expression<String>? kind,
+    Expression<int>? addedAt,
+    Expression<String>? source,
+    Expression<int>? titleId,
+    Expression<String>? titleName,
+    Expression<String>? poster,
+    Expression<String>? year,
+    Expression<String>? extension,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (userProfileId != null) 'user_profile_id': userProfileId,
+      if (groupKey != null) 'group_key': groupKey,
+      if (kind != null) 'kind': kind,
+      if (addedAt != null) 'added_at': addedAt,
+      if (source != null) 'source': source,
+      if (titleId != null) 'title_id': titleId,
+      if (titleName != null) 'title_name': titleName,
+      if (poster != null) 'poster': poster,
+      if (year != null) 'year': year,
+      if (extension != null) 'extension': extension,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SavedTitlesCompanion copyWith({
+    Value<int>? userProfileId,
+    Value<String>? groupKey,
+    Value<String>? kind,
+    Value<int>? addedAt,
+    Value<String>? source,
+    Value<int>? titleId,
+    Value<String>? titleName,
+    Value<String?>? poster,
+    Value<String?>? year,
+    Value<String?>? extension,
+    Value<int>? rowid,
+  }) {
+    return SavedTitlesCompanion(
+      userProfileId: userProfileId ?? this.userProfileId,
+      groupKey: groupKey ?? this.groupKey,
+      kind: kind ?? this.kind,
+      addedAt: addedAt ?? this.addedAt,
+      source: source ?? this.source,
+      titleId: titleId ?? this.titleId,
+      titleName: titleName ?? this.titleName,
+      poster: poster ?? this.poster,
+      year: year ?? this.year,
+      extension: extension ?? this.extension,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (userProfileId.present) {
+      map['user_profile_id'] = Variable<int>(userProfileId.value);
+    }
+    if (groupKey.present) {
+      map['group_key'] = Variable<String>(groupKey.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (addedAt.present) {
+      map['added_at'] = Variable<int>(addedAt.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (titleId.present) {
+      map['title_id'] = Variable<int>(titleId.value);
+    }
+    if (titleName.present) {
+      map['title_name'] = Variable<String>(titleName.value);
+    }
+    if (poster.present) {
+      map['poster'] = Variable<String>(poster.value);
+    }
+    if (year.present) {
+      map['year'] = Variable<String>(year.value);
+    }
+    if (extension.present) {
+      map['extension'] = Variable<String>(extension.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedTitlesCompanion(')
+          ..write('userProfileId: $userProfileId, ')
+          ..write('groupKey: $groupKey, ')
+          ..write('kind: $kind, ')
+          ..write('addedAt: $addedAt, ')
+          ..write('source: $source, ')
+          ..write('titleId: $titleId, ')
+          ..write('titleName: $titleName, ')
+          ..write('poster: $poster, ')
+          ..write('year: $year, ')
+          ..write('extension: $extension, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class HomeCategories extends Table
     with TableInfo<HomeCategories, HomeCategoryRow> {
   @override
@@ -3110,8 +3537,9 @@ abstract class _$LibraryDatabase extends GeneratedDatabase {
   $LibraryDatabaseManager get managers => $LibraryDatabaseManager(this);
   late final SyncNotes syncNotes = SyncNotes(this);
   late final SyncStates syncStates = SyncStates(this);
-  late final SavedTitles savedTitles = SavedTitles(this);
+  late final SeriesNews seriesNews = SeriesNews(this);
   late final ProgressEntries progressEntries = ProgressEntries(this);
+  late final SavedTitles savedTitles = SavedTitles(this);
   late final HomeCategories homeCategories = HomeCategories(this);
   late final FavoriteEntries favoriteEntries = FavoriteEntries(this);
   Selectable<SyncNoteRow> dirtyNotes(int max) {
@@ -3137,6 +3565,32 @@ abstract class _$LibraryDatabase extends GeneratedDatabase {
       updates: {this.syncNotes},
       updateKind: UpdateKind.update,
     );
+  }
+
+  Selectable<String> freshSeries(int user, int? since) {
+    return customSelect(
+      'SELECT group_key FROM series_news AS n WHERE n.user_profile_id = ?1 AND n.found_at > ?2 AND NOT EXISTS (SELECT 1 AS _c0 FROM progress_entries AS p WHERE p.user_profile_id = n.user_profile_id AND p.group_key = n.group_key AND p.updated_at > n.found_at)',
+      variables: [Variable<int>(user), Variable<int>(since)],
+      readsFrom: {this.seriesNews, this.progressEntries},
+    ).map((QueryRow row) => row.read<String>('group_key'));
+  }
+
+  Selectable<bool> reachedEpisode(
+    int user,
+    String key,
+    int? season,
+    int? episode,
+  ) {
+    return customSelect(
+      'SELECT COUNT(*) > 0 AS _c0 FROM progress_entries WHERE user_profile_id = ?1 AND group_key = ?2 AND (season > ?3 OR (season = ?3 AND episode >= ?4))',
+      variables: [
+        Variable<int>(user),
+        Variable<String>(key),
+        Variable<int>(season),
+        Variable<int>(episode),
+      ],
+      readsFrom: {this.progressEntries},
+    ).map((QueryRow row) => row.read<bool>('_c0'));
   }
 
   Selectable<SavedRow> savedOf(int user, String kind) {
@@ -3215,8 +3669,9 @@ abstract class _$LibraryDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     syncNotes,
     syncStates,
-    savedTitles,
+    seriesNews,
     progressEntries,
+    savedTitles,
     homeCategories,
     favoriteEntries,
   ];
@@ -3542,36 +3997,28 @@ typedef $SyncStatesProcessedTableManager =
       SyncStateRow,
       PrefetchHooks Function()
     >;
-typedef $SavedTitlesCreateCompanionBuilder = SavedTitlesCompanion Function({
+typedef $SeriesNewsCreateCompanionBuilder = SeriesNewsCompanion Function({
   Value<int> userProfileId,
   required String groupKey,
-  required String kind,
-  required int addedAt,
-  required String source,
-  required int titleId,
-  required String titleName,
-  Value<String?> poster,
-  Value<String?> year,
-  Value<String?> extension,
+  required int season,
+  required int episode,
+  Value<int?> foundAt,
+  required int checkedAt,
   Value<int> rowid,
 });
-typedef $SavedTitlesUpdateCompanionBuilder = SavedTitlesCompanion Function({
+typedef $SeriesNewsUpdateCompanionBuilder = SeriesNewsCompanion Function({
   Value<int> userProfileId,
   Value<String> groupKey,
-  Value<String> kind,
-  Value<int> addedAt,
-  Value<String> source,
-  Value<int> titleId,
-  Value<String> titleName,
-  Value<String?> poster,
-  Value<String?> year,
-  Value<String?> extension,
+  Value<int> season,
+  Value<int> episode,
+  Value<int?> foundAt,
+  Value<int> checkedAt,
   Value<int> rowid,
 });
 
-class $SavedTitlesFilterComposer
-    extends Composer<_$LibraryDatabase, SavedTitles> {
-  $SavedTitlesFilterComposer({
+class $SeriesNewsFilterComposer
+    extends Composer<_$LibraryDatabase, SeriesNews> {
+  $SeriesNewsFilterComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -3588,50 +4035,30 @@ class $SavedTitlesFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get kind => $composableBuilder(
-    column: $table.kind,
+  ColumnFilters<int> get season => $composableBuilder(
+    column: $table.season,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get addedAt => $composableBuilder(
-    column: $table.addedAt,
+  ColumnFilters<int> get episode => $composableBuilder(
+    column: $table.episode,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get source => $composableBuilder(
-    column: $table.source,
+  ColumnFilters<int> get foundAt => $composableBuilder(
+    column: $table.foundAt,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get titleId => $composableBuilder(
-    column: $table.titleId,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get titleName => $composableBuilder(
-    column: $table.titleName,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get poster => $composableBuilder(
-    column: $table.poster,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get year => $composableBuilder(
-    column: $table.year,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get extension => $composableBuilder(
-    column: $table.extension,
+  ColumnFilters<int> get checkedAt => $composableBuilder(
+    column: $table.checkedAt,
     builder: (column) => ColumnFilters(column),
   );
 }
 
-class $SavedTitlesOrderingComposer
-    extends Composer<_$LibraryDatabase, SavedTitles> {
-  $SavedTitlesOrderingComposer({
+class $SeriesNewsOrderingComposer
+    extends Composer<_$LibraryDatabase, SeriesNews> {
+  $SeriesNewsOrderingComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -3648,50 +4075,30 @@ class $SavedTitlesOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get kind => $composableBuilder(
-    column: $table.kind,
+  ColumnOrderings<int> get season => $composableBuilder(
+    column: $table.season,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get addedAt => $composableBuilder(
-    column: $table.addedAt,
+  ColumnOrderings<int> get episode => $composableBuilder(
+    column: $table.episode,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get source => $composableBuilder(
-    column: $table.source,
+  ColumnOrderings<int> get foundAt => $composableBuilder(
+    column: $table.foundAt,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get titleId => $composableBuilder(
-    column: $table.titleId,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get titleName => $composableBuilder(
-    column: $table.titleName,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get poster => $composableBuilder(
-    column: $table.poster,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get year => $composableBuilder(
-    column: $table.year,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get extension => $composableBuilder(
-    column: $table.extension,
+  ColumnOrderings<int> get checkedAt => $composableBuilder(
+    column: $table.checkedAt,
     builder: (column) => ColumnOrderings(column),
   );
 }
 
-class $SavedTitlesAnnotationComposer
-    extends Composer<_$LibraryDatabase, SavedTitles> {
-  $SavedTitlesAnnotationComposer({
+class $SeriesNewsAnnotationComposer
+    extends Composer<_$LibraryDatabase, SeriesNews> {
+  $SeriesNewsAnnotationComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -3706,114 +4113,89 @@ class $SavedTitlesAnnotationComposer
   GeneratedColumn<String> get groupKey =>
       $composableBuilder(column: $table.groupKey, builder: (column) => column);
 
-  GeneratedColumn<String> get kind =>
-      $composableBuilder(column: $table.kind, builder: (column) => column);
+  GeneratedColumn<int> get season =>
+      $composableBuilder(column: $table.season, builder: (column) => column);
 
-  GeneratedColumn<int> get addedAt =>
-      $composableBuilder(column: $table.addedAt, builder: (column) => column);
+  GeneratedColumn<int> get episode =>
+      $composableBuilder(column: $table.episode, builder: (column) => column);
 
-  GeneratedColumn<String> get source =>
-      $composableBuilder(column: $table.source, builder: (column) => column);
+  GeneratedColumn<int> get foundAt =>
+      $composableBuilder(column: $table.foundAt, builder: (column) => column);
 
-  GeneratedColumn<int> get titleId =>
-      $composableBuilder(column: $table.titleId, builder: (column) => column);
-
-  GeneratedColumn<String> get titleName =>
-      $composableBuilder(column: $table.titleName, builder: (column) => column);
-
-  GeneratedColumn<String> get poster =>
-      $composableBuilder(column: $table.poster, builder: (column) => column);
-
-  GeneratedColumn<String> get year =>
-      $composableBuilder(column: $table.year, builder: (column) => column);
-
-  GeneratedColumn<String> get extension =>
-      $composableBuilder(column: $table.extension, builder: (column) => column);
+  GeneratedColumn<int> get checkedAt =>
+      $composableBuilder(column: $table.checkedAt, builder: (column) => column);
 }
 
-class $SavedTitlesTableManager
+class $SeriesNewsTableManager
     extends
         RootTableManager<
           _$LibraryDatabase,
-          SavedTitles,
-          SavedRow,
-          $SavedTitlesFilterComposer,
-          $SavedTitlesOrderingComposer,
-          $SavedTitlesAnnotationComposer,
-          $SavedTitlesCreateCompanionBuilder,
-          $SavedTitlesUpdateCompanionBuilder,
-          (SavedRow, BaseReferences<_$LibraryDatabase, SavedTitles, SavedRow>),
-          SavedRow,
+          SeriesNews,
+          SeriesNewsRow,
+          $SeriesNewsFilterComposer,
+          $SeriesNewsOrderingComposer,
+          $SeriesNewsAnnotationComposer,
+          $SeriesNewsCreateCompanionBuilder,
+          $SeriesNewsUpdateCompanionBuilder,
+          (
+            SeriesNewsRow,
+            BaseReferences<_$LibraryDatabase, SeriesNews, SeriesNewsRow>,
+          ),
+          SeriesNewsRow,
           PrefetchHooks Function()
         > {
-  $SavedTitlesTableManager(_$LibraryDatabase db, SavedTitles table)
+  $SeriesNewsTableManager(_$LibraryDatabase db, SeriesNews table)
     : super(
         TableManagerState(
           db: db,
           table: table,
           createFilteringComposer: () =>
-              $SavedTitlesFilterComposer($db: db, $table: table),
+              $SeriesNewsFilterComposer($db: db, $table: table),
           createOrderingComposer: () =>
-              $SavedTitlesOrderingComposer($db: db, $table: table),
+              $SeriesNewsOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
-              $SavedTitlesAnnotationComposer($db: db, $table: table),
+              $SeriesNewsAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<int> userProfileId = const Value.absent(),
                 Value<String> groupKey = const Value.absent(),
-                Value<String> kind = const Value.absent(),
-                Value<int> addedAt = const Value.absent(),
-                Value<String> source = const Value.absent(),
-                Value<int> titleId = const Value.absent(),
-                Value<String> titleName = const Value.absent(),
-                Value<String?> poster = const Value.absent(),
-                Value<String?> year = const Value.absent(),
-                Value<String?> extension = const Value.absent(),
+                Value<int> season = const Value.absent(),
+                Value<int> episode = const Value.absent(),
+                Value<int?> foundAt = const Value.absent(),
+                Value<int> checkedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
-              }) => SavedTitlesCompanion(
+              }) => SeriesNewsCompanion(
                 userProfileId: userProfileId,
                 groupKey: groupKey,
-                kind: kind,
-                addedAt: addedAt,
-                source: source,
-                titleId: titleId,
-                titleName: titleName,
-                poster: poster,
-                year: year,
-                extension: extension,
+                season: season,
+                episode: episode,
+                foundAt: foundAt,
+                checkedAt: checkedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
                 Value<int> userProfileId = const Value.absent(),
                 required String groupKey,
-                required String kind,
-                required int addedAt,
-                required String source,
-                required int titleId,
-                required String titleName,
-                Value<String?> poster = const Value.absent(),
-                Value<String?> year = const Value.absent(),
-                Value<String?> extension = const Value.absent(),
+                required int season,
+                required int episode,
+                Value<int?> foundAt = const Value.absent(),
+                required int checkedAt,
                 Value<int> rowid = const Value.absent(),
-              }) => SavedTitlesCompanion.insert(
+              }) => SeriesNewsCompanion.insert(
                 userProfileId: userProfileId,
                 groupKey: groupKey,
-                kind: kind,
-                addedAt: addedAt,
-                source: source,
-                titleId: titleId,
-                titleName: titleName,
-                poster: poster,
-                year: year,
-                extension: extension,
+                season: season,
+                episode: episode,
+                foundAt: foundAt,
+                checkedAt: checkedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<SavedTitles, SavedRow>(table),
-                  BaseReferences<_$LibraryDatabase, SavedTitles, SavedRow>(
+                  e.readTable<SeriesNews, SeriesNewsRow>(table),
+                  BaseReferences<_$LibraryDatabase, SeriesNews, SeriesNewsRow>(
                     db,
                     table,
                     e,
@@ -3826,18 +4208,21 @@ class $SavedTitlesTableManager
       );
 }
 
-typedef $SavedTitlesProcessedTableManager =
+typedef $SeriesNewsProcessedTableManager =
     ProcessedTableManager<
       _$LibraryDatabase,
-      SavedTitles,
-      SavedRow,
-      $SavedTitlesFilterComposer,
-      $SavedTitlesOrderingComposer,
-      $SavedTitlesAnnotationComposer,
-      $SavedTitlesCreateCompanionBuilder,
-      $SavedTitlesUpdateCompanionBuilder,
-      (SavedRow, BaseReferences<_$LibraryDatabase, SavedTitles, SavedRow>),
-      SavedRow,
+      SeriesNews,
+      SeriesNewsRow,
+      $SeriesNewsFilterComposer,
+      $SeriesNewsOrderingComposer,
+      $SeriesNewsAnnotationComposer,
+      $SeriesNewsCreateCompanionBuilder,
+      $SeriesNewsUpdateCompanionBuilder,
+      (
+        SeriesNewsRow,
+        BaseReferences<_$LibraryDatabase, SeriesNews, SeriesNewsRow>,
+      ),
+      SeriesNewsRow,
       PrefetchHooks Function()
     >;
 typedef $ProgressEntriesCreateCompanionBuilder =
@@ -4319,6 +4704,304 @@ typedef $ProgressEntriesProcessedTableManager =
         BaseReferences<_$LibraryDatabase, ProgressEntries, ProgressRow>,
       ),
       ProgressRow,
+      PrefetchHooks Function()
+    >;
+typedef $SavedTitlesCreateCompanionBuilder = SavedTitlesCompanion Function({
+  Value<int> userProfileId,
+  required String groupKey,
+  required String kind,
+  required int addedAt,
+  required String source,
+  required int titleId,
+  required String titleName,
+  Value<String?> poster,
+  Value<String?> year,
+  Value<String?> extension,
+  Value<int> rowid,
+});
+typedef $SavedTitlesUpdateCompanionBuilder = SavedTitlesCompanion Function({
+  Value<int> userProfileId,
+  Value<String> groupKey,
+  Value<String> kind,
+  Value<int> addedAt,
+  Value<String> source,
+  Value<int> titleId,
+  Value<String> titleName,
+  Value<String?> poster,
+  Value<String?> year,
+  Value<String?> extension,
+  Value<int> rowid,
+});
+
+class $SavedTitlesFilterComposer
+    extends Composer<_$LibraryDatabase, SavedTitles> {
+  $SavedTitlesFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get userProfileId => $composableBuilder(
+    column: $table.userProfileId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get groupKey => $composableBuilder(
+    column: $table.groupKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get titleId => $composableBuilder(
+    column: $table.titleId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get titleName => $composableBuilder(
+    column: $table.titleName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get poster => $composableBuilder(
+    column: $table.poster,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get year => $composableBuilder(
+    column: $table.year,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get extension => $composableBuilder(
+    column: $table.extension,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $SavedTitlesOrderingComposer
+    extends Composer<_$LibraryDatabase, SavedTitles> {
+  $SavedTitlesOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get userProfileId => $composableBuilder(
+    column: $table.userProfileId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get groupKey => $composableBuilder(
+    column: $table.groupKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get titleId => $composableBuilder(
+    column: $table.titleId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get titleName => $composableBuilder(
+    column: $table.titleName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get poster => $composableBuilder(
+    column: $table.poster,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get year => $composableBuilder(
+    column: $table.year,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get extension => $composableBuilder(
+    column: $table.extension,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $SavedTitlesAnnotationComposer
+    extends Composer<_$LibraryDatabase, SavedTitles> {
+  $SavedTitlesAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get userProfileId => $composableBuilder(
+    column: $table.userProfileId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get groupKey =>
+      $composableBuilder(column: $table.groupKey, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get addedAt =>
+      $composableBuilder(column: $table.addedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<int> get titleId =>
+      $composableBuilder(column: $table.titleId, builder: (column) => column);
+
+  GeneratedColumn<String> get titleName =>
+      $composableBuilder(column: $table.titleName, builder: (column) => column);
+
+  GeneratedColumn<String> get poster =>
+      $composableBuilder(column: $table.poster, builder: (column) => column);
+
+  GeneratedColumn<String> get year =>
+      $composableBuilder(column: $table.year, builder: (column) => column);
+
+  GeneratedColumn<String> get extension =>
+      $composableBuilder(column: $table.extension, builder: (column) => column);
+}
+
+class $SavedTitlesTableManager
+    extends
+        RootTableManager<
+          _$LibraryDatabase,
+          SavedTitles,
+          SavedRow,
+          $SavedTitlesFilterComposer,
+          $SavedTitlesOrderingComposer,
+          $SavedTitlesAnnotationComposer,
+          $SavedTitlesCreateCompanionBuilder,
+          $SavedTitlesUpdateCompanionBuilder,
+          (SavedRow, BaseReferences<_$LibraryDatabase, SavedTitles, SavedRow>),
+          SavedRow,
+          PrefetchHooks Function()
+        > {
+  $SavedTitlesTableManager(_$LibraryDatabase db, SavedTitles table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $SavedTitlesFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $SavedTitlesOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $SavedTitlesAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> userProfileId = const Value.absent(),
+                Value<String> groupKey = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<int> addedAt = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<int> titleId = const Value.absent(),
+                Value<String> titleName = const Value.absent(),
+                Value<String?> poster = const Value.absent(),
+                Value<String?> year = const Value.absent(),
+                Value<String?> extension = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SavedTitlesCompanion(
+                userProfileId: userProfileId,
+                groupKey: groupKey,
+                kind: kind,
+                addedAt: addedAt,
+                source: source,
+                titleId: titleId,
+                titleName: titleName,
+                poster: poster,
+                year: year,
+                extension: extension,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> userProfileId = const Value.absent(),
+                required String groupKey,
+                required String kind,
+                required int addedAt,
+                required String source,
+                required int titleId,
+                required String titleName,
+                Value<String?> poster = const Value.absent(),
+                Value<String?> year = const Value.absent(),
+                Value<String?> extension = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SavedTitlesCompanion.insert(
+                userProfileId: userProfileId,
+                groupKey: groupKey,
+                kind: kind,
+                addedAt: addedAt,
+                source: source,
+                titleId: titleId,
+                titleName: titleName,
+                poster: poster,
+                year: year,
+                extension: extension,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<SavedTitles, SavedRow>(table),
+                  BaseReferences<_$LibraryDatabase, SavedTitles, SavedRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $SavedTitlesProcessedTableManager =
+    ProcessedTableManager<
+      _$LibraryDatabase,
+      SavedTitles,
+      SavedRow,
+      $SavedTitlesFilterComposer,
+      $SavedTitlesOrderingComposer,
+      $SavedTitlesAnnotationComposer,
+      $SavedTitlesCreateCompanionBuilder,
+      $SavedTitlesUpdateCompanionBuilder,
+      (SavedRow, BaseReferences<_$LibraryDatabase, SavedTitles, SavedRow>),
+      SavedRow,
       PrefetchHooks Function()
     >;
 typedef $HomeCategoriesCreateCompanionBuilder =
@@ -4823,10 +5506,12 @@ class $LibraryDatabaseManager {
       $SyncNotesTableManager(_db, _db.syncNotes);
   $SyncStatesTableManager get syncStates =>
       $SyncStatesTableManager(_db, _db.syncStates);
-  $SavedTitlesTableManager get savedTitles =>
-      $SavedTitlesTableManager(_db, _db.savedTitles);
+  $SeriesNewsTableManager get seriesNews =>
+      $SeriesNewsTableManager(_db, _db.seriesNews);
   $ProgressEntriesTableManager get progressEntries =>
       $ProgressEntriesTableManager(_db, _db.progressEntries);
+  $SavedTitlesTableManager get savedTitles =>
+      $SavedTitlesTableManager(_db, _db.savedTitles);
   $HomeCategoriesTableManager get homeCategories =>
       $HomeCategoriesTableManager(_db, _db.homeCategories);
   $FavoriteEntriesTableManager get favoriteEntries =>

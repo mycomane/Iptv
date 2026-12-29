@@ -1,0 +1,31 @@
+import 'progress.drift';
+
+-- Dernier épisode connu de chaque série suivie, propre à cet appareil. Tout
+-- changement de schéma demande une migration.
+CREATE TABLE series_news (
+  user_profile_id INTEGER NOT NULL DEFAULT 1,
+  -- Comme dans progress_entries.
+  group_key TEXT NOT NULL,
+  season INTEGER NOT NULL,
+  episode INTEGER NOT NULL,
+  -- Quand un épisode plus récent est apparu; vide si aucun.
+  found_at INTEGER,
+  checked_at INTEGER NOT NULL,
+  PRIMARY KEY (user_profile_id, group_key)
+) AS SeriesNewsRow;
+
+-- Regarder un épisode de la série, sur n'importe quel appareil, éteint la
+-- pastille.
+freshSeries:
+  SELECT group_key FROM series_news AS n
+  WHERE n.user_profile_id = :user AND n.found_at > :since AND NOT EXISTS (
+    SELECT 1 FROM progress_entries AS p
+    WHERE p.user_profile_id = n.user_profile_id AND p.group_key = n.group_key
+      AND p.updated_at > n.found_at
+  );
+
+-- L'usager a-t-il déjà ouvert cet épisode, ou un plus récent ?
+reachedEpisode:
+  SELECT COUNT(*) > 0 FROM progress_entries
+  WHERE user_profile_id = :user AND group_key = :key
+    AND (season > :season OR (season = :season AND episode >= :episode));

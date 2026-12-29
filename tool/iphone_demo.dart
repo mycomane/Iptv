@@ -91,7 +91,21 @@ final _shopWalk = [
   ('fiche2', '<'),
   ('affiches2', '<'),
   ('films2', '<'),
-  ('accueil3', tr('Équipe favorite', 'Favorite team')),
+  ('accueil3', tr('Séries', 'Series')),
+  ('series', 'Catégorie 20'),
+  ('affiches3', 'numéro 55'),
+  ('serie', tr('Ma liste', 'My List')),
+  ('serie-liste', tr('Commencer', 'Start')),
+  ('episode', ''),
+  ('episode-image', '<'),
+  ('serie2', '<'),
+  ('affiches4', '<'),
+  ('series2', '<'),
+  // Le fournisseur vient d'ajouter un épisode.
+  ('nouvel-episode', 'numéro 55'),
+  ('episode2', ''),
+  ('episode2-image', '<'),
+  ('episode-vu', tr('Équipe favorite', 'Favorite team')),
   ('equipe', '<'),
   ('accueil4', tr('Mon compte', 'My account')),
   ('compte', '<'),
@@ -153,6 +167,8 @@ Future<void> _run() async {
       'boutons' => 1,
       // La rotation est-elle seulement lente ?
       'attente' => 15,
+      // L'accueil revoit les séries chaque minute.
+      _ when photo == 'nouvel-episode' => 70,
       _ => 4,
     };
     await Future<void>.delayed(Duration(seconds: wait));

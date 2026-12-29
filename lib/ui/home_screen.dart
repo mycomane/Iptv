@@ -20,6 +20,7 @@ import '../update/updates.dart';
 import '../version.dart';
 import '../vod/models.dart';
 import '../vod/my_list.dart';
+import '../vod/new_episodes.dart';
 import '../vod/vod_catalog.dart';
 import '../vod/vod_sync.dart';
 import '../vod/watching.dart';
@@ -114,6 +115,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     widget.catalog.vod,
     widget.client.profile.server,
   );
+  late final _news = NewEpisodes(
+    widget.library,
+    widget.catalog.vod,
+    widget.client.profile.server,
+  );
   late final _sections = {
     for (final kind in [TitleKind.series, TitleKind.movie])
       kind: VodSync(kind, widget.catalog.vod, widget.client),
@@ -123,6 +129,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     catalog: widget.catalog.vod,
     watching: _watching,
     myList: _myList,
+    news: _news,
     sheets: TitleSheets(_trends),
   );
 
@@ -152,6 +159,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       sync.addListener(() => _onSection(sync));
       unawaited(sync.read());
     }
+    _news.addListener(() => setState(() {}));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkNews());
     _hockey.addListener(() => setState(() {}));
     _refreshExtras();
     _trends.addListener(() {
@@ -181,6 +190,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       unawaited(_devices.run());
       if (_devices.code == null) unawaited(_followAccount());
       _loadGuide();
+      _checkNews();
     });
     unawaited(_sync.refreshIfOld());
   }
@@ -231,6 +241,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     for (final sync in _sections.values) {
       sync.dispose();
     }
+    _news.dispose();
     _nowPlaying.dispose();
     _hockey.dispose();
     _trends.dispose();
@@ -255,6 +266,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (!_visible) return;
     unawaited(_sync.refreshIfOld());
     _loadGuide();
+    _checkNews();
   }
 
   void _onFavorites() {
@@ -275,13 +287,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   /// Pour proposer l'épisode suivant d'une série regardée ailleurs, il faut la
   /// liste de ses épisodes.
-  Future<void> _loadSheets() => _watching.loadSheets((id) async {
+  Future<void> _loadSheets() => _watching.loadSheets(_fetchSheet);
+
+  Future<Object?> _fetchSheet(int id) async {
     try {
       return mounted ? await widget.client.seriesSheet(id) : null;
     } on Exception {
       return null;
     }
-  });
+  }
+
+  void _checkNews() {
+    if (!_visible) return;
+    unawaited(_news.check(_fetchSheet, keepGoing: () => _visible));
+  }
 
   /// Une nouvelle liste de films ou de séries est arrivée.
   void _onSection(VodSync sync) {
@@ -606,7 +625,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     'Continue watching · ${_name(kind)}',
                   ),
                   posters: [
-                    for (final p in started.take(_rowLength))
+                    for (final p in _news.first(started).take(_rowLength))
                       (p.item.groupKey, _actions.started(context, p)),
                   ],
                   autofocus:
