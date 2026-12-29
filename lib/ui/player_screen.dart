@@ -102,15 +102,18 @@ class _PlayerScreenState extends State<PlayerScreen>
     if (state != AppLifecycleState.resumed) _player.close();
   }
 
+  /// Dans la petite fenêtre d'Android, l'appli est visible sans être active.
+  bool _visible(AppLifecycleState state) =>
+      state == AppLifecycleState.resumed ||
+      state == AppLifecycleState.inactive && _floating.shrunk;
+
   /// En arrière-plan, on libère la connexion : l'abonnement n'en permet
   /// souvent qu'une, et un autre appareil peut en avoir besoin. Sauf si l'image
   /// continue dans la petite fenêtre.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) unawaited(_onBackground());
-    if (state == AppLifecycleState.resumed &&
-        _player.session == null &&
-        !_casting) {
+    if (_visible(state) && _player.session == null && !_casting) {
       unawaited(_open());
     }
   }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lire">Play</string>
+    <string name="pause">Pause</string>
+    <string name="reculer">Back 10 s</string>
+    <string name="avancer">Forward 30 s</string>
+</resources>

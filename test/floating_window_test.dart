@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iptv/playback/floating_window.dart';
+import 'package:iptv/ui/touch.dart';
 
 void main() {
   const channel = MethodChannel('trivue/pip');
@@ -90,6 +91,32 @@ void main() {
     expect(kept, isFalse);
     window.dispose();
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('petite fenêtre : Android rapetisse l’appli', (tester) async {
+    answer(tester);
+    held = true;
+    androidTouch = true;
+    addTearDown(() => androidTouch = false);
+    final window = FloatingWindow(
+      live: true,
+      onPlaying: (_) {},
+      onSkip: (_) {},
+      onClosed: () {},
+    );
+    await tester.pump();
+    expect(window.available, isTrue);
+    expect(window.shrunk, isFalse);
+    await tell(tester, 'open');
+    expect(window.shrunk, isTrue);
+    // Arrêtée par Android : fermée ou écran verrouillé, on libère le flux.
+    expect(await window.holds(), isFalse);
+    window
+      ..shape('')
+      ..shape('1280 × 720')
+      ..shape('1280 × 720');
+    expect(calls, ['enable', 'shape']);
+    window.dispose();
+  });
 
   testWidgets('petite fenêtre : rien sur la télé', (tester) async {
     answer(tester);

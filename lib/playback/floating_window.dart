@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// L'image dans l'image de l'iPhone : la vidéo flotte par-dessus les autres
-/// applis. Ailleurs, ne fait rien.
+import '../ui/touch.dart';
+
+/// L'image dans l'image : la vidéo flotte par-dessus les autres applis. L'iPhone
+/// montre la vidéo à part; Android rapetisse toute l'appli. Rien sur la télé.
 class FloatingWindow extends ChangeNotifier {
   FloatingWindow({
     required this.live,
@@ -11,7 +13,7 @@ class FloatingWindow extends ChangeNotifier {
     required this.onClosed,
     this.onRedrawn,
   }) {
-    if (defaultTargetPlatform != TargetPlatform.iOS) return;
+    if (!touchOnly) return;
     _current = this;
     _channel.setMethodCallHandler((call) async => _current?._onCall(call));
     _enable();
@@ -34,6 +36,12 @@ class FloatingWindow extends ChangeNotifier {
 
   bool available = false;
   bool open = false;
+  String _size = '';
+
+  static bool get _shrinks => defaultTargetPlatform == TargetPlatform.android;
+
+  /// L'appli entière est dans la petite fenêtre : ne montrer que l'image.
+  bool get shrunk => open && _shrinks;
 
   Future<T?> _call<T>(String method, [Object? arguments]) async {
     if (!identical(_current, this)) return null;
@@ -47,6 +55,7 @@ class FloatingWindow extends ChangeNotifier {
   }
 
   Future<void> _enable() async {
+    _size = '';
     available = await _call<bool>('enable', {'live': live}) ?? false;
     if (identical(_current, this)) notifyListeners();
   }
@@ -82,7 +91,9 @@ class FloatingWindow extends ChangeNotifier {
   /// À demander quand l'appli passe en arrière-plan : la petite fenêtre a-t-elle
   /// pris le relais ? iOS peut mettre un instant à l'ouvrir.
   Future<bool> holds() async {
-    if (!available) return false;
+    // Android ne met pas en arrière-plan une appli dans la petite fenêtre : elle
+    // vient d'être fermée, ou l'écran est verrouillé.
+    if (!available || _shrinks) return false;
     for (var i = 0; i < 6; i++) {
       if (await _call<bool>('holds') ?? false) return true;
       await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -102,6 +113,15 @@ class FloatingWindow extends ChangeNotifier {
       'position': position.inMilliseconds / 1000,
       'duration': duration.inMilliseconds / 1000,
     });
+  }
+
+  /// Forme de la petite fenêtre, « 1280 × 720 ». L'iPhone la connaît déjà.
+  void shape(String size) {
+    if (!available || !_shrinks || size == _size) return;
+    final sides = [for (final s in size.split(' × ')) ?int.tryParse(s)];
+    if (sides.length != 2) return;
+    _size = size;
+    _call<void>('shape', {'width': sides.first, 'height': sides.last});
   }
 
   @override

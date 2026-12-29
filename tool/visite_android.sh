@@ -39,6 +39,23 @@ while [ $still -lt 200 ]; do
 done
 adb logcat -d > "$out/journal.txt"
 if [ "$photo" = fin ]; then
+  # Quitter l'appli pendant une chaîne : l'image continue dans un coin.
+  adb shell input keyevent HOME
+  sleep 4
+  adb exec-out screencap -p > "$out/$n-fenetre.png"
+  adb shell dumpsys activity activities | grep -m1 -oE 'mBounds=Rect\([^)]*\).*pinned.*' > "$out/fenetre.txt"
+  sleep 6
+  adb exec-out screencap -p > "$out/$((n + 1))-fenetre-plus-tard.png"
+  # Toucher la fenêtre montre les boutons d'Android.
+  size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)
+  adb shell input tap $((${size%x*} * 3 / 4)) $((${size#*x} * 4 / 5))
+  sleep 1
+  adb exec-out screencap -p > "$out/$((n + 2))-fenetre-boutons.png"
+  adb shell am start -n $app/.MainActivity
+  sleep 4
+  adb exec-out screencap -p > "$out/$((n + 3))-agrandie.png"
+  adb shell dumpsys audio | grep -A6 'Audio Focus stack' > "$out/son.txt"
+  n=$((n + 4))
   # Changer la langue de l'appli sans la relancer, comme dans les réglages.
   adb shell cmd locale set-app-locales $app --locales fr-CA
   sleep 5

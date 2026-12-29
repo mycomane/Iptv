@@ -8,6 +8,7 @@ import android.content.res.Configuration
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingResult
@@ -20,8 +21,30 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 class MainActivity : FlutterActivity() {
+    private var smallWindow: SmallWindow? = null
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        smallWindow?.onLeave()
+    }
+
+    override fun onPictureInPictureModeChanged(small: Boolean, config: Configuration) {
+        super.onPictureInPictureModeChanged(small, config)
+        // Fermée plutôt qu'agrandie : l'appli est déjà arrêtée.
+        smallWindow?.onChanged(small, !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        smallWindow?.dispose()
+        smallWindow = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        if (isTouch()) {
+            smallWindow = SmallWindow(this, flutterEngine.dartExecutor.binaryMessenger)
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "iptv/device")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

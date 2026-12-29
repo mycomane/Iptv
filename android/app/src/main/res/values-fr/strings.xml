@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lire">Lire</string>
+    <string name="pause">Pause</string>
+    <string name="reculer">Reculer de 10 s</string>
+    <string name="avancer">Avancer de 30 s</string>
+</resources>

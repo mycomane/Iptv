@@ -86,9 +86,14 @@ class _PlayerFrameState extends State<PlayerFrame> {
   bool _wide = false;
   Timer? _hideTimer;
 
+  /// Android a rapetissé l'appli dans la petite fenêtre.
+  bool _shrunk = false;
+
   @override
   void initState() {
     super.initState();
+    widget.session?.addListener(_onSession);
+    widget.floating?.addListener(_onFloating);
     turnScreen(ScreenTurn.free);
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive));
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -101,6 +106,8 @@ class _PlayerFrameState extends State<PlayerFrame> {
   void didUpdateWidget(PlayerFrame old) {
     super.didUpdateWidget(old);
     if (identical(old.session, widget.session)) return;
+    old.session?.removeListener(_onSession);
+    widget.session?.addListener(_onSession);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
       final focused = FocusManager.instance.primaryFocus;
@@ -113,8 +120,24 @@ class _PlayerFrameState extends State<PlayerFrame> {
     });
   }
 
+  void _onSession() => widget.floating?.shape(widget.session?.stats.size ?? '');
+
+  void _onFloating() {
+    final shrunk = widget.floating?.shrunk ?? false;
+    if (shrunk == _shrunk) return;
+    // Un choix de qualité ou de sous-titres resté ouvert cacherait l'image.
+    if (shrunk) {
+      final screen = ModalRoute.of(context);
+      Navigator.of(context).popUntil((route) => route == screen);
+    }
+    setState(() => _shrunk = shrunk);
+    _placeSubtitles();
+  }
+
   @override
   void dispose() {
+    widget.session?.removeListener(_onSession);
+    widget.floating?.removeListener(_onFloating);
     _hideTimer?.cancel();
     _pauseFocus.dispose();
     _screenFocus.dispose();
@@ -151,7 +174,9 @@ class _PlayerFrameState extends State<PlayerFrame> {
     16,
     0,
     16,
-    !_banner
+    _shrunk
+        ? 4
+        : !_banner
         ? 24
         : _upright
         ? 250
@@ -171,6 +196,10 @@ class _PlayerFrameState extends State<PlayerFrame> {
 
   void _setBanner(bool shown) {
     setState(() => _banner = shown);
+    _placeSubtitles();
+  }
+
+  void _placeSubtitles() {
     if (widget.session case final session?) {
       GlobalObjectKey<VideoState>(session).currentState
           ?.setSubtitleViewPadding(_subtitlePadding);
@@ -254,54 +283,58 @@ class _PlayerFrameState extends State<PlayerFrame> {
                     ),
                     ListenableBuilder(
                       listenable: session,
-                      builder: (context, _) => Stack(
-                        children: [
-                          if (_status(session) case final status?)
-                            SafeArea(child: Center(child: _StatusCard(status))),
-                          if (widget.notice case final notice?)
-                            SafeArea(
-                              child: Align(
-                                alignment: Alignment.topLeft,
-                                child: Padding(
-                                  padding: EdgeInsets.fromLTRB(
-                                    touchOnly ? 64 : 20,
-                                    20,
-                                    20,
-                                    20,
+                      builder: (context, _) => _shrunk
+                          ? _small(session)
+                          : Stack(
+                              children: [
+                                if (_status(session) case final status?)
+                                  SafeArea(
+                                    child: Center(child: _StatusCard(status)),
                                   ),
-                                  child: _StatusCard(notice),
-                                ),
-                              ),
+                                if (widget.notice case final notice?)
+                                  SafeArea(
+                                    child: Align(
+                                      alignment: Alignment.topLeft,
+                                      child: Padding(
+                                        padding: EdgeInsets.fromLTRB(
+                                          touchOnly ? 64 : 20,
+                                          20,
+                                          20,
+                                          20,
+                                        ),
+                                        child: _StatusCard(notice),
+                                      ),
+                                    ),
+                                  ),
+                                if (_details)
+                                  SafeArea(
+                                    child: Align(
+                                      alignment: Alignment.topRight,
+                                      child: _Details(session, widget.counters),
+                                    ),
+                                  ),
+                                if (_banner)
+                                  Align(
+                                    // Un message ou les détails qui arrivent avant
+                                    // lui ne doivent pas le refaire.
+                                    key: const ValueKey('bandeau'),
+                                    alignment: Alignment.bottomCenter,
+                                    child: Listener(
+                                      onPointerDown: (_) => _showBanner(),
+                                      child: _buildBanner(session),
+                                    ),
+                                  ),
+                                // Toujours là si rien ne joue : il faut pouvoir
+                                // sortir d'une chaîne morte.
+                                if (_banner || session.waiting)
+                                  const SafeArea(
+                                    child: Align(
+                                      alignment: Alignment.topLeft,
+                                      child: ScreenBack(),
+                                    ),
+                                  ),
+                              ],
                             ),
-                          if (_details)
-                            SafeArea(
-                              child: Align(
-                                alignment: Alignment.topRight,
-                                child: _Details(session, widget.counters),
-                              ),
-                            ),
-                          if (_banner)
-                            Align(
-                              // Un message ou les détails qui arrivent avant
-                              // lui ne doivent pas le refaire.
-                              key: const ValueKey('bandeau'),
-                              alignment: Alignment.bottomCenter,
-                              child: Listener(
-                                onPointerDown: (_) => _showBanner(),
-                                child: _buildBanner(session),
-                              ),
-                            ),
-                          // Toujours là si rien ne joue : il faut pouvoir
-                          // sortir d'une chaîne morte.
-                          if (_banner || session.waiting)
-                            const SafeArea(
-                              child: Align(
-                                alignment: Alignment.topLeft,
-                                child: ScreenBack(),
-                              ),
-                            ),
-                        ],
-                      ),
                     ),
                   ],
                 ),
@@ -309,6 +342,15 @@ class _PlayerFrameState extends State<PlayerFrame> {
       ),
     );
   }
+
+  /// Dans la petite fenêtre, Android met lui-même ses boutons.
+  Widget _small(PlaybackSession session) => Center(
+    child: widget.failed
+        ? const Icon(Icons.error_outline)
+        : session.waiting
+        ? const CircularProgressIndicator()
+        : null,
+  );
 
   String? _status(PlaybackSession session) {
     if (widget.failed) {
