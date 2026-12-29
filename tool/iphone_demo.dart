@@ -102,7 +102,7 @@ final _shopWalk = [
   ('affiches4', '<'),
   ('series2', '<'),
   // Le fournisseur vient d'ajouter un épisode.
-  ('nouvel-episode', 'numéro 55'),
+  ('nouvel-episode', tr('S1 É1', 'S1 E1')),
   ('episode2', ''),
   ('episode2-image', '<'),
   ('episode-vu', tr('Équipe favorite', 'Favorite team')),
