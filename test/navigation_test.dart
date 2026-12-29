@@ -10,6 +10,7 @@ import 'package:iptv/catalog/catalog.dart';
 import 'package:iptv/catalog/database.dart';
 import 'package:iptv/favorites/library_database.dart';
 import 'package:iptv/hockey/hockey.dart';
+import 'package:iptv/lang.dart';
 import 'package:iptv/main.dart';
 import 'package:iptv/playback/playback_session.dart';
 import 'package:iptv/profile/profile_store.dart';
@@ -204,6 +205,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(store.saved?.server.toString(), 'http://exemple.com');
+  });
+
+  testWidgets('la langue change sans relancer l’appli', (tester) async {
+    englishForTests = false;
+    addTearDown(() => englishForTests = null);
+    await tester.pumpWidget(
+      IptvApp(
+        store: _MemoryStore(),
+        catalog: catalog,
+        library: library,
+        createClient: _FakeClient.new,
+      ),
+    );
+    expect(find.text('Se connecter'), findsOneWidget);
+    englishForTests = true;
+    tester.platformDispatcher.localesTestValue = const [Locale('en', 'CA')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    await tester.pumpAndSettle();
+    expect(find.text('Se connecter'), findsNothing);
   });
 
   final profile = XtreamProfile(

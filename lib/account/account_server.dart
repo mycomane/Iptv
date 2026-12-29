@@ -32,7 +32,7 @@ class AccountServer {
   }) : _http = httpClient ?? http.Client();
 
   static const _timeout = Duration(seconds: 20);
-  static final _silent = tr(
+  static String get _silent => tr(
     'Le service de comptes est injoignable. Vérifie la connexion.',
     'The account service can’t be reached. Check your connection.',
   );

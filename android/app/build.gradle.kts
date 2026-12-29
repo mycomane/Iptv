@@ -44,7 +44,9 @@ android {
         .split(",").filter { it.isNotEmpty() }
         .map { String(Base64.getDecoder().decode(it)) }
     if ("BOUTIQUE=true" in dartDefines) {
-        sourceSets.getByName("release").manifest.srcFile("src/boutique/AndroidManifest.xml")
+        for (type in listOf("debug", "release")) {
+            sourceSets.getByName(type).manifest.srcFile("src/boutique/AndroidManifest.xml")
+        }
     }
 
     buildTypes {

@@ -10,7 +10,11 @@ rien ne change : pas d'essai, pas d'achat, pas de compte.
 | Match | horaire de la LNH | équipe favorite, dans le guide du fournisseur |
 | Tendances, TMDB | oui | non (licence commerciale requise) |
 | Mises à jour | dans l'appli | par le magasin |
-| Langue | français | français, ou anglais ailleurs |
+| Langue | français | celle de l'appareil : français, sinon anglais |
+
+Pas de choix de langue dans l'appli : l'iPhone et Android 13 ou plus récent
+offrent ce choix pour chaque appli dans leurs réglages (`xml/langues.xml`,
+`*.lproj`). Pas confirmé sur les télés.
 
 L'horaire de la LNH n'est permis que pour un usage personnel et non commercial.
 

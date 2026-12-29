@@ -183,7 +183,7 @@ class TitleInfo {
     'ac3': 'Dolby Digital',
     'truehd': 'Dolby TrueHD',
   };
-  static final _languages = {
+  static Map<String, String> get _languages => {
     'eng': tr('Anglais', 'English'),
     'en': tr('Anglais', 'English'),
     'fre': tr('Français', 'French'),

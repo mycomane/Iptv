@@ -7,6 +7,7 @@ import 'catalog/catalog.dart';
 import 'catalog/database.dart';
 import 'favorites/library_database.dart';
 import 'hockey/hockey.dart';
+import 'lang.dart';
 import 'profile/profile_store.dart';
 import 'shop/edition.dart';
 import 'shop/storefront.dart';
@@ -76,7 +77,7 @@ class IptvApp extends StatefulWidget {
   State<IptvApp> createState() => _IptvAppState();
 }
 
-class _IptvAppState extends State<IptvApp> {
+class _IptvAppState extends State<IptvApp> with WidgetsBindingObserver {
   late XtreamProfile? _profile = widget.initialProfile;
   late bool _editing = _profile == null;
 
@@ -95,9 +96,20 @@ class _IptvAppState extends State<IptvApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     turnScreen(ScreenTurn.upright);
     unawaited(widget.storefront?.start());
   }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Android ne relance pas l'appli quand on change sa langue.
+  @override
+  void didChangeLocales(List<Locale>? locales) => setState(() {});
 
   @override
   Widget build(BuildContext context) {
@@ -105,6 +117,8 @@ class _IptvAppState extends State<IptvApp> {
     return StorefrontScope(
       storefront: widget.storefront,
       child: MaterialApp(
+        // Une autre langue refait tous les écrans.
+        key: ValueKey(english),
         title: 'Trivue',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(

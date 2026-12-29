@@ -573,7 +573,7 @@ String longDate(DateTime date) => tr(
   '${_months[date.month - 1]} ${date.day}, ${date.year}',
 );
 
-final _months = [
+List<String> get _months => [
   tr('janvier', 'January'),
   tr('février', 'February'),
   tr('mars', 'March'),

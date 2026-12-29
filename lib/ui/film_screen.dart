@@ -274,7 +274,7 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
       if (id(t) != 'auto' && id(t) != 'no') t,
   ];
 
-  static final _languages = {
+  static Map<String, String> get _languages => {
     'fr': tr('Français', 'French'),
     'fre': tr('Français', 'French'),
     'fra': tr('Français', 'French'), //

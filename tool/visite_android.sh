@@ -38,7 +38,16 @@ while [ $still -lt 200 ]; do
   n=$((n + 1))
 done
 adb logcat -d > "$out/journal.txt"
-[ "$photo" = fin ] && exit 0
+if [ "$photo" = fin ]; then
+  # Changer la langue de l'appli sans la relancer, comme dans les réglages.
+  adb shell cmd locale set-app-locales $app --locales fr-CA
+  sleep 5
+  adb exec-out screencap -p > "$out/$n-francais.png"
+  adb shell am start -a android.settings.APP_LOCALE_SETTINGS -d package:$app
+  sleep 5
+  adb exec-out screencap -p > "$out/$((n + 1))-reglages.png"
+  exit 0
+fi
 # Figée : où est rendu chaque fil?
 adb exec-out screencap -p > "$out/$n-figee.png"
 adb shell "debuggerd -b \$(pidof $app)" > "$out/fils.txt"
