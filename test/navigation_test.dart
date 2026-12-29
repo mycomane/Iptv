@@ -605,6 +605,41 @@ void main() {
     expect(find.text('Nouvel épisode'), findsOneWidget);
   });
 
+  testWidgets('au doigt : marquer un épisode laisse la page en place', (
+    tester,
+  ) async {
+    androidTouch = true;
+    addTearDown(() => androidTouch = false);
+    tester.view
+      ..physicalSize = const Size(400, 860)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      IptvApp(
+        store: _MemoryStore(),
+        catalog: catalog,
+        library: library,
+        initialProfile: profile,
+        createClient: _FakeClient.new,
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final step in ['Séries', 'Drames', 'Titre 0']) {
+      await tester.tap(find.text(step).last);
+      await tester.pumpAndSettle();
+    }
+    await tester.drag(find.text('Commencer'), const Offset(0, -250));
+    await tester.pumpAndSettle();
+    final episode = find.text('1. Épisode 1-1');
+    final before = tester.getTopLeft(episode);
+    await tester.longPress(episode);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Marquer comme vu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Épisode marqué vu.'), findsOneWidget);
+    expect(tester.getTopLeft(episode), before);
+  });
+
   testWidgets('séries : catégorie, affiche, saison, épisode, retour', (
     tester,
   ) async {

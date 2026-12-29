@@ -96,6 +96,9 @@ class _SeriesScreenState extends State<SeriesScreen> {
   Future<void> _mark(Episode episode) async {
     final seen =
         _progress?[VodItem(widget.series, episode).key]?.finished ?? false;
+    // Au doigt, la sélection est restée sur « Continuer » : en se refermant, le
+    // menu la lui rendrait, et la page remonterait.
+    if (touchOnly) FocusManager.instance.primaryFocus?.unfocus();
     final action = await episodeMenu(
       context,
       title: '${plainName(widget.series.name)} · ${episode.label}',
