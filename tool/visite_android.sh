@@ -85,6 +85,7 @@ if [ "$photo" = fin ]; then
   sleep 12
   shot retour
   sound retour
+  adb logcat -d > "$out/journal.txt"
   # Changer la langue de l'appli sans la relancer, comme dans les réglages.
   adb shell cmd locale set-app-locales $app --locales fr-CA
   sleep 5

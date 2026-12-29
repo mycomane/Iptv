@@ -160,7 +160,8 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {});
     _floating.update(
-      paused: _player.paused,
+      // Flux fermé : le son est rendu aux autres applis.
+      paused: _player.paused || _player.session == null,
       position: _player.position,
       duration: _player.duration,
     );

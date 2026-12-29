@@ -164,7 +164,10 @@ class _PlayerScreenState extends State<PlayerScreen>
   void _onPlayer() {
     if (!mounted) return;
     setState(() {});
-    _floating.update(paused: _player.paused);
+    _floating.update(
+      // Flux fermé : le son est rendu aux autres applis.
+      paused: _player.paused || _player.session == null,
+    );
     if (_player.switches != _switches) {
       _switches = _player.switches;
       final quality = _quality(_player.current);
