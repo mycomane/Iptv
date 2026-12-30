@@ -74,6 +74,10 @@ jobs:
             sed -i 's/^    private fun isTouch(): Boolean {/&\n        if (Build.VERSION.SDK_INT > 0) return false/' \
               android/app/src/main/kotlin/com/mycomane/iptv/MainActivity.kt
             grep -q 'SDK_INT > 0) return false' android/app/src/main/kotlin/com/mycomane/iptv/MainActivity.kt
+            # Sans puce, le processeur décode, mais dans la couche de la télé.
+            real=third_party/media_kit_video/lib/src/video_controller/android_video_controller/real.dart
+            sed -i "s/if (await _channel.invokeMethod('Utils.IsEmulator') == true) {/if (direct) {/" $real
+            grep -q 'if (direct) {' $real
           fi
           export JAVA_HOME="$JAVA_HOME_21_X64"
           flutter build apk --debug --target-platform android-x64 \
