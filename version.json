@@ -1,9 +1,9 @@
 {
-  "version": "0.20.1",
-  "commit": "88d33facabf8b7a6b99df677114ce3763aae2e4f",
-  "sha256": "8eb31d6b8740a58e39b8cad786495307a38db1f3437ffec25336222b9d627c19",
+  "version": "0.21.0",
+  "commit": "1afb2ff230724cca7a8078eace99719a52adb297",
+  "sha256": "803cb17bcea42327f18dbd9562ac014ddef9bae1b805cfe60f462a069d8f07c4",
   "files": {
-    "arm64-v8a": "6eabc6856834f185d77a10428296fc7e1d3d6c36c5d05bb06dc6f2e8d5ce25bc"
+    "arm64-v8a": "98a7fef9d9a09be6ee11b2f1e525778e256b4199fc43ed2f7afe9be8602ddf28"
   },
-  "notes": "Nouvelle ouverture animée."
+  "notes": "Films et séries plus fluides : la télé prend le rythme du film."
 }
