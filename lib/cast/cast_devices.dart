@@ -69,6 +69,10 @@ class CastDevices extends ChangeNotifier {
         if (name == airPlay) return;
         airPlay = name;
         notifyListeners();
+      case ('time', [final double at, final double length]):
+        _playing
+          ?.._time = at
+          ..length = length;
       case ('state', final String state):
         _playing?.tell(CastState.values.byName(state));
     }
@@ -83,8 +87,25 @@ class _AirPlay extends CastTarget {
   bool get showsMusic => true;
 
   @override
-  Future<void> load(Uri uri, String title) =>
-      CastDevices._call<void>('load', '$uri');
+  Future<void> load(Uri uri, String title, {FilmStart? film}) {
+    _time = film?.from ?? 0;
+    length = 0;
+    return CastDevices._call<void>('load', {'url': '$uri', 'from': film?.from});
+  }
+
+  double _time = 0;
+
+  @override
+  double length = 0;
+
+  @override
+  double get position => _time;
+
+  @override
+  void seek(double seconds) {
+    _time = seconds;
+    CastDevices._call<void>('seek', seconds);
+  }
 
   @override
   void play() => CastDevices._call<void>('play');

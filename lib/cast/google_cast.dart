@@ -29,6 +29,16 @@ class GoogleCast extends CastTarget {
   String? _session;
   int? _media;
   ({Uri uri, String title})? _wanted;
+  FilmStart? _film;
+
+  /// Vidéo remplacée par une autre : sa fin ne compte plus.
+  int? _replaced;
+
+  @override
+  double length = 0;
+
+  /// L'image a déjà joué.
+  bool _played = false;
 
   /// Où en est la télé, en secondes. Elle ne le dit qu'à chaque changement.
   double _position = 0;
@@ -36,6 +46,9 @@ class GoogleCast extends CastTarget {
   int _reloads = 0;
   double _resumedAt = 0;
   static const _maxReloads = 5;
+
+  @override
+  double get position => _now;
 
   double get _now => _position + _since.elapsedMilliseconds / 1000;
 
@@ -48,17 +61,19 @@ class GoogleCast extends CastTarget {
   /// Faux si elle n'y arrive pas.
   bool _resume(String why) {
     final transport = _transport;
-    if (transport == null || _now < 1) return false;
+    if (transport == null || !_played || _now < 1) return false;
     if (_reloads >= _maxReloads && _now - _resumedAt <= 120) return false;
     // Une longue lecture sans accroc efface les essais d'avant.
     if (_now - _resumedAt > 120) _reloads = 0;
     _reloads++;
     _resumedAt = _now;
     // Certaines télés lisent la liste une fois et la croient finie.
-    _wanted = (
-      uri: _wanted!.uri.resolve(CastTarget.plainList),
-      title: _wanted!.title,
-    );
+    if (_film == null) {
+      _wanted = (
+        uri: _wanted!.uri.resolve(CastTarget.plainList),
+        title: _wanted!.title,
+      );
+    }
     detail = 'Chromecast $why · ${_now.round()} s';
     _position = _now + (why == 'ERROR' ? 2 : 0);
     _since
@@ -71,10 +86,24 @@ class GoogleCast extends CastTarget {
   }
 
   @override
-  Future<void> load(Uri uri, String title) async {
+  Future<void> load(Uri uri, String title, {FilmStart? film}) async {
     _wanted = (uri: uri, title: title);
-    _position = 0;
+    _film = film;
+    _played = false;
+    _position = film?.from ?? 0;
+    _since
+      ..stop()
+      ..reset();
+    _resumedAt = 0;
     _reloads = 0;
+    length = 0;
+    // Déjà sur la télé : l'épisode suivant y prend la place.
+    if (_transport case final transport?) {
+      _replaced = _media;
+      _media = null;
+      return _load(transport);
+    }
+    _replaced = null;
     final SecureSocket socket;
     try {
       socket = _socket = await SecureSocket.connect(
@@ -110,6 +139,19 @@ class GoogleCast extends CastTarget {
 
   @override
   void pause() => _control('PAUSE');
+
+  @override
+  void seek(double seconds) {
+    if ((_transport, _media) case (final transport?, final media?)) {
+      _position = seconds;
+      _since.reset();
+      _ask(transport, 'media', {
+        'type': 'SEEK',
+        'mediaSessionId': media,
+        'currentTime': seconds,
+      });
+    }
+  }
 
   @override
   Future<void> stop() async {
@@ -173,7 +215,11 @@ class GoogleCast extends CastTarget {
         final idle = status['playerState'] == 'IDLE';
         // La fin d'une vidéo déjà relancée : elle ne compte plus.
         if (idle && _reloads > 0 && id != _media) return;
+        if (idle && _replaced != null && id == _replaced) return;
         _media = id;
+        if ((status['media'] as Map?)?['duration'] case final num all) {
+          length = all.toDouble();
+        }
         if (!idle) {
           if (status['currentTime'] case final num at when at > 0) {
             _position = at.toDouble();
@@ -183,6 +229,7 @@ class GoogleCast extends CastTarget {
         }
         switch (status['playerState']) {
           case 'PLAYING':
+            _played = true;
             tell(CastState.playing);
           case 'PAUSED':
             tell(CastState.paused);
@@ -191,7 +238,13 @@ class GoogleCast extends CastTarget {
           case 'IDLE' when status['idleReason'] == 'ERROR':
             if (!_resume('ERROR')) tell(CastState.failed);
           case 'IDLE' when status['idleReason'] == 'FINISHED':
-            if (!_resume('FINISHED')) _end('FINISHED');
+            // Trop tôt : la télé a perdu le fil, comme pour un direct.
+            final early = length > 0 && _now < length - 30;
+            if (_film != null && !(early && _resume('FINISHED'))) {
+              tell(CastState.finished);
+            } else if (_film == null && !_resume('FINISHED')) {
+              _end('FINISHED');
+            }
           case 'IDLE' when status['idleReason'] != null:
             _end('${status['idleReason']}');
         }
@@ -214,10 +267,17 @@ class GoogleCast extends CastTarget {
     'currentTime': max(0.1, _position),
     'media': {
       'contentId': '${_wanted!.uri}',
-      'contentType': 'application/x-mpegurl',
-      'streamType': 'LIVE',
-      'hlsSegmentFormat': 'ts',
-      'hlsVideoSegmentFormat': 'mpeg2_ts',
+      'contentType': _film?.segmented ?? true
+          ? 'application/x-mpegurl'
+          : 'video/mp4',
+      'streamType': _film == null ? 'LIVE' : 'BUFFERED',
+      if (_film == null) ...{
+        'hlsSegmentFormat': 'ts',
+        'hlsVideoSegmentFormat': 'mpeg2_ts',
+      } else if (_film!.segmented) ...{
+        'hlsSegmentFormat': 'fmp4',
+        'hlsVideoSegmentFormat': 'fmp4',
+      },
       'metadata': {'metadataType': 0, 'title': _wanted!.title},
     },
   });

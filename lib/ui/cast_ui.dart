@@ -6,9 +6,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../cast/cast_control.dart';
 import '../cast/cast_devices.dart';
 import '../cast/cast_target.dart';
-import '../cast/caster.dart';
+import 'film_screen.dart' show clock;
 import 'player_button.dart';
 import 'touch.dart';
 
@@ -155,16 +156,27 @@ class _TvListState extends State<_TvList> {
 
 /// Remplace l'image pendant qu'elle est sur la télé.
 class CastView extends StatelessWidget {
-  const CastView({super.key, required this.caster, required this.title});
+  const CastView({
+    super.key,
+    required this.caster,
+    required this.title,
+    this.onNext,
+  });
 
-  final Caster caster;
+  final CastControl caster;
   final String title;
+
+  /// Épisode suivant.
+  final VoidCallback? onNext;
 
   @override
   Widget build(BuildContext context) {
     final texts = Theme.of(context).textTheme;
     final ready =
         caster.state == CastState.playing || caster.state == CastState.paused;
+    final film = caster.error == null && caster.duration > Duration.zero;
+    void skip(int seconds) =>
+        caster.seekTo(caster.position + Duration(seconds: seconds));
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
@@ -199,17 +211,45 @@ class CastView extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: texts.bodySmall,
                       ),
+                    if (film) _SeekBar(caster: caster),
                     if (caster.error == null)
-                      PlayerButton(
-                        icon: caster.state == CastState.paused
-                            ? Icons.play_arrow
-                            : Icons.pause,
-                        label: caster.state == CastState.paused
-                            ? tr('Reprendre', 'Resume')
-                            : 'Pause',
-                        main: true,
-                        named: false,
-                        onPressed: ready ? caster.togglePause : () {},
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 16,
+                        children: [
+                          if (film)
+                            PlayerButton(
+                              icon: Icons.replay_10,
+                              label: tr('Reculer', 'Back'),
+                              named: false,
+                              onPressed: () => skip(-10),
+                            ),
+                          PlayerButton(
+                            icon: caster.state == CastState.paused
+                                ? Icons.play_arrow
+                                : Icons.pause,
+                            label: caster.state == CastState.paused
+                                ? tr('Reprendre', 'Resume')
+                                : 'Pause',
+                            main: true,
+                            named: false,
+                            onPressed: ready ? caster.togglePause : () {},
+                          ),
+                          if (film)
+                            PlayerButton(
+                              icon: Icons.forward_30,
+                              label: tr('Avancer', 'Forward'),
+                              named: false,
+                              onPressed: () => skip(30),
+                            ),
+                          if (onNext case final next?)
+                            PlayerButton(
+                              icon: Icons.skip_next,
+                              label: tr('Épisode suivant', 'Next episode'),
+                              named: false,
+                              onPressed: next,
+                            ),
+                        ],
                       ),
                     FilledButton.tonal(
                       onPressed: () => unawaited(caster.stop()),
@@ -232,6 +272,49 @@ class CastView extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Où en est le film sur la télé.
+class _SeekBar extends StatefulWidget {
+  const _SeekBar({required this.caster});
+
+  final CastControl caster;
+
+  @override
+  State<_SeekBar> createState() => _SeekBarState();
+}
+
+class _SeekBarState extends State<_SeekBar> {
+  /// Sous le doigt : la télé ne saute qu'une fois le doigt levé.
+  double? _held;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = widget.caster.duration;
+    final at =
+        _held ??
+        (widget.caster.position.inMilliseconds / duration.inMilliseconds).clamp(
+          0.0,
+          1.0,
+        );
+    return Row(
+      spacing: 12,
+      children: [
+        Text(clock(duration * at)),
+        Expanded(
+          child: Slider(
+            value: at,
+            onChanged: (v) => setState(() => _held = v),
+            onChangeEnd: (v) {
+              widget.caster.seekTo(duration * v);
+              setState(() => _held = null);
+            },
+          ),
+        ),
+        Text(clock(duration)),
+      ],
     );
   }
 }

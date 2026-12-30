@@ -6,6 +6,9 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 
+import '../cast/cast_devices.dart';
+import '../cast/cast_target.dart';
+import '../cast/film_caster.dart';
 import '../playback/device_memory.dart';
 import '../playback/film_player.dart';
 import '../playback/floating_window.dart';
@@ -17,6 +20,7 @@ import '../vod/my_list.dart';
 import '../vod/vod_catalog.dart';
 import '../vod/watching.dart';
 import '../xtream/client.dart';
+import 'cast_ui.dart';
 import 'focus_tile.dart';
 import 'player_frame.dart';
 import 'title_actions.dart';
@@ -67,6 +71,13 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
     onClosed: _leave,
     onRedrawn: _player.redrawn,
   );
+  late final _caster = FilmCaster.onDevice(
+    onEvent: (message) => Journal.instance.add(_item.label, message),
+    onFinished: _onFinished,
+  );
+
+  /// La télé qui montre ce titre.
+  CastTarget? _tv;
   late VodItem _item = widget.item;
   SeriesDetails? _series;
   Timer? _saveTimer;
@@ -87,6 +98,7 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _player.addListener(_onPlayer);
     _floating.addListener(_onPlayer);
+    _caster.addListener(_onCast);
     _list = widget.myList
         .contains(widget.item.title)
         .listen((saved) => setState(() => _saved = saved));
@@ -103,6 +115,7 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
     unawaited(_list?.cancel());
     unawaited(_tracks?.cancel());
     _save();
+    _caster.dispose();
     _floating.dispose();
     _player.dispose();
     super.dispose();
@@ -114,7 +127,8 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _onBackground() async {
-    if (await _floating.holds() || !mounted) return;
+    // La télé continue; c'est l'iPhone qui lui sert la vidéo.
+    if (_tv != null || await _floating.holds() || !mounted) return;
     // Revenu entre-temps ?
     final state = WidgetsBinding.instance.lifecycleState;
     if (state != AppLifecycleState.resumed) _leave();
@@ -130,7 +144,7 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) unawaited(_onBackground());
-    if (_visible(state) && _player.session == null) {
+    if (_visible(state) && _player.session == null && _tv == null) {
       unawaited(_player.reopen());
     }
   }
@@ -138,6 +152,66 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
   Future<void> _loadSeries() async {
     final sheet = await widget.catalog.seriesSheet(widget.item.title.id);
     if (mounted) setState(() => _series = sheet);
+  }
+
+  Uri _uri(VodItem item) => switch (item.episode) {
+    final episode? => widget.client.episodeUri(episode),
+    null => widget.client.movieUri(item.title),
+  };
+
+  Future<void> _sendToTv() async {
+    final target = await chooseTv(context);
+    if (target == null || !mounted) return;
+    final player = _player.session?.player;
+    final sounds = player == null
+        ? <AudioTrack>[]
+        : _real(player.state.tracks.audio, (t) => t.id);
+    final audio = player == null
+        ? 0
+        : sounds.indexOf(player.state.track.audio).clamp(0, sounds.length);
+    // Pas encore d'image : on garde la reprise prévue.
+    final (from, length) = (_player.position, _player.duration);
+    _save();
+    setState(() => _tv = target);
+    _player.close();
+    await _floating.suspend();
+    if (mounted) await _cast(target, from, length, audio: audio);
+  }
+
+  Future<void> _cast(
+    CastTarget target,
+    Duration from,
+    Duration length, {
+    int audio = 0,
+  }) => _caster.start(
+    target,
+    _uri(_item),
+    plainName(_item.title.name),
+    from: from,
+    length: length,
+    audio: audio,
+  );
+
+  /// La télé s'arrête : l'image revient ici, au même endroit.
+  void _onCast() {
+    if (!mounted) return;
+    setState(() {});
+    if (_tv == null || _caster.active) return;
+    _tv = null;
+    unawaited(_floating.resume());
+    unawaited(_backHere(_caster.position, _caster.duration));
+  }
+
+  Future<void> _backHere(Duration at, Duration duration) async {
+    if (duration > Duration.zero) {
+      await widget.watching.save(_item, at, duration);
+    }
+    final maxBytes = ReservePolicy.maxBytes(await availableMemory());
+    if (!mounted || _tv != null) return;
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state == null || state == AppLifecycleState.resumed) {
+      await _player.open(_uri(_item), at, maxBytes);
+    }
   }
 
   Future<void> _open(VodItem item, {bool fromStart = false}) async {
@@ -149,11 +223,8 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
     if (startAt > Duration.zero) {
       _show(tr('Reprise à ${clock(startAt)}', 'Resuming at ${clock(startAt)}'));
     }
-    final uri = switch (item.episode) {
-      final episode? => widget.client.episodeUri(episode),
-      null => widget.client.movieUri(item.title),
-    };
-    await _player.open(uri, startAt, maxBytes);
+    if (_tv case final tv?) return _cast(tv, startAt, Duration.zero);
+    await _player.open(_uri(item), startAt, maxBytes);
   }
 
   void _onPlayer() {
@@ -188,6 +259,14 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
   }
 
   void _save() {
+    if (_tv != null) {
+      if (_caster.started) {
+        unawaited(
+          widget.watching.save(_item, _caster.position, _caster.duration),
+        );
+      }
+      return;
+    }
     // Avant que l'image parte, la position ne veut rien dire.
     if (!_player.started || _player.duration == Duration.zero) return;
     unawaited(widget.watching.save(_item, _player.position, _player.duration));
@@ -199,12 +278,14 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
   };
 
   void _onFinished() {
-    final duration = _player.duration;
+    final duration = _tv == null ? _player.duration : _caster.duration;
     unawaited(widget.watching.save(_item, duration, duration));
     if (_nextEpisode case final next?) {
       _playEpisode(next);
     } else {
       // Rien ne doit réenregistrer l'ancienne position en sortant.
+      _tv = null;
+      unawaited(_caster.stop());
       _player.close();
       Navigator.of(context).pop();
     }
@@ -307,6 +388,19 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    if (_tv != null) {
+      final next = _nextEpisode;
+      return CastView(
+        caster: _caster,
+        title: [plainName(_item.title.name), ?_item.episode?.label].join(' · '),
+        onNext: next == null
+            ? null
+            : () {
+                _save();
+                _playEpisode(next);
+              },
+      );
+    }
     final player = _player.session?.player;
     final next = _nextEpisode;
     return PlayerFrame(
@@ -341,6 +435,12 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
               : tr('Ajouter à Ma liste', 'Add to My List'),
           onPressed: () => unawaited(widget.myList.toggle(_item.title)),
         ),
+        if (CastDevices.supported)
+          (
+            icon: Icons.cast,
+            label: tr('Envoyer à la télé', 'Send to TV'),
+            onPressed: () => unawaited(_sendToTv()),
+          ),
         if (player != null) ...[
           if (_real(player.state.tracks.audio, (t) => t.id).length > 1)
             (

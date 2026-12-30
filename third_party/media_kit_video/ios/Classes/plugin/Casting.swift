@@ -19,6 +19,11 @@ final class Casting: NSObject {
   private var observations = [NSKeyValueObservation]()
   private var onTv: Timer?
 
+  /// Un film a une fin et une position; une chaîne, non.
+  private var film = false
+  private var ends: NSObjectProtocol?
+  private var clock: Any?
+
   /// Le silence partage la sortie de la télé : on le retient pendant un
   /// nouvel essai, pour que la télé ne reçoive que la vidéo.
   private var hush = false
@@ -62,14 +67,24 @@ final class Casting: NSObject {
       stayAwake(casting)
       result(nil)
     case "load":
-      guard let text = call.arguments as? String, let url = URL(string: text)
+      guard let wanted = call.arguments as? [String: Any],
+        let text = wanted["url"] as? String, let url = URL(string: text)
       else { return result(nil) }
-      load(url)
+      let from = wanted["from"] as? Double
+      film = from != nil
+      load(url, from: from.map { CMTime(seconds: $0, preferredTimescale: 600) })
       result(nil)
     case "play":
       wanted = true
       player?.play()
       resume()
+      result(nil)
+    case "seek":
+      if let seconds = call.arguments as? Double {
+        player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 600)) {
+          [weak self] _ in DispatchQueue.main.async { self?.tellNow() }
+        }
+      }
       result(nil)
     case "pause":
       wanted = false
@@ -256,6 +271,21 @@ final class Casting: NSObject {
       },
     ]
     if let start = start, start.isNumeric { player.seek(to: start) }
+    if film {
+      ends = NotificationCenter.default.addObserver(
+        forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main
+      ) { [weak self] _ in self?.tell("finished") }
+      clock = player.addPeriodicTimeObserver(
+        forInterval: CMTime(seconds: 1, preferredTimescale: 600), queue: .main
+      ) { [weak self] time in
+        guard let self = self, let player = self.player,
+          player.timeControlStatus == .playing
+        else { return }
+        let length = player.currentItem?.duration.seconds ?? 0
+        self.channel?.invokeMethod(
+          "time", arguments: [time.seconds, length.isFinite ? length : 0])
+      }
+    }
     player.play()
     #if !targetEnvironment(simulator)
       // La télé prend parfois le son seul : on recommence une fois. Une
@@ -280,6 +310,10 @@ final class Casting: NSObject {
     onTv = nil
     hush = false
     observations = []
+    if let ends = ends { NotificationCenter.default.removeObserver(ends) }
+    ends = nil
+    if let clock = clock { player?.removeTimeObserver(clock) }
+    clock = nil
     player?.pause()
     player?.replaceCurrentItem(with: nil)
     player = nil

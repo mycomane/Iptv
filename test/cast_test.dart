@@ -11,7 +11,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:iptv/cast/cast_server.dart';
 import 'package:iptv/cast/cast_target.dart';
 import 'package:iptv/cast/caster.dart';
+import 'package:iptv/cast/film_caster.dart';
+import 'package:iptv/cast/film_feed.dart';
 import 'package:iptv/cast/google_cast.dart';
+import 'package:iptv/playback/file_relay.dart';
 import 'package:iptv/cast/ts_segmenter.dart';
 
 import '../tool/fake_xtream_server.dart';
@@ -264,6 +267,123 @@ void main() {
     await tv.close();
   });
 
+  for (final (name, codecs) in [
+    ('H.264 et AAC', '-c:v libx264 -preset ultrafast -bf 2 -c:a aac'),
+    (
+      'HEVC et AC-3',
+      '-c:v libx265 -preset ultrafast -x265-params log-level=0 -c:a ac3',
+    ),
+    ('E-AC-3', '-c:v libx264 -preset ultrafast -c:a eac3'),
+  ]) {
+    test('un film $name arrive entier, avec une seule connexion', () async {
+      final film = await _mkv(codecs);
+      final server = await FakeXtreamServer.start()
+        ..file = film.readAsBytesSync();
+      final relay = await FileRelay.start(_film(server));
+      final feed = await FilmFeed.start(relay.uri, '127.0.0.1');
+      expect(feed.duration, closeTo(40, 0.1));
+      final all = await _run('ffmpeg', '-v warning -i ${feed.uri} -f null -');
+      expect(all.stderr, isEmpty);
+      Future<List<double>> times(String input, String type) async => [
+        for (final line in (await _run(
+          'ffprobe',
+          '-v error -select_streams $type:0 '
+              '-show_entries packet=pts_time -of csv=p=0 $input',
+        )).stdout.toString().split('\n'))
+          ?double.tryParse(line.split(',').first),
+      ]..sort();
+      for (final type in ['v', 'a']) {
+        final got = await times('${feed.uri}', type);
+        final wanted = await times(film.path, type);
+        expect(got.length, wanted.length);
+        for (var i = 1; i < got.length; i++) {
+          final (a, b) = (got[i] - got[0], wanted[i] - wanted[0]);
+          expect(a, closeTo(b, 0.002));
+        }
+      }
+      expect(server.peakLive, 1);
+      expect(feed.opened, lessThan(8));
+      await feed.close();
+      await relay.close();
+      await server.stop();
+      film.deleteSync();
+    }, skip: !hasFfmpeg);
+  }
+
+  test('un film sur la télé : reprise, saut, fausse fin, suite', () async {
+    final film = await _mkv('-c:v libx264 -preset ultrafast -c:a aac');
+    final server = await FakeXtreamServer.start()
+      ..file = film.readAsBytesSync();
+    final tv = await _FakeChromecast.start();
+    var finished = 0;
+    final caster = FilmCaster(
+      host: () async => '127.0.0.1',
+      onFinished: () => finished++,
+    );
+    final target = GoogleCast('127.0.0.1', port: tv.port, name: 'Salon');
+    Future<void> start(double from) => caster.start(
+      target,
+      _film(server),
+      'Film',
+      from: Duration(milliseconds: (from * 1000).round()),
+      length: Duration.zero,
+    );
+    await start(12);
+    await tv.until(() => caster.state == CastState.playing);
+    expect(tv.from, 12);
+    expect(tv.loaded!['streamType'], 'BUFFERED');
+    expect(tv.loaded!['hlsVideoSegmentFormat'], 'fmp4');
+    expect('${tv.loaded}', isNot(contains('secret')));
+    expect(caster.duration.inSeconds, 40);
+
+    caster.seekTo(const Duration(seconds: 25));
+    await tv.until(() => tv.log.last == 'SEEK');
+    expect(tv.from, 25);
+    await tv.until(() => caster.state == CastState.playing);
+    expect(caster.position.inSeconds, greaterThanOrEqualTo(25));
+
+    tv.finish(39.5);
+    await tv.until(() => finished == 1);
+    expect(caster.position, caster.duration);
+
+    // L'épisode suivant prend la place, sans rendre la télé.
+    await start(0);
+    await tv.until(() => caster.started);
+    expect(tv.log.where((t) => t == 'LAUNCH').length, 1);
+    expect(tv.log, isNot(contains('STOP')));
+    expect(caster.active, isTrue);
+
+    await caster.stop();
+    await tv.until(() => tv.log.last == 'STOP');
+    expect(server.peakLive, 1);
+    await tv.until(() => server.openLive == 0);
+    caster.dispose();
+    await tv.close();
+    await server.stop();
+    film.deleteSync();
+  }, skip: !hasFfmpeg);
+
+  test('un son que la télé ne lit pas est dit clairement', () async {
+    final film = await _mkv('-c:v libx264 -preset ultrafast -c:a flac');
+    final server = await FakeXtreamServer.start()
+      ..file = film.readAsBytesSync();
+    final tv = await _FakeChromecast.start();
+    final caster = FilmCaster(host: () async => '127.0.0.1');
+    await caster.start(
+      GoogleCast('127.0.0.1', port: tv.port, name: 'Salon'),
+      _film(server),
+      'Film',
+      from: Duration.zero,
+      length: Duration.zero,
+    );
+    expect(caster.error, contains('A_FLAC'));
+    expect(tv.log, isEmpty);
+    caster.dispose();
+    await tv.close();
+    await server.stop();
+    film.deleteSync();
+  }, skip: !hasFfmpeg);
+
   test('Chromecast : vidéo refusée, télé débranchée, télé absente', () async {
     final tv = await _FakeChromecast.start()
       ..refuses = true;
@@ -362,6 +482,27 @@ void main() {
   );
 }
 
+Uri _film(FakeXtreamServer server) => Uri.parse(
+  'http://127.0.0.1:${server.port}/movie/'
+  '${FakeXtreamServer.username}/${FakeXtreamServer.password}/1.mkv',
+);
+
+Future<ProcessResult> _run(String program, String args) =>
+    Process.run(program, args.split(' '));
+
+Future<File> _mkv(String codecs) async {
+  final file = File(
+    '${Directory.systemTemp.createTempSync('film').path}/f.mkv',
+  );
+  final made = await _run(
+    'ffmpeg',
+    '-v error -y -f lavfi -i testsrc=size=320x180:rate=24000/1001 '
+        '-f lavfi -i sine=440:r=48000 -t 40 -g 48 $codecs ${file.path}',
+  );
+  expect(made.exitCode, 0, reason: '${made.stderr}');
+  return file;
+}
+
 class _FakeChromecast {
   _FakeChromecast._(this._server, this._dir);
 
@@ -372,6 +513,7 @@ class _FakeChromecast {
   Map<String, dynamic>? loaded;
   bool refuses = false;
   num? from;
+  int media = 6;
   late void Function(num at) finish;
 
   int get port => _server.port;
@@ -424,14 +566,14 @@ class _FakeChromecast {
     void status(String state) => send('media', {
       'type': 'MEDIA_STATUS',
       'status': [
-        {'mediaSessionId': 7, 'playerState': state},
+        {'mediaSessionId': media, 'playerState': state},
       ],
     });
     finish = (at) {
       void send2(Map<String, Object?> status) => send('media', {
         'type': 'MEDIA_STATUS',
         'status': [
-          {'mediaSessionId': 7, ...status},
+          {'mediaSessionId': media, ...status},
         ],
       });
       send2({'playerState': 'PLAYING', 'currentTime': at});
@@ -462,11 +604,26 @@ class _FakeChromecast {
           case 'LOAD':
             loaded = m['media'] as Map<String, dynamic>;
             from = m['currentTime'] as num;
+            if (media++ > 6) {
+              send('media', {
+                'type': 'MEDIA_STATUS',
+                'status': [
+                  {
+                    'mediaSessionId': media - 1,
+                    'playerState': 'IDLE',
+                    'idleReason': 'INTERRUPTED',
+                  },
+                ],
+              });
+            }
             status('BUFFERING');
             status('PLAYING');
           case 'PAUSE':
-            expect(m['mediaSessionId'], 7);
+            expect(m['mediaSessionId'], media);
             status('PAUSED');
+          case 'SEEK':
+            from = m['currentTime'] as num;
+            status('PLAYING');
           case 'PLAY':
             status('PLAYING');
         }

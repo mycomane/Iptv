@@ -3,10 +3,9 @@ import '../lang.dart';
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
-
 import '../playback/live_relay.dart';
 import '../playback/relay.dart';
+import 'cast_control.dart';
 import 'cast_devices.dart';
 import 'cast_server.dart';
 import 'cast_target.dart';
@@ -17,8 +16,8 @@ import 'ts_segmenter.dart';
 typedef CastSource = ({Uri uri, String label});
 
 /// Envoie une chaîne à une télé : reçoit le flux, le découpe et le sert.
-class Caster extends ChangeNotifier {
-  Caster({this.host = _wifiAddress, this.awake, this.onEvent});
+class Caster extends CastControl {
+  Caster({this.host = wifiAddress, this.awake, this.onEvent});
 
   /// Adresse de l'appareil vue par la télé.
   final Future<String?> Function() host;
@@ -32,12 +31,15 @@ class Caster extends ChangeNotifier {
   static const _patience = Duration(seconds: 75);
 
   CastTarget? target;
+  @override
   CastState state = CastState.waiting;
 
   /// Pourquoi ça n'a pas marché.
+  @override
   String? error;
 
   /// Ce qui est envoyé, et comment la télé le prend.
+  @override
   String get diagnosis => [
     if (format.isNotEmpty) format,
     _progress,
@@ -83,8 +85,10 @@ class Caster extends ChangeNotifier {
   /// La télé a reçu l'adresse.
   bool _loaded = false;
 
+  @override
   bool get active => target != null;
 
+  @override
   String get message {
     final name = target?.name ?? tr('la télé', 'the TV');
     if (error case final error?) return error;
@@ -267,6 +271,7 @@ class Caster extends ChangeNotifier {
           );
   }
 
+  @override
   void togglePause() {
     if (state == CastState.paused) {
       target?.play();
@@ -285,6 +290,7 @@ class Caster extends ChangeNotifier {
     notifyListeners();
   }
 
+  @override
   Future<void> stop() async {
     _run++;
     await _close();
@@ -310,7 +316,7 @@ class Caster extends ChangeNotifier {
     await relay?.close();
   }
 
-  static Future<String?> _wifiAddress() async {
+  static Future<String?> wifiAddress() async {
     final all = await NetworkInterface.list(type: InternetAddressType.IPv4);
     // `en0` est le Wi-Fi de l'iPhone.
     final wifi = all.where((i) => i.name == 'en0').firstOrNull;

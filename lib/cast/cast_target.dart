@@ -9,7 +9,14 @@ enum CastState {
 
   /// Arrêté depuis la télé, ou télé perdue.
   ended,
+
+  /// Le film est rendu à la fin.
+  finished,
 }
+
+/// Un film commence à [from], en secondes. [segmented] : une liste de morceaux,
+/// sinon un seul fichier.
+typedef FilmStart = ({double from, bool segmented});
 
 /// Une télé à qui on donne l'adresse d'une vidéo.
 abstract class CastTarget {
@@ -31,7 +38,15 @@ abstract class CastTarget {
   /// Pour les sous-classes.
   void tell(CastState state) => onState?.call(state);
 
-  Future<void> load(Uri uri, String title);
+  /// Sans [film], c'est une chaîne en direct.
+  Future<void> load(Uri uri, String title, {FilmStart? film});
+
+  /// Où en est la télé, en secondes.
+  double get position => 0;
+
+  /// Durée du film selon la télé; zéro tant qu'elle ne le sait pas.
+  double get length => 0;
+  void seek(double seconds) {}
   void play();
   void pause();
   Future<void> stop();

@@ -1,0 +1,417 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'fmp4.dart';
+import 'mkv.dart';
+
+/// Offre un film en HLS sur le Wi-Fi de la maison, pour une télé.
+///
+/// Un MKV est remballé en morceaux MP4 au fur et à mesure; un MP4 passe tel
+/// quel. Il lit [source], le relais local : le fournisseur ne voit que lui, avec
+/// une seule connexion, et la télé ne reçoit jamais l'adresse de l'abonnement.
+class FilmFeed {
+  FilmFeed._(this._server, this._host, this._file);
+
+  /// Un morceau commence sur une image complète et dure au moins ceci.
+  static const _seconds = 6.0;
+
+  /// Préparé d'avance : couvre les coupures du fournisseur.
+  static const _maxAhead = 96 * 1024 * 1024;
+
+  final HttpServer _server;
+  final String _host;
+  final RemoteFile _file;
+  final String _token = List.generate(
+    16,
+    (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
+
+  MkvFile? _mkv;
+  final _tracks = <Mp4Track>[];
+  late final Uint8List _header;
+
+  /// Premier son de la piste, en secondes.
+  double _soundStart = 0;
+
+  /// Où commence chaque morceau.
+  final _starts = <MkvCue>[];
+
+  /// Morceaux prêts, et ceux qu'une télé attend.
+  final _ready = <int, Uint8List>{};
+  final _waiting = <int, List<Completer<Uint8List?>>>{};
+
+  /// Prochain morceau que la télé voudra.
+  int _wanted = 0;
+  int taken = 0;
+  bool _closed = false;
+  Completer<void>? _wake;
+
+  /// Connexions ouvertes chez le relais.
+  int get opened => _file.opened;
+
+  double get duration => _mkv?.duration ?? 0;
+  int get count => _starts.length;
+
+  /// Durée prête d'avance ici.
+  double get reserve {
+    var seconds = 0.0;
+    for (var i = _wanted; _ready.containsKey(i); i++) {
+      seconds += _length(i);
+    }
+    return seconds;
+  }
+
+  double _length(int i) =>
+      (i + 1 < _starts.length
+          ? _starts[i + 1].time
+          : max(duration, _starts[i].time + 1)) -
+      _starts[i].time;
+
+  bool get _direct => _mkv == null;
+
+  /// « film.mp4 » tel quel, sinon la liste des morceaux.
+  Uri get uri => Uri.parse(
+    'http://$_host:${_server.port}/$_token/${_direct ? 'film.mp4' : 'film.m3u8'}',
+  );
+  bool get segmented => !_direct;
+
+  /// [audio] est le rang de la piste de son voulue. Lance [MkvException] si le
+  /// film ne peut pas passer.
+  static Future<FilmFeed> start(
+    Uri source,
+    String host, {
+    int audio = 0,
+  }) async {
+    final server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
+    final file = RemoteFile(source);
+    final feed = FilmFeed._(server, host, file);
+    try {
+      final head = await file.read(0, 12);
+      final mp4 =
+          head.length == 12 && String.fromCharCodes(head, 4, 8) == 'ftyp';
+      if (!mp4) await feed._prepare(audio);
+    } on Object {
+      await feed.close();
+      rethrow;
+    }
+    server.listen((r) => unawaited(feed._serve(r).catchError((Object _) {})));
+    if (feed.segmented) unawaited(feed._produce().catchError((Object _) {}));
+    return feed;
+  }
+
+  Future<void> close() async {
+    _closed = true;
+    _continue();
+    for (final all in _waiting.values) {
+      for (final w in all) {
+        w.complete(null);
+      }
+    }
+    _waiting.clear();
+    _ready.clear();
+    _file.close();
+    await _server.close(force: true);
+  }
+
+  Future<void> _prepare(int audio) async {
+    final mkv = _mkv = await MkvFile.open(_file);
+    final picture = mkv.tracks.where((t) => t.video).firstOrNull;
+    final video = picture == null ? null : Mp4Track.video(picture);
+    if (video == null) {
+      throw MkvException('image ${picture?.codec ?? 'absente'}');
+    }
+    _tracks.add(video);
+    final sounds = mkv.tracks.where((t) => t.audio).toList();
+    if (sounds.isNotEmpty) {
+      final chosen = sounds[audio < sounds.length ? audio : 0];
+      // Beaucoup de films ont la même langue dans un format plus simple.
+      final sound = [
+        chosen,
+        ...sounds.where((t) => t.language == chosen.language),
+        ...sounds,
+      ].where(Mp4Track.plays).firstOrNull;
+      if (sound == null) throw MkvException('son ${chosen.codec}');
+      await for (final block in mkv.blocks()) {
+        if (block.track != sound.number) continue;
+        final track = Mp4Track.audio(sound, block.frames.first);
+        if (track == null) throw MkvException('son ${sound.codec}');
+        _soundStart = block.time;
+        _tracks.add(track);
+        break;
+      }
+    }
+    _header = Mp4Track.header(_tracks);
+    for (final cue in mkv.cues) {
+      if (_starts.isEmpty || cue.time - _starts.last.time >= _seconds) {
+        _starts.add(cue);
+      }
+    }
+    if (mkv.duration <= _starts.last.time) mkv.duration = _starts.last.time + 1;
+  }
+
+  int get _readyBytes => _ready.values.fold(0, (sum, b) => sum + b.length);
+
+  /// Prépare les morceaux dans l'ordre à partir de celui que la télé veut.
+  Future<void> _produce() async {
+    StreamIterator<MkvBlock>? blocks;
+    MkvBlock? held;
+    var at = -1;
+    while (!_closed) {
+      var next = _wanted;
+      while (_ready.containsKey(next)) {
+        next++;
+      }
+      if (next >= count || next > _wanted && _readyBytes >= _maxAhead) {
+        final wake = _wake = Completer<void>();
+        await wake.future;
+        continue;
+      }
+      try {
+        if (blocks == null || at != next) {
+          unawaited(blocks?.cancel());
+          blocks = StreamIterator(_mkv!.blocks(_starts[next].offset));
+          held = null;
+        }
+        final (bytes, rest) = await _segment(next, blocks, held);
+        if (_closed) return;
+        held = rest;
+        at = next + 1;
+        _ready[next] = bytes;
+        for (final w in _waiting.remove(next) ?? const []) {
+          w.complete(bytes);
+        }
+      } on Object {
+        // Le relais reprend de lui-même; ici, on redemande.
+        blocks = null;
+        await Future<void>.delayed(const Duration(seconds: 1));
+      }
+    }
+  }
+
+  /// Le morceau [i], et l'image qui commence le suivant.
+  Future<(Uint8List, MkvBlock?)> _segment(
+    int i,
+    StreamIterator<MkvBlock> blocks,
+    MkvBlock? first,
+  ) async {
+    const early = 0.0005;
+    final from = _starts[i].time - early;
+    final until = i + 1 < count ? _starts[i + 1].time - early : double.infinity;
+    final video = _tracks.first;
+    final sound = _tracks.elementAtOrNull(1);
+    final pictures = <(double, bool, Uint8List)>[];
+    final sounds = <Uint8List>[];
+    double? soundTime;
+    MkvBlock? rest;
+    // Le son est rangé comme dans le fichier : rien n'est perdu ni répété.
+    var started = first != null || i == 0;
+    if (first != null) pictures.add((first.time, true, first.frames.first));
+    while (await blocks.moveNext()) {
+      final block = blocks.current;
+      if (block.track == video.source.number) {
+        if (block.key && block.time >= until) {
+          rest = block;
+          break;
+        }
+        if (!started && block.key && block.time >= from) started = true;
+        if (started) pictures.add((block.time, block.key, block.frames.first));
+      } else if (started && block.track == sound?.source.number) {
+        soundTime ??= block.time;
+        sounds.addAll(block.frames);
+      }
+    }
+    if (pictures.isEmpty) throw const MkvException('morceau vide');
+    final end = rest?.time ?? max(duration, pictures.last.$1 + 0.04);
+    return (
+      Mp4Track.fragment(i, [
+        _pictures(video, pictures, end),
+        if (sound != null && soundTime != null)
+          _sounds(sound, sounds, soundTime),
+      ]),
+      rest,
+    );
+  }
+
+  /// Un MKV dit quand montrer chaque image, pas quand la décoder : les mêmes
+  /// temps remis en ordre conviennent.
+  (Mp4Track, int, List<Sample>) _pictures(
+    Mp4Track track,
+    List<(double, bool, Uint8List)> pictures,
+    double end,
+  ) {
+    int ticks(double time) => (time * track.timescale).round();
+    final shown = [for (final p in pictures) ticks(p.$1)];
+    final decoded = [...shown]..sort();
+    final last = max(decoded.last + 1, ticks(end));
+    return (
+      track,
+      decoded.first,
+      [
+        for (final (i, p) in pictures.indexed)
+          (
+            data: p.$3,
+            duration:
+                (i + 1 < decoded.length ? decoded[i + 1] : last) - decoded[i],
+            shift: shown[i] - decoded[i],
+            key: p.$2,
+          ),
+      ],
+    );
+  }
+
+  /// Un MKV arrondit à la milliseconde : on recale chaque son bout à bout, sinon
+  /// la télé en laisse tomber.
+  (Mp4Track, int, List<Sample>) _sounds(
+    Mp4Track track,
+    List<Uint8List> sounds,
+    double time,
+  ) {
+    final length = track.frameLength;
+    final index = ((time - _soundStart) * track.timescale / length).round();
+    final start = (_soundStart * track.timescale).round() + index * length;
+    return (
+      track,
+      max(0, start),
+      [
+        for (final s in sounds)
+          (data: s, duration: length, shift: 0, key: true),
+      ],
+    );
+  }
+
+  Future<Uint8List?> _take(int i) async {
+    taken = i + 1;
+    // Une télé demande parfois deux morceaux de suite. Plus loin que ça, elle a
+    // sauté : ce qu'elle attendait avant ne sert plus.
+    for (final n in _waiting.keys.where((n) => (n - i).abs() > 2).toList()) {
+      for (final w in _waiting.remove(n)!) {
+        w.complete(null);
+      }
+    }
+    _wanted = [i, ..._waiting.keys].reduce(min);
+    _ready.removeWhere((n, _) => n < _wanted - 1 || n > _wanted + 40);
+    if (_ready[i] case final bytes?) {
+      _continue();
+      return bytes;
+    }
+    final waiter = Completer<Uint8List?>();
+    (_waiting[i] ??= []).add(waiter);
+    _continue();
+    return waiter.future;
+  }
+
+  void _continue() {
+    _wake?.complete();
+    _wake = null;
+  }
+
+  String get _master {
+    final video = _tracks.first.source;
+    return [
+      '#EXTM3U',
+      '#EXT-X-VERSION:7',
+      '#EXT-X-INDEPENDENT-SEGMENTS',
+      '#EXT-X-STREAM-INF:BANDWIDTH=20000000,'
+          'RESOLUTION=${video.width}x${video.height},'
+          'CODECS="${_tracks.map((t) => t.codec).join(',')}"',
+      'morceaux.m3u8',
+      '',
+    ].join('\n');
+  }
+
+  String get _list => [
+    '#EXTM3U',
+    '#EXT-X-VERSION:7',
+    '#EXT-X-TARGETDURATION:'
+        '${[for (var i = 0; i < count; i++) _length(i)].reduce(max).ceil()}',
+    '#EXT-X-PLAYLIST-TYPE:VOD',
+    '#EXT-X-MEDIA-SEQUENCE:0',
+    '#EXT-X-MAP:URI="debut.mp4"',
+    for (var i = 0; i < count; i++) ...[
+      '#EXTINF:${_length(i).toStringAsFixed(3)},',
+      '$i.m4s',
+    ],
+    '#EXT-X-ENDLIST',
+    '',
+  ].join('\n');
+
+  Future<void> _serve(HttpRequest request) async {
+    final response = request.response;
+    // Le Chromecast lit la vidéo depuis une page web : sans ces en-têtes, il
+    // refuse.
+    response.headers
+      ..set('Access-Control-Allow-Origin', '*')
+      ..set('Access-Control-Allow-Headers', '*')
+      ..set('Access-Control-Expose-Headers', '*')
+      ..set('Cache-Control', 'no-cache');
+    if (request.method == 'OPTIONS') return response.close();
+    final path = request.uri.pathSegments;
+    if (_closed || path.length != 2 || path.first != _token) {
+      return _missing(response);
+    }
+    const playlist = 'application/vnd.apple.mpegurl';
+    if (_direct) {
+      if (path.last != 'film.mp4') return _missing(response);
+      return _pass(request);
+    }
+    switch (path.last) {
+      case 'film.m3u8':
+        return _send(request, playlist, Uint8List.fromList(_master.codeUnits));
+      case 'morceaux.m3u8':
+        return _send(request, playlist, Uint8List.fromList(_list.codeUnits));
+      case 'debut.mp4':
+        return _send(request, 'video/mp4', _header);
+    }
+    final number = int.tryParse(path.last.split('.').first) ?? -1;
+    if (number < 0 || number >= count) return _missing(response);
+    final bytes = await _take(number);
+    if (bytes == null) return _missing(response);
+    await _send(request, 'video/mp4', bytes);
+    // La suite se prépare pendant que la télé joue celui-ci.
+    if (_wanted == number) _wanted = number + 1;
+    _continue();
+  }
+
+  /// Un MP4 : le relais local sait déjà sauter où il faut.
+  Future<void> _pass(HttpRequest request) async {
+    final range = request.headers.value(HttpHeaders.rangeHeader);
+    final client = HttpClient();
+    try {
+      final up = await client.getUrl(_file.uri);
+      up.headers.set(HttpHeaders.rangeHeader, range ?? 'bytes=0-');
+      final answer = await up.close();
+      final response = request.response
+        ..statusCode = range == null && answer.statusCode == 206
+            ? HttpStatus.ok
+            : answer.statusCode
+        ..contentLength = answer.contentLength;
+      response.headers
+        ..set('Content-Type', 'video/mp4')
+        ..set('Accept-Ranges', 'bytes');
+      final span = answer.headers.value(HttpHeaders.contentRangeHeader);
+      if (range != null && span != null) {
+        response.headers.set(HttpHeaders.contentRangeHeader, span);
+      }
+      if (request.method != 'HEAD') await response.addStream(answer);
+      await response.close();
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  static Future<void> _missing(HttpResponse response) {
+    response.statusCode = HttpStatus.notFound;
+    return response.close();
+  }
+
+  static Future<void> _send(HttpRequest request, String type, Uint8List bytes) {
+    final response = request.response;
+    response.headers
+      ..set('Content-Type', type)
+      ..contentLength = bytes.length;
+    if (request.method != 'HEAD') response.add(bytes);
+    return response.close();
+  }
+}
