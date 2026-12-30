@@ -105,6 +105,9 @@ class MkvTrack {
   /// Début de chaque image retiré du fichier pour gagner de la place.
   Uint8List prefix = Uint8List(0);
 
+  /// Chaque image est compressée comme un fichier zip.
+  bool zipped = false;
+
   /// Compressée d'une façon qu'on ne sait pas défaire.
   bool packed = false;
 
@@ -261,7 +264,8 @@ class MkvFile {
           if (c.id == 0x4254) algorithm = _uint(c.data);
           if (c.id == 0x4255) track.prefix = c.data;
         }
-        known = algorithm == 3;
+        track.zipped = algorithm == 0;
+        known = algorithm == 3 || track.zipped;
       }
       if (!known) track.packed = true;
     }
@@ -340,7 +344,9 @@ class MkvFile {
       track: number,
       time: (clusterTime + offset) * _scale,
       key: key ?? flags & 0x80 != 0,
-      frames: track.prefix.isEmpty
+      frames: track.zipped
+          ? [for (final f in frames) Uint8List.fromList(zlib.decode(f))]
+          : track.prefix.isEmpty
           ? frames
           : [
               for (final f in frames)
