@@ -275,13 +275,19 @@ class _Plays extends CustomPainter {
     canvas
       ..save()
       ..translate(at.dx, at.dy)
-      ..scale(scale)
-      ..drawPath(
-        _shape.shift(const Offset(0, 22)),
+      ..scale(scale);
+    // Une ombre douce sans vrai flou : le flou coûte cher aux petites puces.
+    for (final width in const [64.0, 44.0, 26.0, 10.0]) {
+      canvas.drawPath(
+        _shape.shift(const Offset(0, 10)),
         Paint()
-          ..color = const Color(0x8005020F)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 26),
-      )
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = width
+          ..color = const Color(0x2605020F),
+      );
+    }
+    canvas
       ..drawPath(
         _shape,
         Paint()
