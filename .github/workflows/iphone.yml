@@ -87,6 +87,11 @@ jobs:
           sleep 30 # Un simulateur qui vient de démarrer est très lent.
           xcrun simctl install "$id" build/ios/iphonesimulator/Runner.app
           xcrun simctl launch --console-pty "$id" com.mycomane.iptv > appli.log 2>&1 &
+          # Un Mac chargé met parfois plus de vingt secondes à l'ouvrir.
+          for i in $(seq 240); do
+            pgrep -f Runner.app/Runner > /dev/null && break
+            sleep 0.5
+          done
           # L'écran d'ouverture passe vite : des photos en rafale.
           for i in $(seq -w 12); do
             xcrun simctl io "$id" screenshot "ecrans/ouverture-$i.png" > /dev/null 2>&1
@@ -94,7 +99,12 @@ jobs:
           n=10
           for i in $(seq 1200); do
             sleep 0.5
-            pgrep -f Runner.app/Runner > /dev/null || { sleep 20; break; }
+            pgrep -f Runner.app/Runner > /dev/null || {
+              xcrun simctl spawn "$id" log show --last 2m --style compact \
+                --predicate 'process == "Runner"' > ecrans/plantage.txt 2>&1 || true
+              sleep 40 # Le rapport de plantage arrive en retard.
+              break
+            }
             [ -f /tmp/iphone_demo ] || continue
             photo=$(cat /tmp/iphone_demo)
             [ "$photo" = fin ] && exit 0
