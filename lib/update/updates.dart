@@ -72,6 +72,7 @@ class Updates extends ChangeNotifier {
     final last = _checkedAt;
     if (!_supported || last != null && _now.difference(last) < _every) return;
     _checkedAt = _now;
+    await _clean();
     try {
       final response = await _http
           .get(_raw('tv', 'version.json'))
@@ -85,10 +86,6 @@ class Updates extends ChangeNotifier {
       if (isNewer(release.version, appVersion)) {
         available = release;
         notifyListeners();
-      } else {
-        // Le fichier de la version installée ne sert plus.
-        final file = await _file();
-        if (file.existsSync()) await file.delete();
       }
     } on Exception {
       // Rien d'urgent : on réessaiera.
@@ -103,6 +100,7 @@ class Updates extends ChangeNotifier {
       json['sha256'],
     );
     if (version is! String ||
+        !RegExp(r'^[\d.]+$').hasMatch(version) ||
         commit is! String ||
         !RegExp(r'^[0-9a-f]{40}$').hasMatch(commit) ||
         sha is! String) {
@@ -138,7 +136,8 @@ class Updates extends ChangeNotifier {
     IOSink? sink;
     late final File file;
     try {
-      file = await _file();
+      file = await _file(release.version);
+      await _clean(keep: file.path);
       if (await _intact(file, release)) {
         yield 1;
         return;
@@ -181,16 +180,39 @@ class Updates extends ChangeNotifier {
   }
 
   /// Ouvre l'installateur d'Android, qui demande confirmation.
-  Future<void> install() async {
+  Future<void> install(Release release) async {
     try {
-      await _channel.invokeMethod<void>('install', (await _file()).path);
+      await _channel.invokeMethod<void>(
+        'install',
+        (await _file(release.version)).path,
+      );
     } on PlatformException {
       throw const UpdateException('L’installateur ne s’ouvre pas.');
     }
   }
 
-  Future<File> _file() async =>
-      File('${(await _folder()).path}/updates/lecteur.apk');
+  Future<File> _file(String version) async =>
+      File('${(await _folder()).path}/updates/lecteur-$version.apk');
+
+  /// Efface les fichiers d'installation, sauf [keep] ou une version plus
+  /// récente que celle-ci : les télés ont peu de place. Même sans réseau.
+  Future<void> _clean({String? keep}) async {
+    try {
+      final folder = (await _file('')).parent;
+      if (!folder.existsSync()) return;
+      for (final file in folder.listSync().whereType<File>()) {
+        final version = RegExp(r'lecteur-([\d.]+)\.apk$')
+            .firstMatch(file.path)
+            ?.group(1);
+        final wanted = keep == null
+            ? version != null && isNewer(version, appVersion)
+            : file.path == keep;
+        if (!wanted) await file.delete();
+      }
+    } on Exception {
+      // On réessaiera.
+    }
+  }
 
   static Future<bool> _intact(File file, Release release) async {
     if (!file.existsSync()) return false;

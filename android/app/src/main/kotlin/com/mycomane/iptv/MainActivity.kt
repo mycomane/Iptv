@@ -5,6 +5,7 @@ import android.app.UiModeManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -62,6 +63,13 @@ class MainActivity : FlutterActivity() {
                         ),
                     )
                     "touch" -> result.success(isTouch())
+                    "screen" -> result.success(screen())
+                    "screenMode" -> {
+                        window.attributes = window.attributes.apply {
+                            preferredDisplayModeId = call.arguments as Int
+                        }
+                        result.success(null)
+                    }
                     "install" -> {
                         try {
                             install(File(call.arguments as String))
@@ -136,6 +144,32 @@ class MainActivity : FlutterActivity() {
             packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
         return !tv &&
             packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
+    }
+
+    /**
+     * Rythmes offerts par la télé, sans changer de définition. Aucun sur un
+     * téléphone, ni si l'utilisateur l'a refusé dans les réglages d'Android.
+     */
+    @Suppress("DEPRECATION")
+    private fun screen(): Map<String, Any>? {
+        if (isTouch()) return null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            getSystemService(DisplayManager::class.java).matchContentFrameRateUserPreference ==
+            DisplayManager.MATCH_CONTENT_FRAMERATE_NEVER
+        ) {
+            return null
+        }
+        val display = windowManager.defaultDisplay
+        val now = display.mode
+        return mapOf(
+            "current" to now.modeId,
+            "modes" to display.supportedModes
+                .filter {
+                    it.physicalWidth == now.physicalWidth &&
+                        it.physicalHeight == now.physicalHeight
+                }
+                .map { mapOf("id" to it.modeId, "rate" to it.refreshRate.toDouble()) },
+        )
     }
 
     private fun install(apk: File) {

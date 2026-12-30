@@ -61,19 +61,25 @@ void main() {
     expect(release.notes, 'Du neuf');
     expect(await updates.download(release).last, 1);
     expect(asked.last, '/mycomane/Iptv/$commit/tv.apk');
-    final file = File('${dir.path}/updates/lecteur.apk');
+    final file = File('${dir.path}/updates/lecteur-99.0.0.apk');
     expect(file.lengthSync(), apk.length);
     final before = asked.length;
     expect(await updates.download(release).last, 1);
     expect(asked, hasLength(before));
     updates.dispose();
 
-    // Une fois installée, le fichier part.
-    version = appVersion;
+    // Une fois installée, son fichier part, même sans réponse de GitHub. Celui
+    // d'une version à installer reste.
+    final old = [
+      for (final name in ['lecteur.apk', 'lecteur-$appVersion.apk'])
+        File('${dir.path}/updates/$name')..writeAsBytesSync([1]),
+    ];
+    version = 'illisible';
     final after = open();
     await after.checkIfOld();
     expect(after.available, isNull);
-    expect(file.existsSync(), isFalse);
+    expect(old.any((f) => f.existsSync()), isFalse);
+    expect(file.existsSync(), isTrue);
     after.dispose();
   });
 

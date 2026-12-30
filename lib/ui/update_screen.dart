@@ -60,7 +60,7 @@ class _UpdateScreenState extends State<UpdateScreen> {
 
   Future<void> _install() async {
     try {
-      await widget.updates.install();
+      await widget.updates.install(widget.release);
     } on Exception catch (e) {
       if (mounted) _fail(e);
     }

@@ -7,6 +7,7 @@ import 'journal.dart';
 import 'playback_session.dart';
 import 'relay.dart';
 import 'reserve_policy.dart';
+import 'screen_rate.dart';
 
 /// Joue un film ou un épisode, avec saut d'un endroit à l'autre.
 class FilmPlayer extends ChangeNotifier {
@@ -31,6 +32,7 @@ class FilmPlayer extends ChangeNotifier {
   Uri? _source;
   int _maxBytes = 0;
   PlaybackSession? session;
+  final screen = ScreenRate();
   bool failed = false;
   bool paused = false;
   int freezes = 0;
@@ -155,6 +157,8 @@ class FilmPlayer extends ChangeNotifier {
 
   void _watch(PlaybackSession session) {
     if (session.undecodable) return _recover(session);
+    // Dès que possible : l'écran peut s'éteindre un instant.
+    if (showVideo) unawaited(screen.match(session.stats.fps));
     if (!session.started) return;
     if (_seekTarget == null && !session.waiting) {
       _position = session.stats.position;
@@ -197,6 +201,7 @@ class FilmPlayer extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    unawaited(screen.release());
     close();
     super.dispose();
   }

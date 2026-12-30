@@ -435,7 +435,11 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
               _save();
               _playEpisode(next);
             },
-      counters: {tr('Gels', 'Freezes'): '${_player.freezes}'},
+      counters: {
+        tr('Gels', 'Freezes'): '${_player.freezes}',
+        if (_player.screen.summary case final rate when rate != '')
+          tr('Écran', 'Screen'): rate,
+      },
       actions: [
         // Le même signe que sur la fiche.
         (
