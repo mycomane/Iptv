@@ -19,6 +19,10 @@ final class Casting: NSObject {
   private var observations = [NSKeyValueObservation]()
   private var onTv: Timer?
 
+  /// Le silence partage la sortie de la télé : on le retient pendant un
+  /// nouvel essai, pour que la télé ne reçoive que la vidéo.
+  private var hush = false
+
   func attach(registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(
       name: "trivue/cast", binaryMessenger: registrar.messenger())
@@ -113,8 +117,10 @@ final class Casting: NSObject {
     // mpv, en rouvrant le son, peut l'arrêter.
     watch = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) {
       [weak self] _ in
-      guard let silence = self?.silence, !silence.isPlaying else { return }
-      self?.openSession()
+      guard let self = self, !self.hush, let silence = self.silence,
+        !silence.isPlaying
+      else { return }
+      self.openSession()
       silence.play()
     }
   }
@@ -151,8 +157,12 @@ final class Casting: NSObject {
     }
   }
 
-  private func load(_ url: URL) {
+  private func load(_ url: URL, again: Bool = false) {
     stop()
+    if again {
+      hush = true
+      silence?.pause()
+    }
     openSession()
     let item = AVPlayerItem(url: url)
     let player = AVPlayer(playerItem: item)
@@ -175,11 +185,18 @@ final class Casting: NSObject {
     ]
     player.play()
     #if !targetEnvironment(simulator)
-      // Une enceinte AirPlay prend le son, mais pas l'image.
-      onTv = Timer.scheduledTimer(withTimeInterval: 25, repeats: false) {
-        [weak self] _ in
-        if self?.player?.isExternalPlaybackActive == false {
-          self?.tell("failed")
+      // La télé prend parfois le son seul : on recommence une fois. Une
+      // enceinte AirPlay, elle, n'aura jamais l'image.
+      onTv = Timer.scheduledTimer(
+        withTimeInterval: again ? 15 : 10, repeats: false
+      ) { [weak self] _ in
+        guard let self = self, let player = self.player else { return }
+        self.hush = false
+        if player.isExternalPlaybackActive { return }
+        if again {
+          self.tell("failed")
+        } else {
+          self.load(url, again: true)
         }
       }
     #endif
@@ -188,6 +205,7 @@ final class Casting: NSObject {
   private func stop() {
     onTv?.invalidate()
     onTv = nil
+    hush = false
     observations = []
     player?.pause()
     player?.replaceCurrentItem(with: nil)
