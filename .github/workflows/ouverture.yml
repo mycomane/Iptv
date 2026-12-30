@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variante: [complet, sans-degrades, sans-pouf, sans-traits, sans-textes, sans-impeller]
+        variante: [complet, complet-2, complet-3]
     steps:
       - uses: actions/checkout@v4
       - name: Démarrer le téléphone
@@ -55,8 +55,8 @@ jobs:
         run: |
           timeout 200 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           adb install -r build/app/outputs/flutter-apk/app-debug.apk
-          timeout 200 adb logcat -v time > logcat.txt &
-          for n in 1 2 3; do
+          timeout 300 adb logcat -v time > logcat.txt &
+          for n in 1 2 3 4 5; do
             timeout 30 adb shell am start -W -n com.mycomane.iptv/.MainActivity || true
             sleep 25
             pgrep -f 'qemu-system' > /dev/null && echo "essai $n : debout" || { echo "essai $n : ETEINT"; break; }
