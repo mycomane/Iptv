@@ -18,7 +18,7 @@ import java.util.Objects;
 
 import io.flutter.view.TextureRegistry;
 
-public class VideoOutput implements TextureRegistry.SurfaceProducer.Callback {
+public class VideoOutput implements Output, TextureRegistry.SurfaceProducer.Callback {
     private static final String TAG = "VideoOutput";
     private static final Method newGlobalObjectRef;
     private static final Method deleteGlobalObjectRef;
@@ -106,13 +106,17 @@ public class VideoOutput implements TextureRegistry.SurfaceProducer.Callback {
             Log.i(TAG, "onSurfaceCleanup");
             textureUpdateCallback.onTextureUpdate(id, 0, surfaceProducer.getWidth(), surfaceProducer.getHeight());
             if (wid != 0) {
-                final long widReference = wid;
-                handler.postDelayed(() -> deleteGlobalObjectRef(widReference), 5000);
+                deleteLater(wid);
             }
         }
     }
 
-    private static long newGlobalObjectRef(Object object) {
+    /** mpv peut encore s'en servir un instant. */
+    static void deleteLater(long ref) {
+        handler.postDelayed(() -> deleteGlobalObjectRef(ref), 5000);
+    }
+
+    static long newGlobalObjectRef(Object object) {
         Log.i(TAG, String.format(Locale.ENGLISH, "newGlobalRef: object = %s", object));
         try {
             return (long) Objects.requireNonNull(newGlobalObjectRef.invoke(null, object));

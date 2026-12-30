@@ -18,7 +18,7 @@ import io.flutter.view.TextureRegistry;
 public class VideoOutputManager {
     private static final String TAG = "VideoOutputManager";
 
-    private final HashMap<Long, VideoOutput> videoOutputs = new HashMap<>();
+    private final HashMap<Long, Output> videoOutputs = new HashMap<>();
     private final TextureRegistry textureRegistryReference;
     private final Object lock = new Object();
 
@@ -26,11 +26,14 @@ public class VideoOutputManager {
         this.textureRegistryReference = textureRegistryReference;
     }
 
-    public void create(long handle, TextureUpdateCallback textureUpdateCallback) {
+    public void create(long handle, boolean direct, TextureUpdateCallback textureUpdateCallback) {
         synchronized (lock) {
             Log.i(TAG, String.format(Locale.ENGLISH, "com.alexmercerind.media_kit_video.VideoOutputManager.create: %d", handle));
             if (!videoOutputs.containsKey(handle)) {
-                final VideoOutput videoOutput = new VideoOutput(textureRegistryReference, textureUpdateCallback);
+                final VideoLayer layer = VideoLayer.current;
+                final Output videoOutput = direct && layer != null
+                        ? new VideoLayer.LayerOutput(layer, textureUpdateCallback)
+                        : new VideoOutput(textureRegistryReference, textureUpdateCallback);
                 videoOutputs.put(handle, videoOutput);
             }
         }

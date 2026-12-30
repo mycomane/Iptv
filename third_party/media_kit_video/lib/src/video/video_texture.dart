@@ -400,7 +400,10 @@ class VideoState extends State<Video> with WidgetsBindingObserver {
                                 return ValueListenableBuilder<Rect?>(
                                   valueListenable: notifier.rect,
                                   builder: (context, rect, _) {
+                                    // Trivue : sous zéro, l'image est dans sa
+                                    // propre couche, sous l'interface.
                                     if (id != null &&
+                                        id >= 0 &&
                                         rect != null &&
                                         _visible) {
                                       return SizedBox(

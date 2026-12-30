@@ -8,6 +8,10 @@ on:
       api:
         description: Version d'Android (30 pour l'ancien écran d'ouverture)
         default: '34'
+      tele:
+        description: Faire passer le téléphone pour une télé
+        type: boolean
+        default: false
   push:
     branches: [claude/brave-lovelace-fzqh3q]
     paths: [lib/**, android/**, pubspec.*, tool/iphone_demo.dart, .github/workflows/android.yml]
@@ -16,11 +20,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-${{ inputs.api || 34 }}
+  group: android-${{ inputs.api || 34 }}-${{ inputs.tele || false }}
   cancel-in-progress: true
 
 env:
   FLUTTER: 3.50.4
+  TELE: ${{ inputs.tele || false }}
 
 jobs:
   telephone:
@@ -65,6 +70,11 @@ jobs:
           sed -i 's/logLevel: MPVLogLevel.warn/logLevel: MPVLogLevel.v/; s/^  void _onLog(PlayerLog log) {/&\n    debugPrint("mpv ${log.level} ${log.prefix}: ${log.text.trim()}");/' \
             lib/playback/playback_session.dart
           grep -q 'debugPrint("mpv' lib/playback/playback_session.dart
+          if [ "$TELE" = true ]; then
+            sed -i 's/^    private fun isTouch(): Boolean {/&\n        if (Build.VERSION.SDK_INT > 0) return false/' \
+              android/app/src/main/kotlin/com/mycomane/iptv/MainActivity.kt
+            grep -q 'SDK_INT > 0) return false' android/app/src/main/kotlin/com/mycomane/iptv/MainActivity.kt
+          fi
           export JAVA_HOME="$JAVA_HOME_21_X64"
           flutter build apk --debug --target-platform android-x64 \
             --dart-define=BOUTIQUE=true -t tool/iphone_demo.dart
@@ -79,6 +89,10 @@ jobs:
           adb root; sleep 3; adb wait-for-device
           adb shell settings put secure immersive_mode_confirmations confirmed
           adb reverse tcp:9300 tcp:9300
+          if [ "$TELE" = true ]; then
+            adb shell wm size 1920x1080
+            adb shell wm density 320
+          fi
       - name: Photographier les écrans
         run: |
           # Si le téléphone simulé s'éteint, adb l'attendrait pour toujours.

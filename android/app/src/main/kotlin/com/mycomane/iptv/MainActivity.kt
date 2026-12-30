@@ -7,9 +7,12 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.hardware.display.DisplayManager
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
+import android.view.ViewGroup
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
+import com.alexmercerind.media_kit_video.VideoLayer
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingResult
@@ -17,12 +20,24 @@ import com.android.billingclient.api.PendingPurchasesParams
 import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.QueryPurchasesParams
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.TransparencyMode
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 class MainActivity : FlutterActivity() {
     private var smallWindow: SmallWindow? = null
+
+    /** Sur la télé, l'image joue dans une couche placée sous l'interface. */
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (!isTouch()) {
+            findViewById<ViewGroup>(android.R.id.content).addView(VideoLayer(this), 0)
+        }
+    }
+
+    override fun getTransparencyMode(): TransparencyMode =
+        if (isTouch()) super.getTransparencyMode() else TransparencyMode.transparent
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()

@@ -152,6 +152,9 @@ class AndroidVideoController extends PlatformVideoController {
       hwdec: configuration.hwdec ?? await getDefaultHwdec(),
     );
 
+    // Trivue : la puce peut remettre l'image à une couche de l'activité.
+    final direct = configuration.vo == 'mediacodec_embed';
+
     // Trivue : la puce simulée d'un émulateur ne rend jamais d'image et bloque
     // mpv, donc toute l'appli. Le processeur décode, quel que soit le réglage.
     if (await _channel.invokeMethod('Utils.IsEmulator') == true) {
@@ -194,6 +197,7 @@ class AndroidVideoController extends PlatformVideoController {
       'VideoOutputManager.Create',
       {
         'handle': handle.toString(),
+        'direct': direct,
       },
     );
 

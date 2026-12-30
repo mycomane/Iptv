@@ -247,8 +247,20 @@ class _PlayerFrameState extends State<PlayerFrame> {
   @override
   Widget build(BuildContext context) {
     final session = widget.session;
+    if (session == null) return _screen(null, Colors.black);
+    return ValueListenableBuilder(
+      valueListenable: session.video.id,
+      // L'image joue sous l'interface : on la laisse voir à travers.
+      builder: (context, _, _) => _screen(
+        session,
+        session.ownLayer ? Colors.transparent : Colors.black,
+      ),
+    );
+  }
+
+  Widget _screen(PlaybackSession? session, Color background) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: background,
       body: Focus(
         focusNode: _screenFocus,
         autofocus: true,
@@ -271,6 +283,8 @@ class _PlayerFrameState extends State<PlayerFrame> {
                         key: GlobalObjectKey<VideoState>(session),
                         controller: session.video,
                         controls: null,
+                        // Le fond de l'écran suffit.
+                        fill: Colors.transparent,
                         fit: _filled && !_upright
                             ? BoxFit.cover
                             : BoxFit.contain,
@@ -588,7 +602,10 @@ class _Details extends StatelessWidget {
         '' => '',
         final chip => tr('puce ($chip)', 'chip ($chip)'),
       },
-      tr('Affichage', 'Display'): '${session.output.label} (${stats.display})',
+      tr('Affichage', 'Display'):
+          '${session.output.label}'
+          '${session.ownLayer ? tr(', sans copie', ', no copy') : ''}'
+          ' (${stats.display})',
       tr('Images perdues', 'Dropped frames'): '${stats.droppedFrames}',
       tr('Débit reçu', 'Speed received'): tr(
         '${stats.receivedMbps.toStringAsFixed(1)} Mb/s',

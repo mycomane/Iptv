@@ -38,6 +38,18 @@ while [ $still -lt 260 ]; do
   n=$((n + 1))
 done
 adb logcat -d > "$out/journal.txt"
+if [ "$photo" = fin ] && [ "${TELE:-false}" = true ]; then
+  # Quitter une chaîne détruit la couche de l'image; revenir la refait.
+  adb shell input keyevent HOME
+  sleep 6
+  adb exec-out screencap -p > "$out/$n-quittee.png"
+  adb shell am start -n $app/.MainActivity
+  sleep 15
+  adb exec-out screencap -p > "$out/$((n + 1))-retour.png"
+  adb shell dumpsys SurfaceFlinger > "$out/couches.txt"
+  adb logcat -d > "$out/journal.txt"
+  exit 0
+fi
 if [ "$photo" = fin ]; then
   # Quitter l'appli pendant une chaîne : l'image continue dans un coin.
   shot() { adb exec-out screencap -p > "$out/$n-$1.png"; n=$((n + 1)); }

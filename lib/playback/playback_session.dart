@@ -104,6 +104,9 @@ class PlaybackSession extends ChangeNotifier {
     ),
   );
 
+  /// L'image a sa propre couche, sous l'interface : aucune texture à dessiner.
+  bool get ownLayer => (video.id.value ?? 0) < 0;
+
   Relay? _relay;
   Timer? _timer;
   bool _disposed = false;
