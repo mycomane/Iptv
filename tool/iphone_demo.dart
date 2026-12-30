@@ -153,6 +153,7 @@ Future<void> main() async {
   SheetImage.host = 'http://127.0.0.1:9300/art';
   runApp(
     IptvApp(
+      opening: true,
       storefront: shopEdition
           ? Storefront(license: License(shop: _DemoShop()))
           : null,
@@ -176,7 +177,8 @@ Future<void> main() async {
 }
 
 Future<void> _run() async {
-  await Future<void>.delayed(const Duration(seconds: 8));
+  // L'ouverture, puis l'accueil.
+  await Future<void>.delayed(const Duration(seconds: 12));
   for (final (photo, step) in shopEdition ? _shopWalk : _walk) {
     final wait = switch (photo.split('-').last) {
       'boutons' => 1,

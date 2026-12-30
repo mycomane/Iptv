@@ -24,6 +24,7 @@ import 'package:iptv/ui/title_actions.dart';
 import 'package:iptv/ui/touch.dart';
 import 'package:iptv/update/updates.dart';
 import 'package:iptv/ui/home_screen.dart';
+import 'package:iptv/ui/opening.dart';
 import 'package:iptv/version.dart';
 import 'package:iptv/vod/models.dart';
 import 'package:iptv/vod/watching.dart';
@@ -808,6 +809,48 @@ void main() {
     expect(find.text('Dans 12 min · TVA Sports'), findsOneWidget);
     await press(tester, LogicalKeyboardKey.select);
     expect(find.byType(TextField), findsOneWidget);
+  });
+
+  Future<void> open(WidgetTester tester) => tester.pumpWidget(
+    IptvApp(
+      store: _MemoryStore(),
+      catalog: catalog,
+      library: library,
+      initialProfile: profile,
+      createClient: _FakeClient.new,
+      opening: true,
+    ),
+  );
+
+  testWidgets('ouverture : les trois se rejoignent, puis l’accueil', (
+    tester,
+  ) async {
+    tvScreen(tester);
+    await open(tester);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.byType(Opening), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.byType(Opening), findsNothing);
+    expect(_focusedText(tester), 'Chaînes');
+  });
+
+  testWidgets('ouverture : une touche la passe sans agir sur l’accueil', (
+    tester,
+  ) async {
+    tvScreen(tester);
+    await open(tester);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(find.byType(Opening), findsNothing);
+    expect(_focusedText(tester), 'Chaînes');
+    await press(tester, LogicalKeyboardKey.select);
+    expect(_focusedText(tester), 'Sports');
   });
 
   testWidgets('mise à jour offerte même sans liste', (tester) async {

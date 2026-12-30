@@ -14,6 +14,7 @@ import 'shop/storefront.dart';
 import 'sync/sync.dart';
 import 'trends/trends.dart';
 import 'ui/home_screen.dart';
+import 'ui/opening.dart';
 import 'ui/profile_screen.dart';
 import 'ui/touch.dart';
 import 'update/updates.dart';
@@ -41,6 +42,7 @@ Future<void> main() async {
       library: LibraryDatabase.onDevice(),
       initialProfile: profile,
       storefront: shopEdition ? Storefront() : null,
+      opening: true,
     ),
   );
 }
@@ -58,6 +60,7 @@ class IptvApp extends StatefulWidget {
     this.createUpdates = Updates.new,
     this.createSync = Sync.new,
     this.storefront,
+    this.opening = false,
   });
 
   final ProfileStore store;
@@ -73,6 +76,9 @@ class IptvApp extends StatefulWidget {
   /// `null` : version personnelle, sans achat.
   final Storefront? storefront;
 
+  /// Joue l'ouverture animée.
+  final bool opening;
+
   @override
   State<IptvApp> createState() => _IptvAppState();
 }
@@ -80,6 +86,7 @@ class IptvApp extends StatefulWidget {
 class _IptvAppState extends State<IptvApp> with WidgetsBindingObserver {
   late XtreamProfile? _profile = widget.initialProfile;
   late bool _editing = _profile == null;
+  late bool _opening = widget.opening;
 
   Future<void> _onSaved(XtreamProfile saved) async {
     final old = _profile;
@@ -127,6 +134,13 @@ class _IptvAppState extends State<IptvApp> with WidgetsBindingObserver {
             brightness: Brightness.dark,
             surface: const Color(0xFF0E1116),
           ),
+        ),
+        builder: (context, app) => Stack(
+          children: [
+            app!,
+            if (_opening)
+              Opening(onDone: () => setState(() => _opening = false)),
+          ],
         ),
         home: _editing || profile == null
             ? ProfileScreen(
