@@ -94,6 +94,7 @@ jobs:
           n=10
           for i in $(seq 1200); do
             sleep 0.5
+            pgrep -f Runner.app/Runner > /dev/null || { sleep 20; break; }
             [ -f /tmp/iphone_demo ] || continue
             photo=$(cat /tmp/iphone_demo)
             [ "$photo" = fin ] && exit 0
@@ -102,7 +103,13 @@ jobs:
             rm /tmp/iphone_demo
             n=$((n + 1))
           done
-          tail -60 appli.log; tail -5 serveur.log; exit 1
+          tail -60 appli.log; tail -5 serveur.log
+          # Fermée toute seule : le rapport de plantage, et ce qu'en dit iOS.
+          cp ~/Library/Logs/DiagnosticReports/Runner*.ips ecrans/ 2> /dev/null || true
+          xcrun simctl spawn "$id" log show --last 25m --style compact \
+            --predicate 'eventMessage CONTAINS "com.mycomane.iptv" AND (process == "SpringBoard" OR process == "runningboardd" OR process == "ReportCrash")' \
+            > ecrans/systeme.txt 2>&1 || true
+          exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
