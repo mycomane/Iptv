@@ -5,11 +5,12 @@ import 'dart:typed_data';
 
 import 'fmp4.dart';
 import 'mkv.dart';
+import 'mp4.dart';
 
 /// Offre un film en HLS sur le Wi-Fi de la maison, pour une télé.
 ///
-/// Un MKV est remballé en morceaux MP4 au fur et à mesure; un MP4 passe tel
-/// quel. Il lit [source], le relais local : le fournisseur ne voit que lui, avec
+/// Le film est remballé en morceaux au fur et à mesure, sans recompresser.
+/// Il lit [source], le relais local : le fournisseur ne voit que lui, avec
 /// une seule connexion, et la télé ne reçoit jamais l'adresse de l'abonnement.
 class FilmFeed {
   FilmFeed._(this._server, this._host, this._file);
@@ -28,7 +29,7 @@ class FilmFeed {
     (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
   ).join();
 
-  MkvFile? _mkv;
+  late final FilmFile _film;
   final _tracks = <Mp4Track>[];
   late final Uint8List _header;
 
@@ -51,7 +52,7 @@ class FilmFeed {
   /// Connexions ouvertes chez le relais.
   int get opened => _file.opened;
 
-  double get duration => _mkv?.duration ?? 0;
+  double get duration => _film.duration;
   int get count => _starts.length;
 
   /// Durée prête d'avance ici.
@@ -69,13 +70,7 @@ class FilmFeed {
           : max(duration, _starts[i].time + 1)) -
       _starts[i].time;
 
-  bool get _direct => _mkv == null;
-
-  /// « film.mp4 » tel quel, sinon la liste des morceaux.
-  Uri get uri => Uri.parse(
-    'http://$_host:${_server.port}/$_token/${_direct ? 'film.mp4' : 'film.m3u8'}',
-  );
-  bool get segmented => !_direct;
+  Uri get uri => Uri.parse('http://$_host:${_server.port}/$_token/film.m3u8');
 
   /// [audio] est le rang de la piste de son voulue. Lance [MkvException] si le
   /// film ne peut pas passer.
@@ -88,16 +83,13 @@ class FilmFeed {
     final file = RemoteFile(source);
     final feed = FilmFeed._(server, host, file);
     try {
-      final head = await file.read(0, 12);
-      final mp4 =
-          head.length == 12 && String.fromCharCodes(head, 4, 8) == 'ftyp';
-      if (!mp4) await feed._prepare(audio);
+      await feed._prepare(audio);
     } on Object {
       await feed.close();
       rethrow;
     }
     server.listen((r) => unawaited(feed._serve(r).catchError((Object _) {})));
-    if (feed.segmented) unawaited(feed._produce().catchError((Object _) {}));
+    unawaited(feed._produce().catchError((Object _) {}));
     return feed;
   }
 
@@ -116,14 +108,17 @@ class FilmFeed {
   }
 
   Future<void> _prepare(int audio) async {
-    final mkv = _mkv = await MkvFile.open(_file);
-    final picture = mkv.tracks.where((t) => t.video).firstOrNull;
+    final head = await _file.peek(0, 12);
+    final film = _film = Mp4File.recognizes(head)
+        ? await Mp4File.open(_file)
+        : await MkvFile.open(_file);
+    final picture = film.tracks.where((t) => t.video).firstOrNull;
     final video = picture == null ? null : Mp4Track.video(picture);
     if (video == null) {
       throw MkvException('image ${picture?.codec ?? 'absente'}');
     }
     _tracks.add(video);
-    final sounds = mkv.tracks.where((t) => t.audio).toList();
+    final sounds = film.tracks.where((t) => t.audio).toList();
     if (sounds.isNotEmpty) {
       final chosen = sounds[audio < sounds.length ? audio : 0];
       // Beaucoup de films ont la même langue dans un format plus simple.
@@ -133,7 +128,7 @@ class FilmFeed {
         ...sounds,
       ].where(Mp4Track.plays).firstOrNull;
       if (sound == null) throw MkvException('son ${chosen.codec}');
-      await for (final block in mkv.blocks()) {
+      await for (final block in film.blocks()) {
         if (block.track != sound.number) continue;
         final track = Mp4Track.audio(sound, block.frames.first);
         if (track == null) throw MkvException('son ${sound.codec}');
@@ -143,12 +138,12 @@ class FilmFeed {
       }
     }
     _header = Mp4Track.header(_tracks);
-    for (final cue in mkv.cues) {
+    for (final cue in film.cues) {
       if (_starts.isEmpty || cue.time - _starts.last.time >= _seconds) {
         _starts.add(cue);
       }
     }
-    if (mkv.duration <= _starts.last.time) mkv.duration = _starts.last.time + 1;
+    film.duration = max(film.duration, _starts.last.time + 1);
   }
 
   int get _readyBytes => _ready.values.fold(0, (sum, b) => sum + b.length);
@@ -171,7 +166,7 @@ class FilmFeed {
       try {
         if (blocks == null || at != next) {
           unawaited(blocks?.cancel());
-          blocks = StreamIterator(_mkv!.blocks(_starts[next].offset));
+          blocks = StreamIterator(_film.blocks(_starts[next].offset));
           held = null;
         }
         final (bytes, rest) = await _segment(next, blocks, held);
@@ -271,11 +266,13 @@ class FilmFeed {
     final length = track.frameLength;
     final index = ((time - _soundStart) * track.timescale / length).round();
     final start = (_soundStart * track.timescale).round() + index * length;
+    // Un son AAC commence souvent juste avant zéro, par du silence.
+    final early = start < 0 ? (-start / length).ceil() : 0;
     return (
       track,
-      max(0, start),
+      start + early * length,
       [
-        for (final s in sounds)
+        for (final s in sounds.skip(early))
           (data: s, duration: length, shift: 0, key: true),
       ],
     );
@@ -352,10 +349,6 @@ class FilmFeed {
       return _missing(response);
     }
     const playlist = 'application/vnd.apple.mpegurl';
-    if (_direct) {
-      if (path.last != 'film.mp4') return _missing(response);
-      return _pass(request);
-    }
     switch (path.last) {
       case 'film.m3u8':
         return _send(request, playlist, Uint8List.fromList(_master.codeUnits));
@@ -372,33 +365,6 @@ class FilmFeed {
     // La suite se prépare pendant que la télé joue celui-ci.
     if (_wanted == number) _wanted = number + 1;
     _continue();
-  }
-
-  /// Un MP4 : le relais local sait déjà sauter où il faut.
-  Future<void> _pass(HttpRequest request) async {
-    final range = request.headers.value(HttpHeaders.rangeHeader);
-    final client = HttpClient();
-    try {
-      final up = await client.getUrl(_file.uri);
-      up.headers.set(HttpHeaders.rangeHeader, range ?? 'bytes=0-');
-      final answer = await up.close();
-      final response = request.response
-        ..statusCode = range == null && answer.statusCode == 206
-            ? HttpStatus.ok
-            : answer.statusCode
-        ..contentLength = answer.contentLength;
-      response.headers
-        ..set('Content-Type', 'video/mp4')
-        ..set('Accept-Ranges', 'bytes');
-      final span = answer.headers.value(HttpHeaders.contentRangeHeader);
-      if (range != null && span != null) {
-        response.headers.set(HttpHeaders.contentRangeHeader, span);
-      }
-      if (request.method != 'HEAD') await response.addStream(answer);
-      await response.close();
-    } finally {
-      client.close(force: true);
-    }
   }
 
   static Future<void> _missing(HttpResponse response) {

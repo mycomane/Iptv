@@ -87,7 +87,7 @@ class FilmCaster extends CastControl {
 
   @override
   String get diagnosis => [
-    if (_feed case final feed? when feed.segmented)
+    if (_feed case final feed?)
       tr(
         'Morceaux pris ${feed.taken} sur ${feed.count} · '
             '${feed.reserve.round()} s d’avance',
@@ -184,11 +184,7 @@ class FilmCaster extends CastControl {
     target.onState = (state) {
       if (active()) _onState(target, state);
     };
-    await target.load(
-      feed.uri,
-      title,
-      film: (from: _position, segmented: feed.segmented),
-    );
+    await target.load(feed.uri, title, from: _position);
   }
 
   void _onState(CastTarget target, CastState next) {

@@ -14,10 +14,6 @@ enum CastState {
   finished,
 }
 
-/// Un film commence à [from], en secondes. [segmented] : une liste de morceaux,
-/// sinon un seul fichier.
-typedef FilmStart = ({double from, bool segmented});
-
 /// Une télé à qui on donne l'adresse d'une vidéo.
 abstract class CastTarget {
   CastTarget({required this.name});
@@ -38,8 +34,8 @@ abstract class CastTarget {
   /// Pour les sous-classes.
   void tell(CastState state) => onState?.call(state);
 
-  /// Sans [film], c'est une chaîne en direct.
-  Future<void> load(Uri uri, String title, {FilmStart? film});
+  /// Un film commence à [from], en secondes; sans lui, c'est une chaîne.
+  Future<void> load(Uri uri, String title, {double? from});
 
   /// Où en est la télé, en secondes.
   double get position => 0;

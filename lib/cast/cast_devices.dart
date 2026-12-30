@@ -87,10 +87,10 @@ class _AirPlay extends CastTarget {
   bool get showsMusic => true;
 
   @override
-  Future<void> load(Uri uri, String title, {FilmStart? film}) {
-    _time = film?.from ?? 0;
+  Future<void> load(Uri uri, String title, {double? from}) {
+    _time = from ?? 0;
     length = 0;
-    return CastDevices._call<void>('load', {'url': '$uri', 'from': film?.from});
+    return CastDevices._call<void>('load', {'url': '$uri', 'from': from});
   }
 
   double _time = 0;

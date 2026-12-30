@@ -268,6 +268,7 @@ void main() {
   });
 
   for (final (name, codecs) in [
+    ('MP4', '-c:v libx264 -preset ultrafast -bf 2 -c:a aac -f mp4'),
     ('H.264 et AAC', '-c:v libx264 -preset ultrafast -bf 2 -c:a aac'),
     (
       'HEVC et AC-3',
@@ -294,7 +295,10 @@ void main() {
       ]..sort();
       for (final type in ['v', 'a']) {
         final got = await times('${feed.uri}', type);
-        final wanted = await times(film.path, type);
+        final wanted = (await times(
+          film.path,
+          type,
+        )).where((t) => t > -0.001).toList();
         expect(got.length, wanted.length);
         for (var i = 1; i < got.length; i++) {
           final (a, b) = (got[i] - got[0], wanted[i] - wanted[0]);

@@ -29,7 +29,9 @@ class GoogleCast extends CastTarget {
   String? _session;
   int? _media;
   ({Uri uri, String title})? _wanted;
-  FilmStart? _film;
+
+  /// Un film a une fin; une chaîne, non.
+  bool _film = false;
 
   /// Vidéo remplacée par une autre : sa fin ne compte plus.
   int? _replaced;
@@ -68,7 +70,7 @@ class GoogleCast extends CastTarget {
     _reloads++;
     _resumedAt = _now;
     // Certaines télés lisent la liste une fois et la croient finie.
-    if (_film == null) {
+    if (!_film) {
       _wanted = (
         uri: _wanted!.uri.resolve(CastTarget.plainList),
         title: _wanted!.title,
@@ -86,11 +88,11 @@ class GoogleCast extends CastTarget {
   }
 
   @override
-  Future<void> load(Uri uri, String title, {FilmStart? film}) async {
+  Future<void> load(Uri uri, String title, {double? from}) async {
     _wanted = (uri: uri, title: title);
-    _film = film;
+    _film = from != null;
     _played = false;
-    _position = film?.from ?? 0;
+    _position = from ?? 0;
     _since
       ..stop()
       ..reset();
@@ -240,9 +242,9 @@ class GoogleCast extends CastTarget {
           case 'IDLE' when status['idleReason'] == 'FINISHED':
             // Trop tôt : la télé a perdu le fil, comme pour un direct.
             final early = length > 0 && _now < length - 30;
-            if (_film != null && !(early && _resume('FINISHED'))) {
+            if (_film && !(early && _resume('FINISHED'))) {
               tell(CastState.finished);
-            } else if (_film == null && !_resume('FINISHED')) {
+            } else if (!_film && !_resume('FINISHED')) {
               _end('FINISHED');
             }
           case 'IDLE' when status['idleReason'] != null:
@@ -267,14 +269,12 @@ class GoogleCast extends CastTarget {
     'currentTime': max(0.1, _position),
     'media': {
       'contentId': '${_wanted!.uri}',
-      'contentType': _film?.segmented ?? true
-          ? 'application/x-mpegurl'
-          : 'video/mp4',
-      'streamType': _film == null ? 'LIVE' : 'BUFFERED',
-      if (_film == null) ...{
+      'contentType': 'application/x-mpegurl',
+      'streamType': _film ? 'BUFFERED' : 'LIVE',
+      if (!_film) ...{
         'hlsSegmentFormat': 'ts',
         'hlsVideoSegmentFormat': 'mpeg2_ts',
-      } else if (_film!.segmented) ...{
+      } else ...{
         'hlsSegmentFormat': 'fmp4',
         'hlsVideoSegmentFormat': 'fmp4',
       },

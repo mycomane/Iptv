@@ -128,15 +128,29 @@ class MkvException implements Exception {
   String toString() => why;
 }
 
+/// Un film qu'on sait lire image par image.
+abstract interface class FilmFile {
+  List<MkvTrack> get tracks;
+  List<MkvCue> get cues;
+
+  /// En secondes.
+  abstract double duration;
+
+  /// Les images et les sons à partir de [offset], dans l'ordre du fichier.
+  Stream<MkvBlock> blocks([int? offset]);
+}
+
 /// L'essentiel d'un fichier Matroska : ses pistes, sa durée et ses index.
-class MkvFile {
+class MkvFile implements FilmFile {
   MkvFile._(this._file);
 
   final RemoteFile _file;
+  @override
   final tracks = <MkvTrack>[];
+  @override
   final cues = <MkvCue>[];
 
-  /// En secondes.
+  @override
   double duration = 0;
   double _scale = 0.001;
   int _firstCluster = -1;
@@ -292,6 +306,7 @@ class MkvFile {
   }
 
   /// Les images et les sons à partir de [offset], dans l'ordre du fichier.
+  @override
   Stream<MkvBlock> blocks([int? offset]) async* {
     final byNumber = {for (final t in tracks) t.number: t};
     var at = offset ?? _firstCluster;
