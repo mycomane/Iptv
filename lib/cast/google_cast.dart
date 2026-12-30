@@ -139,7 +139,11 @@ class GoogleCast extends CastTarget {
           case 'IDLE' when status['idleReason'] != null:
             tell(CastState.ended);
         }
+      case 'ERROR':
+        detail = 'Chromecast ${message['detailedErrorCode'] ?? ''}';
       case 'LAUNCH_ERROR' || 'LOAD_FAILED':
+        final code = message['detailedErrorCode'] ?? message['reason'];
+        if (code != null) detail = 'Chromecast $code';
         tell(CastState.failed);
       case 'CLOSE' when _transport != null:
         unawaited(stop());
@@ -150,6 +154,8 @@ class GoogleCast extends CastTarget {
   void _load(String transport) => _ask(transport, 'media', {
     'type': 'LOAD',
     'autoplay': true,
+    // La liste commence sur une image propre : partir de là, pas du direct.
+    'currentTime': 0.1,
     'media': {
       'contentId': '${_wanted!.uri}',
       'contentType': 'application/x-mpegurl',

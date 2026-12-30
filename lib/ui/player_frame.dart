@@ -582,7 +582,7 @@ class _Details extends StatelessWidget {
     final rows = {
       'Version': appVersion,
       tr('Image', 'Picture'): stats.size,
-      'Format': stats.codec,
+      'Format': stats.format,
       tr('Décodeur', 'Decoder'): switch (stats.decoder) {
         'no' => tr('processeur (lent)', 'processor (slow)'),
         '' => '',

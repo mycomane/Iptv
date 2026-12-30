@@ -151,6 +151,12 @@ class CastView extends StatelessWidget {
                       textAlign: TextAlign.center,
                     ),
                     Text(caster.message, textAlign: TextAlign.center),
+                    if (caster.diagnosis case final text when text != '')
+                      Text(
+                        text,
+                        textAlign: TextAlign.center,
+                        style: texts.bodySmall,
+                      ),
                     if (caster.error == null)
                       PlayerButton(
                         icon: caster.state == CastState.paused

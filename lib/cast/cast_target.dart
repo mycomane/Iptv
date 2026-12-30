@@ -19,6 +19,9 @@ abstract class CastTarget {
 
   void Function(CastState state)? onState;
 
+  /// Ce que la télé dit d'une erreur.
+  String? detail;
+
   /// Pour les sous-classes.
   void tell(CastState state) => onState?.call(state);
 

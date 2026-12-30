@@ -1,3 +1,5 @@
+import '../lang.dart';
+
 import 'dart:async';
 import 'dart:collection';
 
@@ -37,6 +39,9 @@ class PlaybackStats {
     this.speed = 1,
     this.size = '',
     this.codec = '',
+    this.fps = 0,
+    this.interlaced = false,
+    this.sound = '',
     this.decoder = '',
     this.display = '',
     this.droppedFrames = 0,
@@ -52,6 +57,19 @@ class PlaybackStats {
   final double speed;
   final String size;
   final String codec;
+  final double fps;
+  final bool interlaced;
+  final String sound;
+
+  String get format => codec.isEmpty
+      ? ''
+      : [
+          codec,
+          if (fps > 0) tr('${fps.round()} im/s', '${fps.round()} fps'),
+          if (interlaced) tr('entrelacé', 'interlaced'),
+          if (sound.isNotEmpty) tr('son $sound', 'audio $sound'),
+        ].join(' · ');
+
   final String decoder;
   final String display;
   final int droppedFrames;
@@ -237,6 +255,9 @@ class PlaybackSession extends ChangeNotifier {
         speed: policy.nextSpeed(reserve: reserve, current: stats.speed),
         size: width.isEmpty ? '' : '$width × ${await read('height')}',
         codec: await read('video-format'),
+        fps: await number('container-fps'),
+        interlaced: await read('video-frame-info/interlaced') == 'yes',
+        sound: await read('audio-codec-name'),
         decoder: await read('hwdec-current'),
         display: await read('current-vo'),
         droppedFrames:

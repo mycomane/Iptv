@@ -37,6 +37,34 @@ class Caster extends ChangeNotifier {
   /// Pourquoi ça n'a pas marché.
   String? error;
 
+  /// Ce qui est envoyé, et comment la télé le prend.
+  String get diagnosis => [
+    if (format.isNotEmpty) format,
+    _progress,
+    if (_restarts > 0) tr('$_restarts gels', '$_restarts freezes'),
+    ?_lastDiagnosis,
+  ].where((s) => s.isNotEmpty).join('\n');
+
+  String get _progress => switch (_server?.progress) {
+    null => '',
+    final p => [
+      tr(
+        'Morceaux pris ${p.taken} sur ${p.listed}',
+        'Chunks taken ${p.taken} of ${p.listed}',
+      ),
+      tr(
+        'télé ${p.tv.round()} Mb/s pour ${p.video.toStringAsFixed(1)}',
+        'TV ${p.tv.round()} Mbps for ${p.video.toStringAsFixed(1)}',
+      ),
+      if (p.open) tr('départ ouvert', 'open start'),
+    ].join(' · '),
+  };
+
+  /// Format de la chaîne, lu avant l'envoi.
+  String format = '';
+  String? _lastDiagnosis;
+  int _restarts = 0;
+
   /// Version envoyée.
   String? label;
   RelayStatus? _relayStatus;
@@ -97,6 +125,8 @@ class Caster extends ChangeNotifier {
     state = CastState.waiting;
     error = _relayStatus = _httpCode = null;
     _loaded = false;
+    _lastDiagnosis = null;
+    _restarts = 0;
     notifyListeners();
     _second = Timer.periodic(
       const Duration(seconds: 1),
@@ -163,7 +193,8 @@ class Caster extends ChangeNotifier {
           );
         }
         if (state == CastState.waiting && this.state == CastState.playing) {
-          onEvent?.call(_freeze(server.reserve));
+          _restarts++;
+          onEvent?.call('${_freeze(server.reserve)}\n$diagnosis');
         }
         this.state = state;
         server.held = state == CastState.paused;
@@ -217,7 +248,8 @@ class Caster extends ChangeNotifier {
   void _fail(String message) {
     error = message;
     _second?.cancel();
-    onEvent?.call(message);
+    _lastDiagnosis = [_progress, ?target?.detail].join('\n');
+    onEvent?.call('$message\n$diagnosis');
     unawaited(target?.stop());
     unawaited(_release());
     notifyListeners();

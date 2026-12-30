@@ -8,16 +8,29 @@ typedef TsSegment = ({Uint8List bytes, double seconds});
 /// Découpe un flux MPEG-TS en morceaux qui commencent chacun sur une image
 /// complète, pour en faire du HLS. Rien n'est recompressé.
 class TsSegmenter {
-  TsSegmenter({this.minSeconds = 4});
+  TsSegmenter({this.minSeconds = 4, this.patience = 0});
 
   static const _packet = 188;
   static const _wrap = 1 << 33;
+
+  /// L'heure de décodage varie un peu d'une image complète à l'autre.
+  static const _jitter = 0.2;
 
   /// Aucun morceau n'est plus long : au pire, on coupe au milieu.
   int maxSeconds = 12;
 
   /// On coupe à la première image complète après cette durée.
   final double minSeconds;
+
+  /// Secondes laissées au flux pour donner une image complète qui remet le
+  /// décodeur à neuf (IDR). Bien des chaînes n'en envoient que rarement; partir
+  /// sur une autre peut arrêter le lecteur d'une télé.
+  final double patience;
+
+  /// Le premier morceau commence sur une telle image. Nul si on ne sait pas.
+  bool? fresh;
+  int? _firstKey;
+  int _zeros = 0;
 
   /// Connu dès que la table du flux est lue.
   TsVideo? video;
@@ -30,6 +43,13 @@ class TsSegmenter {
   BytesBuilder? _current;
   int _start = 0;
   int? _firstTime;
+
+  /// Heure d'affichage de la toute première image complète. Celles qui la
+  /// suivent dans le flux mais s'affichent avant dépendent d'images qu'on n'a
+  /// pas : on les enlève.
+  int? _opening;
+  bool _skipping = false;
+  int _removed = 0;
 
   /// Durée passée avant le premier morceau, faute d'image complète.
   double lead = 0;
@@ -73,8 +93,25 @@ class TsSegmenter {
         done = _onImage(p, payload);
       }
     }
+    if (_opening != null && pid == _videoPid && readable && !_skipping) {
+      _findSlice(p, payload);
+    }
     // Avant la première image complète, rien n'est montrable.
-    _current?.add(p);
+    if (_current case final current?) {
+      if (pid != _videoPid) {
+        current.add(p);
+      } else if (_skipping) {
+        if (p[3] & 0x10 != 0) _removed++;
+      } else if (_removed % 16 == 0) {
+        current.add(p);
+      } else {
+        // Les paquets sont numérotés de 0 à 15 : aucun trou ne doit paraître.
+        current.add(
+          Uint8List.fromList(p)
+            ..[3] = p[3] & 0xF0 | (p[3] & 0x0F) - _removed & 0x0F,
+        );
+      }
+    }
     return done;
   }
 
@@ -87,17 +124,53 @@ class TsSegmenter {
     if (current == null) {
       if (key) {
         lead = _signed(time - _firstTime!) / 90000;
-        _begin(time);
+        _open(p, at, time);
       }
+      return null;
+    }
+    if (_opening case final opening?) {
+      _skipping = _signed(_stamp(p, at + 9) - opening) < 0;
+      if (_skipping) return null;
+      _opening = null;
+    }
+    if (fresh == false && _signed(time - _firstKey!) < patience * 90000) {
+      if (key) _open(p, at, time);
       return null;
     }
     final seconds = _signed(time - _start) / 90000;
     // Un recul viendrait d'images dans le désordre : on attend la suivante.
     if (seconds < 0) return null;
-    if (seconds < (key ? minSeconds : maxSeconds)) return null;
+    if (seconds < (key ? minSeconds - _jitter : maxSeconds)) return null;
     final bytes = current.takeBytes();
     _begin(time);
     return (bytes: bytes, seconds: seconds);
+  }
+
+  void _open(Uint8List p, int at, int time) {
+    _begin(time);
+    _firstKey ??= time;
+    _opening = _stamp(p, at + 9);
+    _skipping = false;
+    fresh = null;
+    _zeros = 0;
+  }
+
+  /// Lit la nature de la première image : 5, elle ne dépend de rien; 1, les
+  /// suivantes peuvent se servir d'images d'avant.
+  void _findSlice(Uint8List p, int payload) {
+    if (video != TsVideo.h264) return;
+    for (var i = payload; fresh == null && i < _packet; i++) {
+      if (_zeros == 3) {
+        final type = p[i] & 0x1F;
+        if (type == 5 || type == 1) fresh = type == 5;
+        _zeros = 0;
+      } else if (p[i] == 0) {
+        _zeros = _zeros < 2 ? _zeros + 1 : 2;
+      } else {
+        // Trois, c'est « 0 0 1 » : l'octet suivant dit la nature.
+        _zeros = _zeros == 2 && p[i] == 1 ? 3 : 0;
+      }
+    }
   }
 
   void _begin(int time) {
@@ -149,12 +222,15 @@ class TsSegmenter {
     final fields = p[at + 7] >> 6;
     if (fields < 2) return null;
     final i = fields == 3 && at + 19 <= _packet ? at + 14 : at + 9;
-    return (p[i] >> 1 & 0x07) << 30 |
-        p[i + 1] << 22 |
-        p[i + 2] >> 1 << 15 |
-        p[i + 3] << 7 |
-        p[i + 4] >> 1;
+    return _stamp(p, i);
   }
+
+  static int _stamp(Uint8List p, int i) =>
+      (p[i] >> 1 & 0x07) << 30 |
+      p[i + 1] << 22 |
+      p[i + 2] >> 1 << 15 |
+      p[i + 3] << 7 |
+      p[i + 4] >> 1;
 
   bool _isKey(Uint8List p, int at) {
     final marked = p[3] & 0x20 != 0 && p[4] > 0 && p[5] & 0x40 != 0;

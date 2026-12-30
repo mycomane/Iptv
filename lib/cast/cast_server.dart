@@ -12,18 +12,17 @@ import 'ts_segmenter.dart';
 class CastServer {
   CastServer._(this._server, this._host, this._source);
 
-  /// Morceaux annoncés, puis gardés un peu plus longtemps : la télé peut encore
-  /// en demander un qui vient de sortir de la liste.
-  static const _listed = 12;
-  static const _kept = 16;
+  /// Morceaux annoncés qu'on garde, pour une télé qui a pris du retard.
+  static const _kept = 24;
+  static const _maxKeptBytes = 80 * 1024 * 1024;
 
-  /// Durée annoncée d'un coup au départ : une télé commence à trois morceaux
-  /// de la fin, et garde donc à peu près ça chez elle.
-  static const _lead = 15.0;
+  /// Durée annoncée d'un coup au départ : c'est la réserve de la télé, qui
+  /// commence au début de la liste.
+  static const _lead = 24.0;
 
   /// Durée à avoir reçue avant d'inviter la télé. Ce qui dépasse [_lead] reste
   /// ici et couvre les coupures du fournisseur.
-  static const enough = 30.0;
+  static const enough = 32.0;
 
   /// Connexion lente : on n'attend pas plus longtemps, si [_lead] est là.
   static const _longWait = Duration(seconds: 45);
@@ -35,7 +34,7 @@ class CastServer {
   final String _host;
   final Uri _source;
   final _client = HttpClient();
-  final _segmenter = TsSegmenter();
+  final _segmenter = TsSegmenter(patience: 10);
   final _segments = <TsSegment>[];
   final _ready = Completer<TsVideo>();
   final String _token = List.generate(
@@ -43,6 +42,9 @@ class CastServer {
     (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
   ).join();
   int _first = 0;
+
+  /// Durée de chaque morceau annoncé, depuis le début.
+  final _durations = <double>[];
   bool _closed = false;
 
   /// Morceaux de [_segments] déjà annoncés à la télé.
@@ -72,8 +74,23 @@ class CastServer {
   /// est connu s'il ne peut pas passer.
   Future<TsVideo> get ready => _ready.future;
 
-  /// Dernière demande de la télé.
-  DateTime? lastRequest;
+  /// Débit du dernier morceau pris par la télé, et le morceau lui-même.
+  double _tvMbps = 0;
+  int _taken = -1;
+
+  /// Morceaux pris et annoncés, débits de la télé et de la vidéo en Mb/s, et si
+  /// le départ dépend d'images qu'on n'a pas.
+  ({int taken, int listed, double tv, double video, bool open})? get progress {
+    if (_shown == 0) return null;
+    final last = _segments[_shown - 1];
+    return (
+      taken: _taken + 1,
+      listed: _durations.length,
+      tv: _tvMbps,
+      video: last.bytes.length * 8 / 1e6 / last.seconds,
+      open: _segmenter.fresh == false,
+    );
+  }
 
   /// [host] est l'adresse de l'appareil sur le Wi-Fi.
   static Future<CastServer> start(Uri source, String host) async {
@@ -117,6 +134,8 @@ class CastServer {
     }
   }
 
+  int get _heldBytes => _segments.fold(0, (sum, s) => sum + s.bytes.length);
+
   int get _waitingBytes =>
       _segments.skip(_shown).fold(0, (sum, s) => sum + s.bytes.length);
 
@@ -128,11 +147,17 @@ class CastServer {
     _target = _segmenter.maxSeconds = max(4, (longest + 0.5).ceil());
     var lead = 0.0;
     while (_shown < _segments.length && (_shown < 3 || lead < _lead)) {
-      lead += _segments[_shown++].seconds;
+      lead += _announce();
     }
     _due = _segments[_shown - 1].seconds;
     _clock.start();
     _timer = Timer.periodic(const Duration(milliseconds: 200), (_) => _show());
+  }
+
+  double _announce() {
+    final seconds = _segments[_shown++].seconds;
+    _durations.add(seconds);
+    return seconds;
   }
 
   void _show() {
@@ -144,29 +169,36 @@ class CastServer {
       _due = _now - _lead;
     }
     while (_shown < _segments.length && _now >= _due) {
-      _due += _segments[_shown++].seconds;
+      _due += _announce();
     }
-    while (_shown > _kept) {
+    while (_shown > _kept ||
+        _shown > 8 && _heldBytes - _waitingBytes > _maxKeptBytes) {
       _segments.removeAt(0);
       _first++;
       _shown--;
     }
   }
 
-  String _playlist() {
-    final skipped = max(0, _shown - _listed);
-    return [
-      '#EXTM3U',
-      '#EXT-X-VERSION:3',
-      '#EXT-X-TARGETDURATION:$_target',
-      '#EXT-X-MEDIA-SEQUENCE:${_first + skipped}',
-      for (final (i, s) in _segments.indexed.take(_shown).skip(skipped)) ...[
-        '#EXTINF:${s.seconds.toStringAsFixed(3)},',
-        '${_first + i}.ts',
-      ],
-      '',
-    ].join('\n');
-  }
+  /// La liste ne raccourcit jamais, même si les vieux morceaux n'existent plus.
+  /// Le lecteur de Google fixe sa fenêtre sur la première liste : avec une liste
+  /// qui glisse, il ne lui reste que quelques secondes, et au moindre retard il
+  /// saute en avant, là où il n'a rien d'avance, et fige sans fin.
+  ///
+  /// Il commence au tout début : partir au milieu d'un morceau lui donnerait des
+  /// images qui dépendent d'autres qu'il n'a pas, et son décodeur s'arrête.
+  String _playlist() => [
+    '#EXTM3U',
+    '#EXT-X-VERSION:6',
+    '#EXT-X-TARGETDURATION:$_target',
+    '#EXT-X-PLAYLIST-TYPE:EVENT',
+    '#EXT-X-START:TIME-OFFSET=0.1',
+    '#EXT-X-MEDIA-SEQUENCE:0',
+    for (final (i, seconds) in _durations.indexed) ...[
+      '#EXTINF:${seconds.toStringAsFixed(3)},',
+      '$i.ts',
+    ],
+    '',
+  ].join('\n');
 
   Future<void> _serve(HttpRequest request) async {
     final response = request.response;
@@ -182,7 +214,6 @@ class CastServer {
       response.statusCode = HttpStatus.notFound;
       return response.close();
     }
-    lastRequest = DateTime.now();
     if (path.last == 'live.m3u8') {
       await _send(
         request,
@@ -197,7 +228,11 @@ class CastServer {
       response.statusCode = HttpStatus.notFound;
       return response.close();
     }
-    await _send(request, 'video/mp2t', _segments[index].bytes);
+    final bytes = _segments[index].bytes;
+    final clock = Stopwatch()..start();
+    await _send(request, 'video/mp2t', bytes);
+    _taken = number;
+    _tvMbps = bytes.length * 8 / max(1, clock.elapsedMicroseconds);
   }
 
   Future<void> _send(HttpRequest request, String type, Uint8List bytes) {

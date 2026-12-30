@@ -124,6 +124,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   Future<void> _sendToTv() async {
     final target = await chooseTv(context);
     if (target == null || !mounted) return;
+    _caster.format = _player.session?.stats.format ?? '';
     setState(() => _casting = true);
     _player.close();
     await _floating.suspend();

@@ -84,6 +84,57 @@ void main() {
     skip: !hasFfmpeg,
   );
 
+  test(
+    'GOP ouverts : départ propre, sur une image neuve si possible',
+    () async {
+      final open = await _ts(
+        'libx264 -preset veryfast -bf 2',
+        '-x264-params open-gop=1:scenecut=0:repeat-headers=1',
+      );
+      // Le flux est pris en route : son image neuve du début est passée.
+      final late = Uint8List.sublistView(open, open.length ~/ 188 ~/ 20 * 188);
+      final segmenter = TsSegmenter(patience: 10);
+      final segments = segmenter.add(late);
+      expect(segmenter.fresh, isFalse);
+      expect(segments.length, inInclusiveRange(5, 7));
+      final dir = Directory.systemTemp.createTempSync('cast');
+      final file = File('${dir.path}/a.ts')
+        ..writeAsBytesSync([for (final s in segments) ...s.bytes]);
+      // Rien ne s'affiche avant la première image complète, et aucun trou.
+      final times =
+          (await _probe(file.path, [
+                ...'-select_streams v -show_entries packet=pts_time'.split(' '),
+              ]))
+              .trim()
+              .split('\n')
+              .map((l) => double.parse(l.split(',').first))
+              .toList();
+      expect(times.first, times.reduce((a, b) => a < b ? a : b));
+      final counts = <int>[];
+      final bytes = file.readAsBytesSync();
+      final pid = (bytes[188 * 2 + 1] & 0x1F) << 8 | bytes[188 * 2 + 2];
+      for (var i = 0; i < bytes.length; i += 188) {
+        if (((bytes[i + 1] & 0x1F) << 8 | bytes[i + 2]) != pid) continue;
+        if (bytes[i + 3] & 0x10 != 0) counts.add(bytes[i + 3] & 0x0F);
+      }
+      for (var i = 1; i < counts.length; i++) {
+        expect(counts[i], (counts[i - 1] + 1) % 16);
+      }
+      dir.deleteSync(recursive: true);
+
+      // Une vraie image neuve arrive un peu plus tard : on part d'elle.
+      final again = TsSegmenter(patience: 10)
+        ..add(
+          Uint8List.fromList([
+            ...late.take(late.length ~/ 188 ~/ 9 * 188),
+            ...open,
+          ]),
+        );
+      expect(again.fresh, isTrue);
+    },
+    skip: !hasFfmpeg,
+  );
+
   test('l’iPhone sert la chaîne en HLS, lisible par un vrai lecteur', () async {
     final ts = await _ts('libx264 -preset ultrafast');
     final source = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -105,7 +156,10 @@ void main() {
     // Une télé relit la liste au rythme annoncé : il doit être juste.
     expect(playlist, contains('#EXT-X-TARGETDURATION:5'));
     expect(playlist, contains('#EXT-X-MEDIA-SEQUENCE:0'));
-    expect('.ts'.allMatches(playlist), hasLength(4));
+    expect('.ts'.allMatches(playlist), hasLength(6));
+    // Le lecteur de Google part ainsi sur une image propre.
+    expect(playlist, contains('#EXT-X-START:TIME-OFFSET=0.1'));
+    expect(playlist, contains('#EXT-X-PLAYLIST-TYPE:EVENT'));
     final wrong = await (await client.getUrl(
       server.uri.replace(path: '/autre/live.m3u8'),
     )).close();
@@ -229,7 +283,8 @@ void main() {
       ], 'Sports');
       await tv.until(() => caster.state == CastState.playing);
       expect(caster.label, 'HD');
-      expect(caster.message, matches(r'^Sur Salon\nEn réserve : 1\d s$'));
+      expect(caster.message, matches(r'^Sur Salon\nEn réserve : \d+ s$'));
+      expect(caster.diagnosis, contains('Morceaux pris 0 sur'));
       expect(uhd.openLive, 0);
       expect(hd.peakLive, 1);
       // La télé ne voit jamais l'abonnement.
