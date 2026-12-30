@@ -67,6 +67,9 @@ class Caster extends ChangeNotifier {
   String? _lastDiagnosis;
   int _restarts = 0;
 
+  /// Depuis quand l'image est figée sur la télé.
+  Stopwatch? _frozen;
+
   /// Version envoyée.
   String? label;
   RelayStatus? _relayStatus;
@@ -129,6 +132,7 @@ class Caster extends ChangeNotifier {
     _loaded = false;
     _lastDiagnosis = null;
     _restarts = 0;
+    _frozen = null;
     notifyListeners();
     _second = Timer.periodic(
       const Duration(seconds: 1),
@@ -196,7 +200,20 @@ class Caster extends ChangeNotifier {
         }
         if (state == CastState.waiting && this.state == CastState.playing) {
           _restarts++;
+          _frozen = Stopwatch()..start();
           onEvent?.call('${_freeze(server.reserve)}\n$diagnosis');
+        }
+        if (state == CastState.playing) {
+          if (_frozen?.elapsedMilliseconds case final ms?) {
+            final seconds = (ms / 1000).toStringAsFixed(1);
+            onEvent?.call(
+              tr(
+                'La télé est repartie après $seconds s.',
+                'The TV resumed after $seconds s.',
+              ),
+            );
+          }
+          _frozen = null;
         }
         this.state = state;
         server.held = state == CastState.paused;
