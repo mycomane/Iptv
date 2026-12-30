@@ -35,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variante: [nouveau-1, nouveau-2, nouveau-3, nouveau-4, nouveau-5]
+        variante: [ancien-1, nouveau-1, nouveau-2]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -50,9 +50,13 @@ jobs:
           name: essai
       - name: Compiler
         run: |
+          f=third_party/media_kit_video/ios/Classes/plugin/common/VideoOutput.swift
           case "${{ matrix.variante }}" in ancien*)
-            git checkout bef75aa -- lib third_party ;;
+            git checkout 48c5eb8 -- third_party ;;
           esac
+          # Un appareil très lent à lâcher l'image : huit secondes.
+          perl -0pi -e 's/main\.async \{(\s+\/\/ Textures must be unregistered)/main.asyncAfter(deadline: .now() + 8) {$1/' "$f"
+          grep -n "now() + 8" "$f"
           flutter build ios --simulator --debug -t tool/iphone_demo.dart --dart-define=ENVOI=true
       - name: Envoyer
         run: |
@@ -68,7 +72,7 @@ jobs:
           xcrun simctl bootstatus "$id" -b > /dev/null
           sleep 30 # Un simulateur qui vient de démarrer est très lent.
           xcrun simctl install "$id" build/ios/iphonesimulator/Runner.app
-          for t in 1 2 3 4; do
+          for t in 1 2; do
             rm -f /tmp/iphone_demo
             xcrun simctl launch --console-pty "$id" com.mycomane.iptv > "ecrans/appli-$t.log" 2>&1 &
             for w in $(seq 120); do sleep 0.5; pgrep -f Runner.app/Runner > /dev/null && break; done

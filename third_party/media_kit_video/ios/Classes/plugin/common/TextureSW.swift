@@ -8,7 +8,8 @@ public class TextureSW: NSObject, FlutterTexture, ResizableTextureProtocol {
   public typealias UpdateCallback = () -> Void
 
   private let handle: OpaquePointer
-  private let updateCallback: UpdateCallback
+  private let hook: UpdateHook
+  private let life: OutputLife
   private var renderContext: OpaquePointer?
   private var textureContexts = SwappableObjectManager<TextureSWContext>(
     objects: [],
@@ -17,10 +18,12 @@ public class TextureSW: NSObject, FlutterTexture, ResizableTextureProtocol {
 
   init(
     handle: OpaquePointer,
+    life: OutputLife,
     updateCallback: @escaping UpdateCallback
   ) {
     self.handle = handle
-    self.updateCallback = updateCallback
+    self.life = life
+    hook = UpdateHook(updateCallback)
 
     super.init()
 
@@ -59,12 +62,10 @@ public class TextureSW: NSObject, FlutterTexture, ResizableTextureProtocol {
     mpv_render_context_set_update_callback(
       renderContext,
       { (ctx) in
-        let that = unsafeBitCast(ctx, to: TextureSW.self)
-        DispatchQueue.main.async {
-          that.updateCallback()
-        }
+        let hook = Unmanaged<UpdateHook>.fromOpaque(ctx!).takeUnretainedValue()
+        DispatchQueue.main.async { hook.call() }
       },
-      UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque())
+      Unmanaged.passUnretained(hook).toOpaque()
     )
   }
 

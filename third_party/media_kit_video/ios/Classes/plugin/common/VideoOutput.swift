@@ -4,6 +4,24 @@
   import FlutterMacOS
 #endif
 
+/// Ajout de Trivue : [ended] est appelé quand plus personne ne dessine, donc
+/// quand mpv peut se fermer.
+final class OutputLife {
+  var ended: (() -> Void)?
+
+  deinit {
+    if let ended = ended { DispatchQueue.main.async(execute: ended) }
+  }
+}
+
+/// Ajout de Trivue : ce que mpv appelle depuis son fil. La texture, elle,
+/// pourrait déjà être en train de disparaître.
+final class UpdateHook {
+  let call: () -> Void
+
+  init(_ call: @escaping () -> Void) { self.call = call }
+}
+
 // This class creates and manipulates the different types of FlutterTexture,
 // handles resizing, rendering calls, and notify Flutter when a new frame is
 // available to render.
@@ -29,6 +47,7 @@ public class VideoOutput: NSObject {
   private let registry: FlutterTextureRegistry
   private let textureUpdateCallback: TextureUpdateCallback
   private let worker: Worker = .init()
+  let life = OutputLife()
   private var width: Int64?
   private var height: Int64?
   private var texture: ResizableTextureProtocol!
@@ -156,6 +175,7 @@ public class VideoOutput: NSObject {
       let hardware = TextureHW(
         handle: handle,
         detached: reduced,
+        life: life,
         // Use `weak self` to prevent memory leaks
         updateCallback: { [weak self]() in
           guard let that = self else {
@@ -173,6 +193,7 @@ public class VideoOutput: NSObject {
       texture = SafeResizableTexture(
         TextureSW(
           handle: handle,
+          life: life,
           // Use `weak self` to prevent memory leaks
           updateCallback: { [weak self]() in
             guard let that = self else {

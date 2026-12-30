@@ -44,13 +44,11 @@ public class VideoOutputManager: NSObject {
   }
 
   public func destroy(
-    handle: Int64
+    handle: Int64,
+    done: @escaping () -> Void
   ) {
-    let videoOutput = self.videoOutputs[handle]
-    if videoOutput == nil {
-      return
-    }
-
+    guard let videoOutput = self.videoOutputs[handle] else { return done() }
+    videoOutput.life.ended = done
     self.videoOutputs[handle] = nil
   }
 }

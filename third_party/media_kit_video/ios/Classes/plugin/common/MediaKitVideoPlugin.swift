@@ -129,7 +129,7 @@ public class MediaKitVideoPlugin: NSObject, FlutterPlugin {
 
   private func handleDisposeMethodCall(
     _ arguments: Any?,
-    _ result: FlutterResult
+    _ result: @escaping FlutterResult
   ) {
     let args = arguments as? [String: Any]
     let handleStr = args?["handle"] as! String
@@ -137,11 +137,9 @@ public class MediaKitVideoPlugin: NSObject, FlutterPlugin {
 
     assert(handle != nil, "handle must be an Int64")
 
-    videoOutputManager.destroy(
-      handle: handle!
-    )
-
-    result(nil)
+    // Trivue : répond une fois l'image vraiment lâchée. Le lecteur se ferme
+    // ensuite; plus tôt, mpv arrête toute l'appli.
+    videoOutputManager.destroy(handle: handle!) { result(nil) }
   }
 
   private func handleEnterNativeFullscreenMethodCall(
