@@ -51,6 +51,15 @@ class TsSegmenter {
   bool _skipping = false;
   int _removed = 0;
 
+  /// Trous de la chaîne elle-même, tels que reçus : des paquets manquent, ou
+  /// l'heure des images saute. La télé les montre comme de petits à-coups.
+  int gaps = 0;
+  int? _counter;
+  int? _lastTime;
+
+  /// Un trou fait souvent les deux; on ne le compte qu'une fois.
+  bool _gap = false;
+
   /// Durée passée avant le premier morceau, faute d'image complète.
   double lead = 0;
 
@@ -83,6 +92,13 @@ class TsSegmenter {
     var payload = 4;
     if (p[3] & 0x20 != 0) payload += 1 + p[4];
     final readable = p[3] & 0x10 != 0 && p[3] & 0xC0 == 0 && payload < _packet;
+    if (pid == _videoPid && p[3] & 0x10 != 0) {
+      final counter = p[3] & 0x0F;
+      if (_counter case final last? when counter != last) {
+        if (counter != (last + 1) & 0x0F) _gap = true;
+      }
+      _counter = counter;
+    }
     TsSegment? done;
     if (starts && readable) {
       if (pid == 0) {
@@ -119,6 +135,13 @@ class TsSegmenter {
     final time = _time(p, at);
     if (time == null) return null;
     _firstTime ??= time;
+    if (_lastTime case final last?) {
+      final step = _signed(time - last) / 90000;
+      if (step < 0 || step > 0.3) _gap = true;
+    }
+    _lastTime = time;
+    if (_gap && _current != null) gaps++;
+    _gap = false;
     final key = _isKey(p, at);
     final current = _current;
     if (current == null) {

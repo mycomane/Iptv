@@ -84,7 +84,15 @@ class CastServer {
 
   /// Morceaux pris et annoncés, débits de la télé et de la vidéo en Mb/s, et si
   /// le départ dépend d'images qu'on n'a pas.
-  ({int taken, int listed, int lists, double tv, double video, bool open})?
+  ({
+    int taken,
+    int listed,
+    int lists,
+    double tv,
+    double video,
+    int gaps,
+    bool open,
+  })?
   get progress {
     if (_shown == 0) return null;
     final last = _segments[_shown - 1];
@@ -94,6 +102,7 @@ class CastServer {
       lists: _lists,
       tv: _tvMbps,
       video: last.bytes.length * 8 / 1e6 / last.seconds,
+      gaps: _segmenter.gaps,
       open: _segmenter.fresh == false,
     );
   }

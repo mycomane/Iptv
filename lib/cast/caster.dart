@@ -58,6 +58,7 @@ class Caster extends ChangeNotifier {
         'TV ${p.tv.round()} Mbps for ${p.video.toStringAsFixed(1)}',
       ),
       tr('liste lue ${p.lists} fois', 'list read ${p.lists} times'),
+      tr('trous de la chaîne : ${p.gaps}', 'channel gaps: ${p.gaps}'),
       if (p.open) tr('départ ouvert', 'open start'),
     ].join(' · '),
   };
