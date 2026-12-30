@@ -100,6 +100,9 @@ class MkvTrack {
   int width = 0;
   int height = 0;
   double rate = 0;
+
+  /// Avance à retirer des temps, en secondes.
+  double delay = 0;
   int channels = 2;
 
   /// Début de chaque image retiré du fichier pour gagner de la place.
@@ -249,6 +252,8 @@ class MkvFile implements FilmFile {
             track.codec = String.fromCharCodes(p.data).replaceAll('\x00', '');
           case 0x22B59C:
             track.language = String.fromCharCodes(p.data);
+          case 0x56AA:
+            track.delay = _uint(p.data) / 1e9;
           case 0x63A2:
             track.private = p.data;
           case 0xE0:
@@ -357,7 +362,7 @@ class MkvFile implements FilmFile {
     final frames = _frames(data, size + 3, flags >> 1 & 3);
     return (
       track: number,
-      time: (clusterTime + offset) * _scale,
+      time: (clusterTime + offset) * _scale - track.delay,
       key: key ?? flags & 0x80 != 0,
       frames: track.zipped
           ? [for (final f in frames) Uint8List.fromList(zlib.decode(f))]
