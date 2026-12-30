@@ -222,6 +222,30 @@ void main() {
     await tv.close();
   });
 
+  test('morceaux : aucun son coupé en deux', () async {
+    final ts = await _ts('libx264 -preset ultrafast');
+    final whole = TsSegmenter(wholeSounds: true);
+    final plain = TsSegmenter();
+    final parts = whole.add(ts);
+    // Le son de chaque morceau commence par un début, et rien ne se perd.
+    int sound(Uint8List bytes) {
+      var n = 0;
+      for (var i = 0; i < bytes.length; i += 188) {
+        if ((bytes[i + 1] & 0x1F) << 8 | bytes[i + 2] != 0x101) continue;
+        if (n++ == 0) expect(bytes[i + 1] & 0x40, isNot(0));
+      }
+      return n;
+    }
+
+    final total = parts.fold(0, (sum, s) => sum + sound(s.bytes));
+    expect(total + sound(whole.pending), greaterThan(500));
+    expect(parts.length, greaterThan(8));
+    expect(
+      [for (final s in parts) s.seconds],
+      [for (final s in plain.add(ts).take(parts.length)) s.seconds],
+    );
+  }, skip: !hasFfmpeg);
+
   test('Chromecast : une fausse fin relance la télé au même endroit', () async {
     final tv = await _FakeChromecast.start();
     final states = <CastState>[];
@@ -311,7 +335,13 @@ void main() {
       final decoded = await Process.run('ffmpeg', [
         ...'-v error -i $given -t 6 -f null -'.split(' '),
       ]);
-      expect(decoded.stderr, isEmpty);
+      expect(
+        // Le faux fournisseur rejoue sa vidéo de 40 s : une image s'y répète.
+        '${decoded.stderr}'
+            .split('\n')
+            .where((l) => l.isNotEmpty && !l.contains('non monotonically')),
+        isEmpty,
+      );
       caster.togglePause();
       await tv.until(() => caster.state == CastState.paused);
       await caster.stop();

@@ -31,6 +31,9 @@ class CastDevices extends ChangeNotifier {
     await _call<void>('browse', true);
   }
 
+  /// Ouvre la liste des télés d'Apple.
+  Future<void> pickAirPlay() => _call<void>('pick');
+
   Future<void> stopLooking() => _call<void>('browse', false);
 
   /// Garde l'appli éveillée en arrière-plan : c'est elle qui sert la vidéo.
@@ -75,6 +78,9 @@ class CastDevices extends ChangeNotifier {
 /// Le lecteur d'Apple, qui passe lui-même la vidéo à la télé.
 class _AirPlay extends CastTarget {
   _AirPlay({required super.name});
+
+  @override
+  bool get showsMusic => true;
 
   @override
   Future<void> load(Uri uri, String title) =>

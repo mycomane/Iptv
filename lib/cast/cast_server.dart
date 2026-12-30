@@ -35,7 +35,7 @@ class CastServer {
   final String _host;
   final Uri _source;
   final _client = HttpClient();
-  final _segmenter = TsSegmenter(patience: 10);
+  final _segmenter = TsSegmenter(patience: 10, wholeSounds: true);
   final _segments = <TsSegment>[];
   final _ready = Completer<TsVideo>();
   final String _token = List.generate(

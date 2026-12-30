@@ -15,17 +15,58 @@ import 'touch.dart';
 /// Demande sur quelle télé envoyer l'image.
 Future<CastTarget?> chooseTv(BuildContext context) async {
   final devices = CastDevices.instance;
-  unawaited(devices.look());
+  final looking = devices.look();
   final chosen = await showDialog<CastTarget>(
     context: context,
-    builder: (_) => const _TvList(),
+    builder: (_) => _TvList(looking: looking),
   );
   unawaited(devices.stopLooking());
   return chosen;
 }
 
-class _TvList extends StatelessWidget {
-  const _TvList();
+class _TvList extends StatefulWidget {
+  const _TvList({required this.looking});
+
+  /// Se termine quand on sait si une télé AirPlay est déjà choisie.
+  final Future<void> looking;
+
+  @override
+  State<_TvList> createState() => _TvListState();
+}
+
+class _TvListState extends State<_TvList> {
+  bool _ready = false;
+  String? _before;
+
+  @override
+  void initState() {
+    super.initState();
+    final devices = CastDevices.instance..addListener(_onChange);
+    unawaited(
+      widget.looking.whenComplete(() {
+        _before = devices.airPlay;
+        _ready = true;
+      }),
+    );
+  }
+
+  @override
+  void dispose() {
+    CastDevices.instance.removeListener(_onChange);
+    super.dispose();
+  }
+
+  /// La télé vient d'être choisie dans la liste d'Apple : on commence. Sinon
+  /// elle ne reçoit que le son, avec une note de musique.
+  void _onChange() {
+    final devices = CastDevices.instance;
+    if (!_ready || devices.airPlay == _before) return;
+    _before = devices.airPlay;
+    if (_before == null || !mounted) return;
+    if (ModalRoute.of(context)?.isCurrent ?? false) {
+      Navigator.of(context).pop(devices.airPlayTarget());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -73,13 +114,14 @@ class _TvList extends StatelessWidget {
                     ),
                   ),
                 ListTile(
+                  onTap: () => unawaited(devices.pickAirPlay()),
                   title: Text(
                     tr('Choisir une télé AirPlay', 'Choose an AirPlay TV'),
                   ),
                   subtitle: Text(
                     tr(
-                      'Touche le symbole, puis choisis-la ci-dessus.',
-                      'Tap the icon, then choose it above.',
+                      'L’envoi commence dès que tu l’as choisie.',
+                      'It starts as soon as you choose it.',
                     ),
                   ),
                   leading: SizedBox.square(

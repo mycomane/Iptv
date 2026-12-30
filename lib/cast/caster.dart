@@ -104,12 +104,19 @@ class Caster extends ChangeNotifier {
         'Connexion coupée. Nouvel essai…',
         'Connection lost. Trying again…',
       ),
-      _ when _server != null && !_loaded => tr(
-        'Mise en réserve : ${_server!.reserve.round()} s '
-            'sur ${CastServer.enough.round()}',
-        'Buffering: ${_server!.reserve.round()} s '
-            'of ${CastServer.enough.round()}',
-      ),
+      _ when _server != null && !_loaded =>
+        tr(
+              'Mise en réserve : ${_server!.reserve.round()} s '
+                  'sur ${CastServer.enough.round()}',
+              'Buffering: ${_server!.reserve.round()} s '
+                  'of ${CastServer.enough.round()}',
+            ) +
+            (target!.showsMusic
+                ? tr(
+                    '\nLa télé montre une note de musique en attendant : c’est normal.',
+                    '\nThe TV shows a music note in the meantime: that’s normal.',
+                  )
+                : ''),
       _ => tr(
         'Préparation de l’image pour $name…',
         'Preparing the picture for $name…',

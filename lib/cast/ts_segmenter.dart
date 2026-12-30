@@ -8,7 +8,11 @@ typedef TsSegment = ({Uint8List bytes, double seconds});
 /// Découpe un flux MPEG-TS en morceaux qui commencent chacun sur une image
 /// complète, pour en faire du HLS. Rien n'est recompressé.
 class TsSegmenter {
-  TsSegmenter({this.minSeconds = 4, this.patience = 0});
+  TsSegmenter({
+    this.minSeconds = 4,
+    this.patience = 0,
+    this.wholeSounds = false,
+  });
 
   static const _packet = 188;
   static const _wrap = 1 << 33;
@@ -26,6 +30,20 @@ class TsSegmenter {
   /// décodeur à neuf (IDR). Bien des chaînes n'en envoient que rarement; partir
   /// sur une autre peut arrêter le lecteur d'une télé.
   final double patience;
+
+  /// Chaque morceau contient des bouts de son entiers. L'image suivante arrive
+  /// toujours au milieu de l'un d'eux; une télé qui lit les morceaux un à un
+  /// perdrait le bout coupé.
+  final bool wholeSounds;
+  final _sounds = <int>{};
+
+  /// Le morceau qui attend la fin de ses sons, et ceux qui manquent.
+  BytesBuilder? _closing;
+  double _closingSeconds = 0;
+  final _unfinished = <int>{};
+
+  /// Au-delà, un son s'est arrêté : on n'attend plus.
+  static const _soundWait = 0.7;
 
   /// Le premier morceau commence sur une telle image. Nul si on ne sait pas.
   bool? fresh;
@@ -115,7 +133,11 @@ class TsSegmenter {
     // Avant la première image complète, rien n'est montrable.
     if (_current case final current?) {
       if (pid != _videoPid) {
-        current.add(p);
+        if (starts && readable) {
+          if (_isSound(p, payload)) _sounds.add(pid);
+          _unfinished.remove(pid);
+        }
+        (_unfinished.contains(pid) ? _closing! : current).add(p);
       } else if (_skipping) {
         if (p[3] & 0x10 != 0) _removed++;
       } else if (_removed % 16 == 0) {
@@ -128,7 +150,22 @@ class TsSegmenter {
         );
       }
     }
+    if (_closing != null && _unfinished.isEmpty) done ??= _close();
     return done;
+  }
+
+  static bool _isSound(Uint8List p, int at) =>
+      at + 4 <= _packet &&
+      p[at] == 0 &&
+      p[at + 1] == 0 &&
+      p[at + 2] == 1 &&
+      (p[at + 3] & 0xE0 == 0xC0 || p[at + 3] == 0xBD);
+
+  TsSegment _close() {
+    final bytes = _closing!.takeBytes();
+    _closing = null;
+    _unfinished.clear();
+    return (bytes: bytes, seconds: _closingSeconds);
   }
 
   TsSegment? _onImage(Uint8List p, int at) {
@@ -161,9 +198,17 @@ class TsSegmenter {
       return null;
     }
     final seconds = _signed(time - _start) / 90000;
+    if (_closing != null && seconds.abs() > _soundWait) return _close();
     // Un recul viendrait d'images dans le désordre : on attend la suivante.
     if (seconds < 0) return null;
     if (seconds < (key ? minSeconds - _jitter : maxSeconds)) return null;
+    if (wholeSounds && _sounds.isNotEmpty) {
+      _closing = current;
+      _closingSeconds = seconds;
+      _unfinished.addAll(_sounds);
+      _begin(time);
+      return null;
+    }
     final bytes = current.takeBytes();
     _begin(time);
     return (bytes: bytes, seconds: seconds);

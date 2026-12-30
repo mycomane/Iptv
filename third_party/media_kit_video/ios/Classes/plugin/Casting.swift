@@ -23,6 +23,11 @@ final class Casting: NSObject {
   /// nouvel essai, pour que la télé ne reçoive que la vidéo.
   private var hush = false
 
+  /// Un appel a pris le son, et la vidéo jouait avant lui.
+  private var interrupted = false
+  private var wanted = false
+  private weak var button: AirPlayButton?
+
   func attach(registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(
       name: "trivue/cast", binaryMessenger: registrar.messenger())
@@ -34,6 +39,12 @@ final class Casting: NSObject {
     NotificationCenter.default.addObserver(
       self, selector: #selector(routeChanged),
       name: AVAudioSession.routeChangeNotification, object: nil)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(soundTaken),
+      name: AVAudioSession.interruptionNotification, object: nil)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(resume),
+      name: UIApplication.didBecomeActiveNotification, object: nil)
   }
 
   private func handle(_ call: FlutterMethodCall, _ result: FlutterResult) {
@@ -43,6 +54,9 @@ final class Casting: NSObject {
       result(nil)
     case "route":
       result(route)
+    case "pick":
+      button?.press()
+      result(nil)
     case "awake":
       casting = call.arguments as? Bool ?? false
       stayAwake(casting)
@@ -53,9 +67,11 @@ final class Casting: NSObject {
       load(url)
       result(nil)
     case "play":
+      wanted = true
       player?.play()
       result(nil)
     case "pause":
+      wanted = false
       player?.pause()
       result(nil)
     case "stop":
@@ -117,7 +133,8 @@ final class Casting: NSObject {
     // mpv, en rouvrant le son, peut l'arrêter.
     watch = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) {
       [weak self] _ in
-      guard let self = self, !self.hush, let silence = self.silence,
+      guard let self = self, !self.hush, !self.interrupted,
+        let silence = self.silence,
         !silence.isPlaying
       else { return }
       self.openSession()
@@ -130,10 +147,43 @@ final class Casting: NSObject {
     if !casting && silence != nil { stayAwake(false) }
   }
 
-  private func openSession() {
+  @discardableResult
+  private func openSession() -> Bool {
     let session = AVAudioSession.sharedInstance()
     try? session.setCategory(.playback, mode: .moviePlayback)
-    try? session.setActive(true)
+    do {
+      try session.setActive(true)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  // MARK: Appels
+
+  @objc private func soundTaken(_ note: Notification) {
+    guard
+      let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+      let type = AVAudioSession.InterruptionType(rawValue: raw)
+    else { return }
+    DispatchQueue.main.async {
+      if type == .began {
+        self.interrupted = self.casting
+      } else {
+        self.resume()
+      }
+    }
+  }
+
+  /// L'appel est fini : la vidéo repart où elle était. iOS ne le dit pas
+  /// toujours; on essaie donc aussi quand l'appli revient à l'écran.
+  @objc private func resume() {
+    guard interrupted, openSession() else { return }
+    interrupted = false
+    guard casting else { return }
+    silence?.play()
+    if wanted { player?.play() }
+    checkRoute(after: 8)
   }
 
   // MARK: AirPlay
@@ -153,7 +203,18 @@ final class Casting: NSObject {
     DispatchQueue.main.async {
       let route = self.route
       self.channel?.invokeMethod("route", arguments: route)
-      if route == nil && self.player != nil { self.tell("ended") }
+      // Un appel change la sortie du son juste avant de s'annoncer.
+      if route == nil { self.checkRoute(after: 2) }
+    }
+  }
+
+  /// La télé n'est plus choisie : la vidéo jouerait sur l'iPhone.
+  private func checkRoute(after seconds: Double) {
+    guard let player = player else { return }
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+      if player === self.player, !self.interrupted, self.route == nil {
+        self.tell("ended")
+      }
     }
   }
 
@@ -169,6 +230,7 @@ final class Casting: NSObject {
     player.allowsExternalPlayback = true
     player.usesExternalPlaybackWhileExternalScreenIsActive = true
     self.player = player
+    wanted = true
     observations = [
       item.observe(\.status) { [weak self] item, _ in
         guard item.status == .failed else { return }
@@ -210,6 +272,10 @@ final class Casting: NSObject {
     player?.pause()
     player?.replaceCurrentItem(with: nil)
     player = nil
+  }
+
+  fileprivate func show(_ button: AirPlayButton) {
+    self.button = button
   }
 
   private func tell(_ state: String) {
@@ -269,7 +335,11 @@ extension Casting: NetServiceBrowserDelegate, NetServiceDelegate {
 private final class AirPlayButtonFactory: NSObject, FlutterPlatformViewFactory {
   func create(
     withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?
-  ) -> FlutterPlatformView { AirPlayButton(frame: frame) }
+  ) -> FlutterPlatformView {
+    let button = AirPlayButton(frame: frame)
+    Casting.shared.show(button)
+    return button
+  }
 }
 
 private final class AirPlayButton: NSObject, FlutterPlatformView {
@@ -284,4 +354,11 @@ private final class AirPlayButton: NSObject, FlutterPlatformView {
   }
 
   func view() -> UIView { picker }
+
+  /// Comme si on touchait le symbole.
+  func press() {
+    for case let button as UIButton in picker.subviews {
+      button.sendActions(for: .touchUpInside)
+    }
+  }
 }

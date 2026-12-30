@@ -17,6 +17,9 @@ abstract class CastTarget {
 
   final String name;
 
+  /// En attendant l'image, la télé montre une note de musique.
+  bool get showsMusic => false;
+
   /// La même liste de morceaux, sans dire qu'elle ne fait que s'allonger.
   static const plainList = 'direct.m3u8';
 
