@@ -25,6 +25,16 @@ import 'focus_tile.dart';
 import 'player_frame.dart';
 import 'title_actions.dart';
 
+/// Ferme l'écran de [context], avec ce qui est ouvert par-dessus : le titre
+/// peut finir pendant qu'on choisit une télé ou une langue.
+void leaveScreen(BuildContext context) {
+  final route = ModalRoute.of(context);
+  if (route == null || !route.isActive) return;
+  Navigator.of(context)
+    ..popUntil((r) => r == route)
+    ..pop();
+}
+
 /// Lecture d'un film ou d'un épisode. Reprend où on était, retient la position,
 /// et enchaîne sur l'épisode suivant.
 class FilmScreen extends StatefulWidget {
@@ -287,7 +297,7 @@ class _FilmScreenState extends State<FilmScreen> with WidgetsBindingObserver {
       _tv = null;
       unawaited(_caster.stop());
       _player.close();
-      Navigator.of(context).pop();
+      leaveScreen(context);
     }
   }
 

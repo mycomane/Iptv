@@ -21,7 +21,7 @@ jobs:
           ffmpeg -v error -f lavfi -i testsrc=size=1280x720:rate=30 -f lavfi -i sine=440 -t 60 \
             -c:v libx264 -preset veryfast -pix_fmt yuv420p -g 60 -b:v 2M -maxrate 2M -bufsize 2M \
             -c:a aac -f mpegts essai.ts
-          ffmpeg -v error -i essai.ts -c copy -bsf:a aac_adtstoasc essai.mkv
+          ffmpeg -v error -stream_loop 3 -i essai.ts -c copy -bsf:a aac_adtstoasc essai.mkv
       - uses: actions/upload-artifact@v4
         with:
           name: essai
@@ -35,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variante: [nouveau-1, nouveau-2, nouveau-3, ancien-1, ancien-2]
+        variante: [nouveau-1, nouveau-2, nouveau-3, nouveau-4, nouveau-5]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -71,10 +71,10 @@ jobs:
           for t in 1 2 3 4; do
             rm -f /tmp/iphone_demo
             xcrun simctl launch --console-pty "$id" com.mycomane.iptv > "ecrans/appli-$t.log" 2>&1 &
-            sleep 8
+            for w in $(seq 120); do sleep 0.5; pgrep -f Runner.app/Runner > /dev/null && break; done
             for i in $(seq 480); do
               sleep 0.5
-              pgrep -f Runner.app/Runner > /dev/null || { echo "essai $t : FERMEE"; tail -20 "ecrans/appli-$t.log"; sleep 45; break; }
+              pgrep -f Runner.app/Runner > /dev/null || { echo "essai $t : FERMEE"; xcrun simctl spawn "$id" log show --last 2m --style compact --predicate 'process == "Runner"' > "ecrans/plantage-$t.txt" 2>&1; tail -20 "ecrans/appli-$t.log"; sleep 45; break; }
               [ -f /tmp/iphone_demo ] || continue
               photo=$(cat /tmp/iphone_demo)
               [ "$photo" = fin ] && break

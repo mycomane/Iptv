@@ -50,7 +50,7 @@ jobs:
           ffmpeg -v error -f lavfi -i testsrc=size=1280x720:rate=30 -f lavfi -i sine=440 -t 60 \
             -c:v libx264 -preset veryfast -pix_fmt yuv420p -g 60 -b:v 2M -maxrate 2M -bufsize 2M \
             -c:a aac -f mpegts essai.ts
-          ffmpeg -v error -i essai.ts -c copy -bsf:a aac_adtstoasc essai.mkv
+          ffmpeg -v error -stream_loop 3 -i essai.ts -c copy -bsf:a aac_adtstoasc essai.mkv
       - uses: actions/upload-artifact@v4
         with:
           name: essai

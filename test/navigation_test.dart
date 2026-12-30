@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show DatabaseConnection, Value;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:iptv/ui/film_screen.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:iptv/catalog/catalog.dart';
@@ -162,6 +164,34 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
   }
+
+  testWidgets('le film finit pendant un choix : tout se ferme', (tester) async {
+    late BuildContext film;
+    await tester.pumpWidget(const MaterialApp(home: Text('fiche')));
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (context) {
+            film = context;
+            return const Text('film');
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    unawaited(
+      showDialog<void>(context: film, builder: (_) => const Text('télés')),
+    );
+    await tester.pumpAndSettle();
+    leaveScreen(film);
+    // Déjà en train de partir : la fiche reste.
+    leaveScreen(film);
+    await tester.pumpAndSettle();
+    expect(find.text('fiche'), findsOneWidget);
+    expect(find.text('film'), findsNothing);
+    expect(find.text('télés'), findsNothing);
+  });
 
   testWidgets('la manette parcourt le formulaire de haut en bas', (
     tester,
