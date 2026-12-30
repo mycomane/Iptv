@@ -1,9 +1,9 @@
 {
-  "version": "0.21.0",
-  "commit": "1afb2ff230724cca7a8078eace99719a52adb297",
-  "sha256": "803cb17bcea42327f18dbd9562ac014ddef9bae1b805cfe60f462a069d8f07c4",
+  "version": "0.21.1",
+  "commit": "0beecd13fa5140cdf2388e5556a492cde37e6de0",
+  "sha256": "78296b9aa916c160415de07fed841ca39ace492ea31e9216071a8f533f65c151",
   "files": {
-    "arm64-v8a": "98a7fef9d9a09be6ee11b2f1e525778e256b4199fc43ed2f7afe9be8602ddf28"
+    "arm64-v8a": "c24432cc8bcf4403cfbe9aa2e2cc431233d8a22aa29d3efb7b4951842800e317"
   },
-  "notes": "Films et séries plus fluides : la télé prend le rythme du film."
+  "notes": "Télé : l'image va directement à l'écran, pour des films plus fluides."
 }
