@@ -1,9 +1,9 @@
 {
-  "version": "0.19.0",
-  "commit": "a6b073506d3a3d6ab69a36381b634f1ee0a78765",
-  "sha256": "cc60a2e4b6d531a4f84a636c3808e6b339f774518037407c14e04bda1947e594",
+  "version": "0.20.1",
+  "commit": "88d33facabf8b7a6b99df677114ce3763aae2e4f",
+  "sha256": "8eb31d6b8740a58e39b8cad786495307a38db1f3437ffec25336222b9d627c19",
   "files": {
-    "arm64-v8a": "efa527f2036b0f8bb1d19df3f61bc3097b304737ff69e176c5d68cf442765110"
+    "arm64-v8a": "6eabc6856834f185d77a10428296fc7e1d3d6c36c5d05bb06dc6f2e8d5ce25bc"
   },
-  "notes": "Nouveaux épisodes signalés. Garde OK sur un épisode pour le marquer vu. Nouvel écran d’ouverture."
+  "notes": "Nouvelle ouverture animée."
 }
