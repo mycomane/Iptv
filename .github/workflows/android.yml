@@ -80,7 +80,13 @@ jobs:
           adb shell settings put secure immersive_mode_confirmations confirmed
           adb reverse tcp:9300 tcp:9300
       - name: Photographier les écrans
-        run: tool/visite_android.sh ecrans
+        run: |
+          # Si le téléphone simulé s'éteint, adb l'attendrait pour toujours.
+          status=0
+          timeout 1500 tool/visite_android.sh ecrans || status=$?
+          cp emulateur.log ecrans/
+          [ $status = 0 ] || { tail -40 emulateur.log; free -m; }
+          exit $status
       - uses: actions/upload-artifact@v4
         if: always()
         with:
