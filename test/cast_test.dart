@@ -102,8 +102,10 @@ void main() {
     final response = await (await client.getUrl(server.uri)).close();
     expect(response.headers.value('access-control-allow-origin'), '*');
     final playlist = await utf8.decodeStream(response);
-    expect(playlist, contains('#EXT-X-MEDIA-SEQUENCE:1'));
-    expect('.ts'.allMatches(playlist), hasLength(8));
+    // Une télé relit la liste au rythme annoncé : il doit être juste.
+    expect(playlist, contains('#EXT-X-TARGETDURATION:5'));
+    expect(playlist, contains('#EXT-X-MEDIA-SEQUENCE:0'));
+    expect('.ts'.allMatches(playlist), hasLength(4));
     final wrong = await (await client.getUrl(
       server.uri.replace(path: '/autre/live.m3u8'),
     )).close();
@@ -113,6 +115,20 @@ void main() {
     ]);
     expect(decoded.exitCode, 0);
     expect(decoded.stderr, isEmpty);
+    // Le fournisseur est muet depuis le début : la suite sort de la réserve, au
+    // rythme de la lecture, et attend pendant une pause.
+    Future<int> listed() async {
+      final r = await (await client.getUrl(server.uri)).close();
+      return '.ts'.allMatches(await utf8.decodeStream(r)).length;
+    }
+
+    final before = await listed();
+    server.held = true;
+    await Future<void>.delayed(const Duration(milliseconds: 4500));
+    expect(await listed(), before);
+    server.held = false;
+    await Future<void>.delayed(const Duration(milliseconds: 4500));
+    expect(await listed(), before + 1);
     client.close(force: true);
     await server.close();
     await source.close(force: true);
@@ -213,7 +229,7 @@ void main() {
       ], 'Sports');
       await tv.until(() => caster.state == CastState.playing);
       expect(caster.label, 'HD');
-      expect(caster.message, 'Sur Salon');
+      expect(caster.message, matches(r'^Sur Salon\nEn réserve : 1\d s$'));
       expect(uhd.openLive, 0);
       expect(hd.peakLive, 1);
       // La télé ne voit jamais l'abonnement.

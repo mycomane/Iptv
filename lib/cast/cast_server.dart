@@ -14,11 +14,22 @@ class CastServer {
 
   /// Morceaux annoncés, puis gardés un peu plus longtemps : la télé peut encore
   /// en demander un qui vient de sortir de la liste.
-  static const _listed = 8;
-  static const _kept = 12;
+  static const _listed = 12;
+  static const _kept = 16;
 
-  /// Durée à avoir d'avance avant d'inviter la télé.
-  static const _enough = 12.0;
+  /// Durée annoncée d'un coup au départ : une télé commence à trois morceaux
+  /// de la fin, et garde donc à peu près ça chez elle.
+  static const _lead = 15.0;
+
+  /// Durée à avoir reçue avant d'inviter la télé. Ce qui dépasse [_lead] reste
+  /// ici et couvre les coupures du fournisseur.
+  static const enough = 30.0;
+
+  /// Connexion lente : on n'attend pas plus longtemps, si [_lead] est là.
+  static const _longWait = Duration(seconds: 45);
+
+  /// Plus rien n'est reçu tant que la télé n'a pas avancé.
+  static const _maxBytes = 120 * 1024 * 1024;
 
   final HttpServer _server;
   final String _host;
@@ -33,6 +44,27 @@ class CastServer {
   ).join();
   int _first = 0;
   bool _closed = false;
+
+  /// Morceaux de [_segments] déjà annoncés à la télé.
+  int _shown = 0;
+
+  /// Le temps qui passe à la télé, et l'heure d'annoncer la suite, en secondes.
+  final _clock = Stopwatch();
+  final _age = Stopwatch()..start();
+  double _due = 0;
+  Timer? _timer;
+  int? _target;
+
+  double get _now => _clock.elapsedMicroseconds / 1e6;
+
+  /// Durée reçue que la télé ne connaît pas encore.
+  double get reserve =>
+      _segments.skip(_shown).fold(0, (sum, s) => sum + s.seconds);
+
+  /// La télé est en pause : la suite l'attend ici.
+  set held(bool held) {
+    if (_timer != null) held ? _clock.stop() : _clock.start();
+  }
 
   Uri get uri => Uri.parse('http://$_host:${_server.port}/$_token/live.m3u8');
 
@@ -54,6 +86,7 @@ class CastServer {
 
   Future<void> close() async {
     _closed = true;
+    _timer?.cancel();
     _client.close(force: true);
     _segments.clear();
     await _server.close(force: true);
@@ -64,13 +97,19 @@ class CastServer {
       final response = await (await _client.getUrl(_source)).close();
       await for (final chunk in response) {
         if (_closed) return;
-        _segmenter.add(chunk).forEach(_keep);
+        _segments.addAll(_segmenter.add(chunk));
         final video = _segmenter.video;
-        if (_ready.isCompleted || video == null) continue;
-        final seconds = _segments.fold(0.0, (sum, s) => sum + s.seconds);
-        if (video != TsVideo.h264 ||
-            _segments.length >= 3 && seconds >= _enough) {
-          _ready.complete(video);
+        if (!_ready.isCompleted && video != null) {
+          if (video != TsVideo.h264) {
+            _ready.complete(video);
+          } else if (_segments.length >= 4 &&
+              reserve >= (_age.elapsed > _longWait ? _lead : enough)) {
+            _open();
+            _ready.complete(video);
+          }
+        }
+        while (!_closed && _waitingBytes > _maxBytes) {
+          await Future<void>.delayed(const Duration(milliseconds: 500));
         }
       }
     } on Object {
@@ -78,22 +117,50 @@ class CastServer {
     }
   }
 
-  void _keep(TsSegment segment) {
-    _segments.add(segment);
-    if (_segments.length > _kept) {
+  int get _waitingBytes =>
+      _segments.skip(_shown).fold(0, (sum, s) => sum + s.bytes.length);
+
+  /// Annonce les premiers morceaux, puis la suite au rythme de la lecture. Tout
+  /// annoncer dès l'arrivée ferait sauter la télé près du direct, sans réserve.
+  void _open() {
+    // Une télé relit la liste à ce rythme : trop long, elle se viderait.
+    final longest = _segments.map((s) => s.seconds).reduce(max);
+    _target = _segmenter.maxSeconds = max(4, (longest + 0.5).ceil());
+    var lead = 0.0;
+    while (_shown < _segments.length && (_shown < 3 || lead < _lead)) {
+      lead += _segments[_shown++].seconds;
+    }
+    _due = _segments[_shown - 1].seconds;
+    _clock.start();
+    _timer = Timer.periodic(const Duration(milliseconds: 200), (_) => _show());
+  }
+
+  void _show() {
+    if (_now < _due) return;
+    // Vide depuis si longtemps que la télé l'est aussi : elle repart avec une
+    // vraie avance, plutôt que de s'arrêter à chaque morceau.
+    if (_now - _due > _lead) {
+      if (reserve < _lead) return;
+      _due = _now - _lead;
+    }
+    while (_shown < _segments.length && _now >= _due) {
+      _due += _segments[_shown++].seconds;
+    }
+    while (_shown > _kept) {
       _segments.removeAt(0);
       _first++;
+      _shown--;
     }
   }
 
   String _playlist() {
-    final skipped = max(0, _segments.length - _listed);
+    final skipped = max(0, _shown - _listed);
     return [
       '#EXTM3U',
       '#EXT-X-VERSION:3',
-      '#EXT-X-TARGETDURATION:${TsSegmenter.maxSeconds + 1}',
+      '#EXT-X-TARGETDURATION:$_target',
       '#EXT-X-MEDIA-SEQUENCE:${_first + skipped}',
-      for (final (i, s) in _segments.indexed.skip(skipped)) ...[
+      for (final (i, s) in _segments.indexed.take(_shown).skip(skipped)) ...[
         '#EXTINF:${s.seconds.toStringAsFixed(3)},',
         '${_first + i}.ts',
       ],
@@ -126,7 +193,7 @@ class CastServer {
     }
     final number = int.tryParse(path.last.split('.').first) ?? -1;
     final index = number - _first;
-    if (index < 0 || index >= _segments.length) {
+    if (index < 0 || index >= _shown) {
       response.statusCode = HttpStatus.notFound;
       return response.close();
     }

@@ -14,7 +14,7 @@ class TsSegmenter {
   static const _wrap = 1 << 33;
 
   /// Aucun morceau n'est plus long : au pire, on coupe au milieu.
-  static const maxSeconds = 12;
+  int maxSeconds = 12;
 
   /// On coupe à la première image complète après cette durée.
   final double minSeconds;

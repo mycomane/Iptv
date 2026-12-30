@@ -18,15 +18,18 @@ typedef CastSource = ({Uri uri, String label});
 
 /// Envoie une chaîne à une télé : reçoit le flux, le découpe et le sert.
 class Caster extends ChangeNotifier {
-  Caster({this.host = _wifiAddress, this.awake});
+  Caster({this.host = _wifiAddress, this.awake, this.onEvent});
 
   /// Adresse de l'appareil vue par la télé.
   final Future<String?> Function() host;
   final Future<void> Function(bool on)? awake;
 
+  /// Reçoit de quoi remplir le journal.
+  final void Function(String message)? onEvent;
+
   /// Le temps que le fournisseur constate la fermeture de l'ancienne connexion.
   static const _releaseDelay = Duration(milliseconds: 700);
-  static const _patience = Duration(seconds: 45);
+  static const _patience = Duration(seconds: 75);
 
   CastTarget? target;
   CastState state = CastState.waiting;
@@ -37,9 +40,14 @@ class Caster extends ChangeNotifier {
   /// Version envoyée.
   String? label;
   RelayStatus? _relayStatus;
+  int? _httpCode;
+  Timer? _second;
   LiveRelay? _relay;
   CastServer? _server;
   int _run = 0;
+
+  /// La télé a reçu l'adresse.
+  bool _loaded = false;
 
   bool get active => target != null;
 
@@ -47,15 +55,26 @@ class Caster extends ChangeNotifier {
     final name = target?.name ?? tr('la télé', 'the TV');
     if (error case final error?) return error;
     return switch (state) {
-      CastState.playing => tr('Sur $name', 'On $name'),
+      CastState.playing => tr(
+        'Sur $name\nEn réserve : ${_server?.reserve.round() ?? 0} s',
+        'On $name\nBuffered: ${_server?.reserve.round() ?? 0} s',
+      ),
       CastState.paused => tr('En pause sur $name', 'Paused on $name'),
       _ when _relayStatus == RelayStatus.refused => tr(
-        'Le fournisseur refuse la connexion. Nouvel essai…',
-        'Your provider refused the connection. Trying again…',
+        'Le fournisseur refuse la connexion (erreur $_httpCode).\n'
+            'Ton abonnement est peut-être déjà utilisé sur un autre appareil, '
+            'ou ton VPN vient de changer. Nouvel essai…',
+        'Your provider refused the connection (error $_httpCode).\nYour subscription may already be in use on another device, or your VPN just changed. Trying again…',
       ),
       _ when _relayStatus == RelayStatus.interrupted => tr(
         'Connexion coupée. Nouvel essai…',
         'Connection lost. Trying again…',
+      ),
+      _ when _server != null && !_loaded => tr(
+        'Mise en réserve : ${_server!.reserve.round()} s '
+            'sur ${CastServer.enough.round()}',
+        'Buffering: ${_server!.reserve.round()} s '
+            'of ${CastServer.enough.round()}',
       ),
       _ => tr(
         'Préparation de l’image pour $name…',
@@ -76,8 +95,13 @@ class Caster extends ChangeNotifier {
     bool active() => run == _run;
     this.target = target;
     state = CastState.waiting;
-    error = _relayStatus = null;
+    error = _relayStatus = _httpCode = null;
+    _loaded = false;
     notifyListeners();
+    _second = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => notifyListeners(),
+    );
     await awake?.call(true);
     final address = await host();
     if (!active()) return;
@@ -95,11 +119,12 @@ class Caster extends ChangeNotifier {
       label = source.label;
       final relay = await LiveRelay.start(
         source.uri,
-        onStatus: (status, _) {
+        onStatus: (status, httpCode) {
           if (!active()) return;
           // Un nouvel essai n'efface pas la cause affichée.
           if (status == RelayStatus.connecting) return;
           _relayStatus = status;
+          _httpCode = httpCode;
           notifyListeners();
         },
       );
@@ -137,13 +162,18 @@ class Caster extends ChangeNotifier {
             ),
           );
         }
+        if (state == CastState.waiting && this.state == CastState.playing) {
+          onEvent?.call(_freeze(server.reserve));
+        }
         this.state = state;
+        server.held = state == CastState.paused;
         if (state == CastState.ended) {
           unawaited(stop());
         } else {
           notifyListeners();
         }
       };
+      _loaded = true;
       return target.load(server.uri, title);
     }
     if (active()) {
@@ -156,6 +186,26 @@ class Caster extends ChangeNotifier {
     }
   }
 
+  /// Dit de quel côté chercher : avant l'iPhone, ou entre lui et la télé.
+  String _freeze(double reserve) {
+    final seconds = reserve.round();
+    if (seconds > 0) {
+      return tr(
+        'Gel sur la télé avec $seconds s en réserve : Wi-Fi de la maison, ou la télé.',
+        'Freeze on the TV with $seconds s buffered: home Wi-Fi, or the TV.',
+      );
+    }
+    return _relayStatus == RelayStatus.refused
+        ? tr(
+            'Gel sur la télé : le fournisseur refuse la connexion (code $_httpCode).',
+            'Freeze on the TV: the provider refused the connection (code $_httpCode).',
+          )
+        : tr(
+            'Gel sur la télé : réserve vide, le fournisseur ou Internet ne suit pas.',
+            'Freeze on the TV: buffer empty, the provider or the Internet can’t keep up.',
+          );
+  }
+
   void togglePause() {
     if (state == CastState.paused) {
       target?.play();
@@ -166,6 +216,8 @@ class Caster extends ChangeNotifier {
 
   void _fail(String message) {
     error = message;
+    _second?.cancel();
+    onEvent?.call(message);
     unawaited(target?.stop());
     unawaited(_release());
     notifyListeners();
@@ -178,6 +230,7 @@ class Caster extends ChangeNotifier {
   }
 
   Future<void> _close() async {
+    _second?.cancel();
     final old = target;
     target = null;
     if (old == null) return;
@@ -217,6 +270,8 @@ class Caster extends ChangeNotifier {
     super.dispose();
   }
 
-  static Caster onDevice() =>
-      Caster(awake: (on) => CastDevices.instance.stayAwake(on));
+  static Caster onDevice({void Function(String message)? onEvent}) => Caster(
+    awake: (on) => CastDevices.instance.stayAwake(on),
+    onEvent: onEvent,
+  );
 }

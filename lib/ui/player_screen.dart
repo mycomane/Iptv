@@ -63,7 +63,10 @@ class _PlayerScreenState extends State<PlayerScreen>
     onRedrawn: _player.redrawn,
   );
 
-  final _caster = Caster.onDevice();
+  late final _caster = Caster.onDevice(
+    onEvent: (message) =>
+        Journal.instance.add(_versions[_player.current].name, message),
+  );
   bool _casting = false;
 
   /// Mêmes positions que dans [_player].
