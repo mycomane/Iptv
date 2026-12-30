@@ -257,7 +257,7 @@ class PlaybackSession extends ChangeNotifier {
         codec: await read('video-format'),
         fps: await number('container-fps'),
         interlaced: await read('video-frame-info/interlaced') == 'yes',
-        sound: await read('audio-codec-name'),
+        sound: await read('current-tracks/audio/codec'),
         decoder: await read('hwdec-current'),
         display: await read('current-vo'),
         droppedFrames:
