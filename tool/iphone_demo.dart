@@ -78,6 +78,35 @@ const _walk = [
   ('accueil4', ''),
 ];
 
+/// Seulement l'envoi d'une chaîne puis d'un film.
+const _sendWalk = [
+  ('accueil', 'Chaînes'),
+  ('chaines', 'Sports'),
+  ('sports', 'CA: Test Sports HD'),
+  ('direct', '.'),
+  ('direct-boutons', 'Envoyer à la télé'),
+  ('tele-liste', 'Simulateur'),
+  ('tele-debut', ''),
+  ('tele-attente', ''),
+  ('tele2-attente', 'Revenir sur l’iPhone'),
+  ('tele-retour', '<'),
+  ('retour', '<'),
+  ('retour2', '<'),
+  ('accueil2', 'Films'),
+  ('films', 'Catégorie 10'),
+  ('affiches', 'numéro 55'),
+  ('fiche', 'Lire'),
+  ('film', '.'),
+  ('film-boutons', 'Envoyer à la télé'),
+  ('film-liste', 'Simulateur'),
+  ('film-tele', ''),
+  ('film-tele-attente', 'Avancer'),
+  ('film-saut', ''),
+  ('film-saut-attente', 'Revenir sur l’iPhone'),
+  ('film-revenu', ''),
+  ('film-attente', ''),
+];
+
 /// La version des magasins, dans la langue de l'appareil.
 final _shopWalk = [
   ('accueil', tr('Chaînes', 'Channels')),
@@ -185,7 +214,12 @@ Future<void> main() async {
 Future<void> _run() async {
   // L'ouverture, puis l'accueil.
   await Future<void>.delayed(const Duration(seconds: 12));
-  for (final (photo, step) in shopEdition ? _shopWalk : _walk) {
+  for (final (photo, step)
+      in shopEdition
+          ? _shopWalk
+          : const bool.fromEnvironment('ENVOI')
+          ? _sendWalk
+          : _walk) {
     final wait = switch (photo.split('-').last) {
       'boutons' => 1,
       // La rotation est-elle seulement lente ?
