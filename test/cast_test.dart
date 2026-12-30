@@ -222,6 +222,24 @@ void main() {
     await tv.close();
   });
 
+  test('Chromecast : une fausse fin relance la télé au même endroit', () async {
+    final tv = await _FakeChromecast.start();
+    final states = <CastState>[];
+    final cast = GoogleCast('127.0.0.1', port: tv.port, name: 'Salon')
+      ..onState = states.add;
+    await cast.load(Uri.parse('http://192.168.0.9/x/live.m3u8'), 'a');
+    await tv.until(() => states.lastOrNull == CastState.playing);
+    tv.finish(24);
+    await tv.until(() => tv.log.where((t) => t == 'LOAD').length == 2);
+    await tv.until(() => states.last == CastState.playing);
+    expect(tv.from, closeTo(24, 1));
+    expect(tv.loaded!['contentId'], endsWith('/direct.m3u8'));
+    expect(states, isNot(contains(CastState.ended)));
+    expect(cast.detail, contains('FINISHED'));
+    await cast.stop();
+    await tv.close();
+  });
+
   test('Chromecast : vidéo refusée, télé débranchée, télé absente', () async {
     final tv = await _FakeChromecast.start()
       ..refuses = true;
@@ -323,6 +341,8 @@ class _FakeChromecast {
   final log = <String>[];
   Map<String, dynamic>? loaded;
   bool refuses = false;
+  num? from;
+  late void Function(num at) finish;
 
   int get port => _server.port;
 
@@ -377,6 +397,16 @@ class _FakeChromecast {
         {'mediaSessionId': 7, 'playerState': state},
       ],
     });
+    finish = (at) {
+      void send2(Map<String, Object?> status) => send('media', {
+        'type': 'MEDIA_STATUS',
+        'status': [
+          {'mediaSessionId': 7, ...status},
+        ],
+      });
+      send2({'playerState': 'PLAYING', 'currentTime': at});
+      send2({'playerState': 'IDLE', 'idleReason': 'FINISHED'});
+    };
     socket.listen((data) {
       final (messages, left) = GoogleCast.decode(
         Uint8List.fromList([...rest, ...data]),
@@ -401,6 +431,7 @@ class _FakeChromecast {
             send('media', {'type': 'LOAD_FAILED'});
           case 'LOAD':
             loaded = m['media'] as Map<String, dynamic>;
+            from = m['currentTime'] as num;
             status('BUFFERING');
             status('PLAYING');
           case 'PAUSE':

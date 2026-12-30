@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'cast_target.dart';
@@ -29,9 +30,51 @@ class GoogleCast extends CastTarget {
   int? _media;
   ({Uri uri, String title})? _wanted;
 
+  /// Où en est la télé, en secondes. Elle ne le dit qu'à chaque changement.
+  double _position = 0;
+  final _since = Stopwatch();
+  int _reloads = 0;
+  double _resumedAt = 0;
+  static const _maxReloads = 5;
+
+  double get _now => _position + _since.elapsedMilliseconds / 1000;
+
+  void _end(String why) {
+    detail = 'Chromecast $why · ${_now.round()} s';
+    tell(CastState.ended);
+  }
+
+  /// Un direct ne finit pas : la télé a perdu le fil, on la remet où elle était.
+  /// Faux si elle n'y arrive pas.
+  bool _resume(String why) {
+    final transport = _transport;
+    if (transport == null || _now < 1) return false;
+    if (_reloads >= _maxReloads && _now - _resumedAt <= 120) return false;
+    // Une longue lecture sans accroc efface les essais d'avant.
+    if (_now - _resumedAt > 120) _reloads = 0;
+    _reloads++;
+    _resumedAt = _now;
+    // Certaines télés lisent la liste une fois et la croient finie.
+    _wanted = (
+      uri: _wanted!.uri.resolve(CastTarget.plainList),
+      title: _wanted!.title,
+    );
+    detail = 'Chromecast $why · ${_now.round()} s';
+    _position = _now + (why == 'ERROR' ? 2 : 0);
+    _since
+      ..stop()
+      ..reset();
+    _media = null;
+    tell(CastState.waiting);
+    _load(transport);
+    return true;
+  }
+
   @override
   Future<void> load(Uri uri, String title) async {
     _wanted = (uri: uri, title: title);
+    _position = 0;
+    _reloads = 0;
     final SecureSocket socket;
     try {
       socket = _socket = await SecureSocket.connect(
@@ -47,7 +90,7 @@ class GoogleCast extends CastTarget {
     void lost() {
       if (identical(_socket, socket)) {
         _drop();
-        tell(CastState.ended);
+        _end('connexion perdue');
       }
     }
 
@@ -120,13 +163,24 @@ class GoogleCast extends CastTarget {
         } else if (app == null && _transport != null) {
           // Quelqu'un a pris la télé pour autre chose.
           unawaited(stop());
-          tell(CastState.ended);
+          _end('autre appli');
         }
       case 'MEDIA_STATUS':
         final list = message['status'] as List? ?? const [];
         if (list.isEmpty) return;
         final status = list.first as Map<String, dynamic>;
-        _media = status['mediaSessionId'] as int?;
+        final id = status['mediaSessionId'] as int?;
+        final idle = status['playerState'] == 'IDLE';
+        // La fin d'une vidéo déjà relancée : elle ne compte plus.
+        if (idle && _reloads > 0 && id != _media) return;
+        _media = id;
+        if (!idle) {
+          if (status['currentTime'] case final num at when at > 0) {
+            _position = at.toDouble();
+            _since.reset();
+          }
+          status['playerState'] == 'PLAYING' ? _since.start() : _since.stop();
+        }
         switch (status['playerState']) {
           case 'PLAYING':
             tell(CastState.playing);
@@ -135,9 +189,11 @@ class GoogleCast extends CastTarget {
           case 'BUFFERING' || 'LOADING':
             tell(CastState.waiting);
           case 'IDLE' when status['idleReason'] == 'ERROR':
-            tell(CastState.failed);
+            if (!_resume('ERROR')) tell(CastState.failed);
+          case 'IDLE' when status['idleReason'] == 'FINISHED':
+            if (!_resume('FINISHED')) _end('FINISHED');
           case 'IDLE' when status['idleReason'] != null:
-            tell(CastState.ended);
+            _end('${status['idleReason']}');
         }
       case 'ERROR':
         detail = 'Chromecast ${message['detailedErrorCode'] ?? ''}';
@@ -147,7 +203,7 @@ class GoogleCast extends CastTarget {
         tell(CastState.failed);
       case 'CLOSE' when _transport != null:
         unawaited(stop());
-        tell(CastState.ended);
+        _end('CLOSE');
     }
   }
 
@@ -155,7 +211,7 @@ class GoogleCast extends CastTarget {
     'type': 'LOAD',
     'autoplay': true,
     // La liste commence sur une image propre : partir de là, pas du direct.
-    'currentTime': 0.1,
+    'currentTime': max(0.1, _position),
     'media': {
       'contentId': '${_wanted!.uri}',
       'contentType': 'application/x-mpegurl',

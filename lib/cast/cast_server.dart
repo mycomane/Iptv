@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'cast_target.dart';
 import 'ts_segmenter.dart';
 
 /// Offre une chaîne en HLS sur le Wi-Fi de la maison, pour une télé.
@@ -78,14 +79,19 @@ class CastServer {
   double _tvMbps = 0;
   int _taken = -1;
 
+  /// Fois où la télé a lu la liste : une seule, elle la croit finie.
+  int _lists = 0;
+
   /// Morceaux pris et annoncés, débits de la télé et de la vidéo en Mb/s, et si
   /// le départ dépend d'images qu'on n'a pas.
-  ({int taken, int listed, double tv, double video, bool open})? get progress {
+  ({int taken, int listed, int lists, double tv, double video, bool open})?
+  get progress {
     if (_shown == 0) return null;
     final last = _segments[_shown - 1];
     return (
       taken: _taken + 1,
       listed: _durations.length,
+      lists: _lists,
       tv: _tvMbps,
       video: last.bytes.length * 8 / 1e6 / last.seconds,
       open: _segmenter.fresh == false,
@@ -186,11 +192,11 @@ class CastServer {
   ///
   /// Il commence au tout début : partir au milieu d'un morceau lui donnerait des
   /// images qui dépendent d'autres qu'il n'a pas, et son décodeur s'arrête.
-  String _playlist() => [
+  String _playlist({required bool growing}) => [
     '#EXTM3U',
     '#EXT-X-VERSION:6',
     '#EXT-X-TARGETDURATION:$_target',
-    '#EXT-X-PLAYLIST-TYPE:EVENT',
+    if (growing) '#EXT-X-PLAYLIST-TYPE:EVENT',
     '#EXT-X-START:TIME-OFFSET=0.1',
     '#EXT-X-MEDIA-SEQUENCE:0',
     for (final (i, seconds) in _durations.indexed) ...[
@@ -214,11 +220,13 @@ class CastServer {
       response.statusCode = HttpStatus.notFound;
       return response.close();
     }
-    if (path.last == 'live.m3u8') {
+    final growing = path.last == 'live.m3u8';
+    if (growing || path.last == CastTarget.plainList) {
+      _lists++;
       await _send(
         request,
         'application/vnd.apple.mpegurl',
-        Uint8List.fromList(_playlist().codeUnits),
+        Uint8List.fromList(_playlist(growing: growing).codeUnits),
       );
       return;
     }

@@ -43,6 +43,7 @@ class Caster extends ChangeNotifier {
     _progress,
     if (_restarts > 0) tr('$_restarts gels', '$_restarts freezes'),
     ?_lastDiagnosis,
+    if (_lastDiagnosis == null) ?target?.detail,
   ].where((s) => s.isNotEmpty).join('\n');
 
   String get _progress => switch (_server?.progress) {
@@ -56,6 +57,7 @@ class Caster extends ChangeNotifier {
         'télé ${p.tv.round()} Mb/s pour ${p.video.toStringAsFixed(1)}',
         'TV ${p.tv.round()} Mbps for ${p.video.toStringAsFixed(1)}',
       ),
+      tr('liste lue ${p.lists} fois', 'list read ${p.lists} times'),
       if (p.open) tr('départ ouvert', 'open start'),
     ].join(' · '),
   };
@@ -199,6 +201,9 @@ class Caster extends ChangeNotifier {
         this.state = state;
         server.held = state == CastState.paused;
         if (state == CastState.ended) {
+          onEvent?.call(
+            '${tr('La télé a arrêté.', 'The TV stopped.')}\n$diagnosis',
+          );
           unawaited(stop());
         } else {
           notifyListeners();

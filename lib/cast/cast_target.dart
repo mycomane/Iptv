@@ -17,6 +17,9 @@ abstract class CastTarget {
 
   final String name;
 
+  /// La même liste de morceaux, sans dire qu'elle ne fait que s'allonger.
+  static const plainList = 'direct.m3u8';
+
   void Function(CastState state)? onState;
 
   /// Ce que la télé dit d'une erreur.
