@@ -69,6 +69,7 @@ final class Casting: NSObject {
     case "play":
       wanted = true
       player?.play()
+      resume()
       result(nil)
     case "pause":
       wanted = false
@@ -169,6 +170,9 @@ final class Casting: NSObject {
     DispatchQueue.main.async {
       if type == .began {
         self.interrupted = self.casting
+        // La suite attend la fin de l'appel : sans ça, le morceau où la télé
+        // est rendue n'existerait plus après une minute et demie.
+        if self.interrupted && self.player != nil { self.tell("paused") }
       } else {
         self.resume()
       }
@@ -183,7 +187,17 @@ final class Casting: NSObject {
     guard casting else { return }
     silence?.play()
     if wanted { player?.play() }
+    tellNow()
     checkRoute(after: 8)
+    // Toujours rien : on recharge la vidéo où elle était rendue.
+    guard wanted, let player = player else { return }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
+      guard player === self.player, !self.interrupted, self.wanted,
+        self.route != nil, player.timeControlStatus != .playing,
+        let asset = player.currentItem?.asset as? AVURLAsset
+      else { return }
+      self.load(asset.url, from: player.currentTime())
+    }
   }
 
   // MARK: AirPlay
@@ -218,7 +232,7 @@ final class Casting: NSObject {
     }
   }
 
-  private func load(_ url: URL, again: Bool = false) {
+  private func load(_ url: URL, again: Bool = false, from start: CMTime? = nil) {
     stop()
     if again {
       hush = true
@@ -237,14 +251,11 @@ final class Casting: NSObject {
         NSLog("Casting: \(String(describing: item.error))")
         self?.tell("failed")
       },
-      player.observe(\.timeControlStatus) { [weak self] player, _ in
-        switch player.timeControlStatus {
-        case .playing: self?.tell("playing")
-        case .paused: self?.tell("paused")
-        default: self?.tell("waiting")
-        }
+      player.observe(\.timeControlStatus) { [weak self] _, _ in
+        DispatchQueue.main.async { self?.tellNow() }
       },
     ]
+    if let start = start, start.isNumeric { player.seek(to: start) }
     player.play()
     #if !targetEnvironment(simulator)
       // La télé prend parfois le son seul : on recommence une fois. Une
@@ -258,7 +269,7 @@ final class Casting: NSObject {
         if again {
           self.tell("failed")
         } else {
-          self.load(url, again: true)
+          self.load(url, again: true, from: start)
         }
       }
     #endif
@@ -272,6 +283,16 @@ final class Casting: NSObject {
     player?.pause()
     player?.replaceCurrentItem(with: nil)
     player = nil
+  }
+
+  /// Pendant un appel, la vidéo est en pause, quoi qu'en dise le lecteur.
+  private func tellNow() {
+    guard let player = player, !interrupted else { return }
+    switch player.timeControlStatus {
+    case .playing: tell("playing")
+    case .paused: tell("paused")
+    default: tell("waiting")
+    }
   }
 
   fileprivate func show(_ button: AirPlayButton) {
