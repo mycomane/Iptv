@@ -6,7 +6,9 @@ import 'package:iptv/cast/film_feed.dart';
 import 'package:iptv/cast/sound_mixer.dart';
 
 class Outside implements SoundMixer {
-  Outside(this.p) : it = StreamIterator(p.stdout);
+  Outside(this.p) : it = StreamIterator(p.stdout) {
+    p.stderr.listen((d) => print(String.fromCharCodes(d)));
+  }
   final Process p;
   final StreamIterator<List<int>> it;
   var buf = <int>[];
@@ -31,7 +33,7 @@ class Outside implements SoundMixer {
     w(1); w(s.length);
     for (final x in s) { w(x.length); p.stdin.add(x); }
     final n = await number();
-    if (n == 0) return null;
+    if (n == 0) { print('MIX NUL'); return null; }
     final out = [for (var i = 1; i < n; i++) await read(await number())];
     print('entres ${s.length} sortis ${out.length}');
     return out;
@@ -60,4 +62,4 @@ void main() => test('x', () async {
     await r.pipe(File('$d/$n').openWrite());
   }
   p?.kill(); await f.close(); await s.close(force: true);
-}, timeout: const Timeout(Duration(minutes: 5)));
+}, timeout: const Timeout(Duration(seconds: 60)));

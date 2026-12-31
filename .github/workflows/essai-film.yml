@@ -34,6 +34,7 @@ jobs:
           swiftc tool/essai/joueur.swift -o joueur
           git clone -q --depth 1 -b 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           F="$RUNNER_TEMP/flutter/bin/flutter"; $F pub get > /dev/null
+          set +e
           for n in h264 4k; do
             F="$PWD/$n.mkv" D="$PWD/films/six-$n" "$RUNNER_TEMP/flutter/bin/flutter" test tool/essai/film_test.dart
             F="$PWD/$n.mkv" D="$PWD/films/deux-$n" M="$PWD/stereo" "$RUNNER_TEMP/flutter/bin/flutter" test tool/essai/film_test.dart

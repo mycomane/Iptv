@@ -87,7 +87,11 @@ final class StereoSound {
       state.pointee = .haveData
       return bytes
     }
-    return status == .error ? nil : out
+    if status == .error {
+      NSLog("StereoSound: décodage \(String(describing: error))")
+      return nil
+    }
+    return out
   }
 
   private func encode(_ sound: AVAudioPCMBuffer) -> [Data]? {
@@ -113,7 +117,10 @@ final class StereoSound {
         state.pointee = .haveData
         return part
       }
-      if status == .error { return nil }
+      if status == .error {
+        NSLog("StereoSound: encodage \(String(describing: error))")
+        return nil
+      }
       if let table = out.packetDescriptions {
         for i in 0..<Int(out.packetCount) {
           packets.append(
