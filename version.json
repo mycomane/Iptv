@@ -1,9 +1,9 @@
 {
-  "version": "0.21.1",
-  "commit": "0beecd13fa5140cdf2388e5556a492cde37e6de0",
-  "sha256": "78296b9aa916c160415de07fed841ca39ace492ea31e9216071a8f533f65c151",
+  "version": "0.21.2",
+  "commit": "3b4634e539053eb0bd6413f19b2284bbbf33f8af",
+  "sha256": "cb0436d0acb16a5fd209ec51e34afbfbf2fea88fbb6c5107011bb82245c6ad1b",
   "files": {
-    "arm64-v8a": "c24432cc8bcf4403cfbe9aa2e2cc431233d8a22aa29d3efb7b4951842800e317"
+    "arm64-v8a": "e77d0261f428e14f71a20c2f7e9caf2a0c4300dda7d86a62a6d8fca5bc25ce55"
   },
-  "notes": "Télé : l'image va directement à l'écran, pour des films plus fluides."
+  "notes": "Images plus régulières sur les chaînes à 60 images par seconde."
 }
