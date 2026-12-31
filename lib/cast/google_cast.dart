@@ -50,6 +50,9 @@ class GoogleCast extends CastTarget {
   static const _maxReloads = 5;
 
   @override
+  bool get changes => true;
+
+  @override
   double get position => _now;
 
   double get _now => _position + _since.elapsedMilliseconds / 1000;
@@ -271,7 +274,7 @@ class GoogleCast extends CastTarget {
       'contentId': '${_wanted!.uri}',
       'contentType': 'application/x-mpegurl',
       'streamType': _film ? 'BUFFERED' : 'LIVE',
-      if (!_film) ...{
+      if (!_film || _wanted!.uri.path.endsWith(CastTarget.tsList)) ...{
         'hlsSegmentFormat': 'ts',
         'hlsVideoSegmentFormat': 'mpeg2_ts',
       } else ...{

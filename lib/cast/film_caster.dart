@@ -44,6 +44,7 @@ class FilmCaster extends CastControl {
   int? _httpCode;
   int _run = 0;
   int _freezes = 0;
+  String _title = '';
 
   /// La télé montre l'image : [position] veut dire quelque chose.
   bool started = false;
@@ -136,6 +137,8 @@ class FilmCaster extends CastControl {
     state = CastState.waiting;
     error = _status = _httpCode = _lastDiagnosis = null;
     _freezes = 0;
+    _changed = false;
+    _title = title;
     _position = from.inMilliseconds / 1000;
     _length = length.inMilliseconds / 1000;
     notifyListeners();
@@ -192,6 +195,7 @@ class FilmCaster extends CastControl {
       );
     }
     if (!active()) return feed.close();
+    if (_likesTs.contains(target.name) && feed.canChange) feed.change();
     _feed = feed;
     if (feed.duration > 0) _length = feed.duration;
     target.onState = (state) {
@@ -200,9 +204,35 @@ class FilmCaster extends CastControl {
     await target.load(feed.uri, title, from: _position);
   }
 
+  /// Télés qui ont refusé l'emballage habituel, puis pris l'autre.
+  static final _likesTs = <String>{};
+  bool _changed = false;
+
+  /// La télé refuse le film dès le départ : on le lui offre emballé comme une
+  /// chaîne en direct, que tous les Chromecast lisent.
+  Future<void> _change(CastTarget target, FilmFeed feed) async {
+    final run = _run;
+    final onState = target.onState;
+    // Son refus arrive souvent en deux messages : le deuxième ne compte pas.
+    target.onState = null;
+    await Future<void>.delayed(const Duration(seconds: 2));
+    if (run != _run || !identical(feed, _feed)) return;
+    feed.change();
+    _changed = true;
+    target
+      ..detail = null
+      ..onState = onState;
+    await target.load(feed.uri, _title, from: _position);
+  }
+
   void _onState(CastTarget target, CastState next) {
     switch (next) {
       case CastState.failed:
+        if (_feed case final feed?
+            when !started && target.changes && feed.canChange) {
+          unawaited(_change(target, feed));
+          return;
+        }
         return _fail(
           tr(
             '${target.name} n’a pas pu lire ce titre.',
@@ -223,7 +253,10 @@ class FilmCaster extends CastControl {
         _freezes++;
       case _:
     }
-    if (next == CastState.playing) started = true;
+    if (next == CastState.playing) {
+      started = true;
+      if (_changed) _likesTs.add(target.name);
+    }
     state = next;
     notifyListeners();
   }

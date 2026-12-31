@@ -350,6 +350,101 @@ void main() {
     film.deleteSync();
   }, skip: !hasFfmpeg);
 
+  for (final (name, codecs) in [
+    ('AAC', '-c:v libx264 -preset ultrafast -bf 3 -c:a aac'),
+    ('AC-3', '-c:v libx264 -preset ultrafast -bf 3 -c:a ac3'),
+    ('MP4', '-c:v libx264 -preset ultrafast -bf 3 -c:a aac -f mp4'),
+  ]) {
+    test('un film $name se remballe comme une chaîne en direct', () async {
+      final film = await _mkv(codecs);
+      final server = await FakeXtreamServer.start()
+        ..file = film.readAsBytesSync();
+      final relay = await FileRelay.start(_film(server));
+      final feed = await FilmFeed.start(relay.uri, '127.0.0.1');
+      expect(feed.canChange, isTrue);
+      await _bytes(feed.uri.resolve('0.m4s'));
+      feed.change();
+      expect(feed.canChange, isFalse);
+      final all = await _run(
+        'ffmpeg',
+        '-v warning -xerror -i ${feed.uri} -f null -',
+      );
+      expect(all.stderr, isEmpty);
+      Future<List<String>> pictures(String input, String map) async =>
+          '${(await _run('ffmpeg', '-v error -i $input -map 0:$map '
+                  '-fps_mode passthrough -f framemd5 -')).stdout}'
+              .split('\n')
+              .where((l) => l.startsWith('0,'))
+              .map((l) => l.split(',').last.trim())
+              .toList();
+      // Chaque image arrive intacte.
+      expect(
+        await pictures('${feed.uri}', 'v'),
+        await pictures(film.path, 'v'),
+      );
+      // Le compte des paquets se suit, même d'un morceau à l'autre.
+      final counts = <int, int>{};
+      final times = <double>[];
+      for (var i = 0; i < feed.count; i++) {
+        final bytes = await _bytes(feed.uri.resolve('$i.ts'));
+        expect(bytes.length % 188, 0);
+        for (var at = 0; at < bytes.length; at += 188) {
+          expect(bytes[at], 0x47);
+          final pid = (bytes[at + 1] & 0x1F) << 8 | bytes[at + 2];
+          final count = bytes[at + 3] & 15;
+          expect(count, ((counts[pid] ?? 15) + 1) & 15);
+          counts[pid] = count;
+        }
+      }
+      expect(counts.keys, hasLength(4));
+      // Le son et l'image restent ensemble.
+      for (final type in ['v', 'a']) {
+        final first = await _run(
+          'ffprobe',
+          '-v error -select_streams $type:0 -show_entries '
+              'packet=pts_time -of csv=p=0 ${feed.uri}',
+        );
+        final all = [
+          for (final l in '${first.stdout}'.split('\n'))
+            ?double.tryParse(l.split(',').first),
+        ]..sort();
+        times.add(all.first);
+      }
+      expect(times[0], closeTo(times[1], 0.05));
+      await feed.close();
+      await relay.close();
+      await server.stop();
+      film.deleteSync();
+    }, skip: !hasFfmpeg);
+  }
+
+  test('un Chromecast qui refuse le film le reçoit autrement', () async {
+    final film = await _mkv('-c:v libx264 -preset ultrafast -c:a aac');
+    final server = await FakeXtreamServer.start()
+      ..file = film.readAsBytesSync();
+    final tv = await _FakeChromecast.start()
+      ..onlyTs = true;
+    final caster = FilmCaster(host: () async => '127.0.0.1');
+    final target = GoogleCast('127.0.0.1', port: tv.port, name: 'Sous-sol');
+    await caster.start(
+      target,
+      _film(server),
+      'Film',
+      from: const Duration(seconds: 12),
+      length: Duration.zero,
+    );
+    await tv.until(() => caster.state == CastState.playing);
+    expect(caster.error, isNull);
+    expect(tv.from, 12);
+    expect(tv.loaded!['contentId'], endsWith('/film-ts.m3u8'));
+    expect(tv.loaded!['streamType'], 'BUFFERED');
+    expect(tv.log.where((t) => t == 'LOAD'), hasLength(2));
+    await caster.stop();
+    await tv.close();
+    await server.stop();
+    film.deleteSync();
+  }, skip: !hasFfmpeg);
+
   test('un film qui n’a que du son 5.1 part en stéréo, sans trou', () async {
     final film = await _mkv(
       '-c:v libx264 -preset ultrafast -bf 2 -c:a aac -ac 6',
@@ -619,6 +714,7 @@ class _FakeMixer implements SoundMixer {
 
   @override
   Future<List<Uint8List>?> mix(List<Uint8List> sounds) async {
+    if (sounds.length < 2) return [];
     final count = sounds.length - _late;
     _late = 0;
     return List.filled(
@@ -637,6 +733,7 @@ class _FakeChromecast {
   final log = <String>[];
   Map<String, dynamic>? loaded;
   bool refuses = false;
+  bool onlyTs = false;
   num? from;
   int media = 6;
   late void Function(num at) finish;
@@ -726,6 +823,20 @@ class _FakeChromecast {
             });
           case 'LOAD' when refuses:
             send('media', {'type': 'LOAD_FAILED'});
+          case 'LOAD'
+              when onlyTs && m['media']['hlsVideoSegmentFormat'] != 'mpeg2_ts':
+            // Comme un vrai : deux messages pour un seul refus.
+            send('media', {'type': 'LOAD_FAILED'});
+            send('media', {
+              'type': 'MEDIA_STATUS',
+              'status': [
+                {
+                  'mediaSessionId': media,
+                  'playerState': 'IDLE',
+                  'idleReason': 'ERROR',
+                },
+              ],
+            });
           case 'LOAD':
             loaded = m['media'] as Map<String, dynamic>;
             from = m['currentTime'] as num;

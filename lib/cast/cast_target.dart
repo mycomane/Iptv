@@ -26,8 +26,14 @@ abstract class CastTarget {
   /// En attendant l'image, la télé montre une note de musique.
   bool get showsMusic => false;
 
+  /// Peut refuser un emballage et accepter l'autre.
+  bool get changes => false;
+
   /// La même liste de morceaux, sans dire qu'elle ne fait que s'allonger.
   static const plainList = 'direct.m3u8';
+
+  /// Un film emballé comme une chaîne en direct.
+  static const tsList = 'film-ts.m3u8';
 
   void Function(CastState state)? onState;
 

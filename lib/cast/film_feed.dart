@@ -3,10 +3,12 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'cast_target.dart';
 import 'fmp4.dart';
 import 'mkv.dart';
 import 'mp4.dart';
 import 'sound_mixer.dart';
+import 'ts_muxer.dart';
 
 /// Offre un film en HLS sur le Wi-Fi de la maison, pour une télé.
 ///
@@ -80,7 +82,23 @@ class FilmFeed {
           : max(duration, _starts[i].time + 1)) -
       _starts[i].time;
 
-  Uri get uri => Uri.parse('http://$_host:${_server.port}/$_token/film.m3u8');
+  Uri get uri => Uri.parse(
+    'http://$_host:${_server.port}/$_token/'
+    '${_ts == null ? 'film.m3u8' : CastTarget.tsList}',
+  );
+
+  /// L'emballage des chaînes en direct, pour les télés qui refusent l'autre.
+  TsMuxer? _ts;
+
+  /// Vrai si le film peut encore être emballé autrement.
+  bool get canChange => _ts == null && TsMuxer.takes(_tracks.first);
+
+  /// Change d'emballage : [uri] n'est plus la même.
+  void change() {
+    _ts = TsMuxer(_tracks.first, _tracks.elementAtOrNull(1));
+    _ready.clear();
+    _continue();
+  }
 
   /// [audio] est le rang de la piste de son voulue. Lance [MkvException] si le
   /// film ne peut pas passer.
@@ -149,9 +167,11 @@ class FilmFeed {
       await for (final block in film.blocks()) {
         if (block.track != sound.number) continue;
         final folded = Mp4Track.folded(sound);
+        // Un vrai son d'abord : mieux vaut le 5.1 tel quel que rien.
         if (folded != null &&
             await _mixer?.open(folded.setup, folded.rate, folded.channels) ==
-                true) {
+                true &&
+            await _mixer?.mix(block.frames) != null) {
           _folded = folded;
         }
         final track = Mp4Track.audio(
@@ -196,10 +216,13 @@ class FilmFeed {
           blocks = StreamIterator(_film.blocks(_starts[next].offset));
           held = [];
         }
+        final ts = _ts;
         final (bytes, rest) = await _segment(next, blocks, held);
         if (_closed) return;
         held = rest;
         at = next + 1;
+        // Emballé de l'ancienne façon : à refaire.
+        if (ts != _ts) continue;
         _ready[next] = bytes;
         for (final w in _waiting.remove(next) ?? const []) {
           w.complete(bytes);
@@ -266,16 +289,14 @@ class FilmFeed {
     final end = after.isEmpty
         ? max(duration, pictures.last.$1 + 0.04)
         : after.map((b) => b.time).reduce(min);
-    return (
-      Mp4Track.fragment(i, [
-        _pictures(video, pictures, end),
-        if (sound != null && soundTime != null)
-          _folded == null
-              ? _sounds(sound, sounds, soundTime)
-              : await _mixed(sound, sounds, soundTime),
-      ]),
-      rest,
-    );
+    final parts = [
+      _pictures(video, pictures, end),
+      if (sound != null && soundTime != null)
+        _folded == null
+            ? _sounds(sound, sounds, soundTime)
+            : await _mixed(sound, sounds, soundTime),
+    ];
+    return (_ts?.segment(parts) ?? Mp4Track.fragment(i, parts), rest);
   }
 
   /// Un MKV dit quand montrer chaque image, pas quand la décoder : les mêmes
@@ -401,6 +422,7 @@ class FilmFeed {
 
   /// Ce que la télé reçoit, pour comprendre un refus.
   String get format => [
+    if (_ts != null) 'TS',
     '${_tracks.first.source.width}x${_tracks.first.source.height}',
     _tracks.first.source.colors[1] == 2 ? '?' : _range(_tracks.first.source),
     ..._tracks.map((t) => t.codec),
@@ -427,17 +449,17 @@ class FilmFeed {
     ].join('\n');
   }
 
-  String get _list => [
+  String _list({required bool ts}) => [
     '#EXTM3U',
-    '#EXT-X-VERSION:7',
+    '#EXT-X-VERSION:${ts ? 6 : 7}',
     '#EXT-X-TARGETDURATION:'
         '${[for (var i = 0; i < count; i++) _length(i)].reduce(max).ceil()}',
     '#EXT-X-PLAYLIST-TYPE:VOD',
     '#EXT-X-MEDIA-SEQUENCE:0',
-    '#EXT-X-MAP:URI="debut.mp4"',
+    if (!ts) '#EXT-X-MAP:URI="debut.mp4"',
     for (var i = 0; i < count; i++) ...[
       '#EXTINF:${_length(i).toStringAsFixed(3)},',
-      '$i.m4s',
+      ts ? '$i.ts' : '$i.m4s',
     ],
     '#EXT-X-ENDLIST',
     '',
@@ -462,15 +484,28 @@ class FilmFeed {
       case 'film.m3u8':
         return _send(request, playlist, Uint8List.fromList(_master.codeUnits));
       case 'morceaux.m3u8':
-        return _send(request, playlist, Uint8List.fromList(_list.codeUnits));
+        return _send(
+          request,
+          playlist,
+          Uint8List.fromList(_list(ts: false).codeUnits),
+        );
+      case CastTarget.tsList:
+        return _send(
+          request,
+          playlist,
+          Uint8List.fromList(_list(ts: true).codeUnits),
+        );
       case 'debut.mp4':
         return _send(request, 'video/mp4', _header);
     }
+    final ts = path.last.endsWith('.ts');
     final number = int.tryParse(path.last.split('.').first) ?? -1;
-    if (number < 0 || number >= count) return _missing(response);
+    if (number < 0 || number >= count || ts != (_ts != null)) {
+      return _missing(response);
+    }
     final bytes = await _take(number);
     if (bytes == null) return _missing(response);
-    await _send(request, 'video/mp4', bytes);
+    await _send(request, ts ? 'video/mp2t' : 'video/mp4', bytes);
     // La suite se prépare pendant que la télé joue celui-ci.
     if (_wanted == number) _wanted = number + 1;
     _continue();
