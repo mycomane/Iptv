@@ -122,11 +122,18 @@ class FilmFeed {
     if (sounds.isNotEmpty) {
       final chosen = sounds[audio < sounds.length ? audio : 0];
       // Beaucoup de films ont la même langue dans un format plus simple.
-      final sound = [
+      final able = [
         chosen,
         ...sounds.where((t) => t.language == chosen.language),
         ...sounds,
-      ].where(Mp4Track.plays).firstOrNull;
+      ].where(Mp4Track.plays).toList();
+      // Un Chromecast refuse souvent l'AAC à plus de deux canaux.
+      final sound =
+          able
+              .where((t) => t.language == chosen.language)
+              .where((t) => t.channels <= 2 || !t.codec.startsWith('A_AAC'))
+              .firstOrNull ??
+          able.firstOrNull;
       if (sound == null) throw MkvException('son ${chosen.codec}');
       await for (final block in film.blocks()) {
         if (block.track != sound.number) continue;
@@ -335,6 +342,7 @@ class FilmFeed {
     '${_tracks.first.source.width}x${_tracks.first.source.height}',
     _tracks.first.source.colors[1] == 2 ? '?' : _range(_tracks.first.source),
     ..._tracks.map((t) => t.codec),
+    if (_tracks.length > 1) '${_tracks[1].source.channels} ch',
   ].join(' ');
 
   String get _master {

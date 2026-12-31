@@ -312,7 +312,7 @@ void main() {
         }
       }
       final master = String.fromCharCodes(await _bytes(feed.uri));
-      expect(master, contains('FRAME-RATE=23.976'), skip: name == 'MP4');
+      expect(master.contains('FRAME-RATE=23.976'), name != 'MP4');
       expect(master.contains('VIDEO-RANGE=PQ'), name.contains('débordent'));
       // Chaque morceau commence où finit celui d'avant.
       final starts = <int>[], ends = <int>[];
@@ -332,6 +332,22 @@ void main() {
       film.deleteSync();
     }, skip: !hasFfmpeg);
   }
+
+  test('un film dont le son AAC est en 5.1 prend la piste stéréo', () async {
+    final film = await _mkv(
+      '-map 0 -map 1 -map 1 -c:v libx264 -preset ultrafast -c:a aac '
+      '-ac:a:0 6 -ac:a:1 2',
+    );
+    final server = await FakeXtreamServer.start()
+      ..file = film.readAsBytesSync();
+    final relay = await FileRelay.start(_film(server));
+    final feed = await FilmFeed.start(relay.uri, '127.0.0.1');
+    expect(feed.format, endsWith('2 ch'));
+    await feed.close();
+    await relay.close();
+    await server.stop();
+    film.deleteSync();
+  }, skip: !hasFfmpeg);
 
   test('un film sur la télé : reprise, saut, fausse fin, suite', () async {
     final film = await _mkv('-c:v libx264 -preset ultrafast -c:a aac');
