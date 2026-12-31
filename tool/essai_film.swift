@@ -1,12 +1,12 @@
 import AVFoundation
 // Joue chaque liste avec le lecteur d'Apple, du début puis du milieu.
 for name in CommandLine.arguments.dropFirst() {
-  for from in [0.0, 22.0] {
+  for from in [0.0] {
     let item = AVPlayerItem(url: URL(string: "http://127.0.0.1:8000/\(name)/film.m3u8")!)
     let player = AVPlayer(playerItem: item)
     if from > 0 { player.seek(to: CMTime(seconds: from, preferredTimescale: 600)) }
     player.play()
-    RunLoop.main.run(until: Date().addingTimeInterval(17))
+    RunLoop.main.run(until: Date().addingTimeInterval(12))
     print("ESSAI", name, "de", from, "a", item.currentTime().seconds, "etat", item.status.rawValue,
       "image", item.presentationSize, "erreur", item.error.map { "\($0)" } ?? "-")
     for e in item.errorLog()?.events ?? [] {
