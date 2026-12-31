@@ -44,7 +44,8 @@ class PlaybackStats {
     this.sound = '',
     this.decoder = '',
     this.display = '',
-    this.droppedFrames = 0,
+    this.skippedFrames = 0,
+    this.lostFrames = 0,
   });
 
   final Duration position;
@@ -72,7 +73,12 @@ class PlaybackStats {
 
   final String decoder;
   final String display;
-  final int droppedFrames;
+
+  /// Images que mpv n'a pas montrées, les croyant en retard.
+  final int skippedFrames;
+
+  /// Images que la puce ou le processeur n'a pas rendues à temps.
+  final int lostFrames;
 }
 
 /// Lecture d'un flux, de l'ouverture à la fermeture.
@@ -178,6 +184,11 @@ class PlaybackSession extends ChangeNotifier {
     for (final MapEntry(:key, :value) in policy.mpvOptions(maxBytes).entries) {
       await _mpv.setProperty(key, value);
     }
+    // La puce remet l'image sans délai : même un peu tard, elle vaut mieux
+    // qu'un trou. C'est l'écran qui choisit la plus récente.
+    if (output == VideoOutput.direct) {
+      await _mpv.setProperty('framedrop', 'no');
+    }
     // Sinon, mpv montre d'office les sous-titres marqués « par défaut ».
     await _mpv.setProperty('sid', 'no');
     final relay = await openRelay();
@@ -263,10 +274,8 @@ class PlaybackSession extends ChangeNotifier {
         sound: await read('current-tracks/audio/codec'),
         decoder: await read('hwdec-current'),
         display: await read('current-vo'),
-        droppedFrames:
-            (await number('frame-drop-count') +
-                    await number('decoder-frame-drop-count'))
-                .round(),
+        skippedFrames: (await number('frame-drop-count')).round(),
+        lostFrames: (await number('decoder-frame-drop-count')).round(),
       );
       if (_disposed) return;
       if (next.speed != stats.speed) {

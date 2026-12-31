@@ -606,7 +606,10 @@ class _Details extends StatelessWidget {
           '${session.output.label}'
           '${session.ownLayer ? tr(', sans copie', ', no copy') : ''}'
           ' (${stats.display})',
-      tr('Images perdues', 'Dropped frames'): '${stats.droppedFrames}',
+      tr('Images perdues', 'Dropped frames'): tr(
+        '${stats.skippedFrames} sautées, ${stats.lostFrames} au décodage',
+        '${stats.skippedFrames} skipped, ${stats.lostFrames} decoding',
+      ),
       tr('Débit reçu', 'Speed received'): tr(
         '${stats.receivedMbps.toStringAsFixed(1)} Mb/s',
         '${stats.receivedMbps.toStringAsFixed(1)} Mbps',
