@@ -129,7 +129,7 @@ final class StereoSound {
               count: Int(table[i].mDataByteSize)))
         }
       }
-      if status != .haveData { return packets }
+      if status != .haveData || out.packetCount == 0 { return packets }
     }
   }
 

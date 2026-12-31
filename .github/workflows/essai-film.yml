@@ -35,6 +35,7 @@ jobs:
           git clone -q --depth 1 -b 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           F="$RUNNER_TEMP/flutter/bin/flutter"; $F pub get > /dev/null
           set +e
+          (for i in $(seq 600); do pgrep -x stereo > /dev/null && { sleep 15; sample stereo 1 -mayDie 2>/dev/null | sed -n '/Call graph/,/Total number/p' | head -40; break; }; sleep 1; done) &
           for n in h264 4k; do
             F="$PWD/$n.mkv" D="$PWD/films/six-$n" "$RUNNER_TEMP/flutter/bin/flutter" test tool/essai/film_test.dart
             F="$PWD/$n.mkv" D="$PWD/films/deux-$n" M="$PWD/stereo" "$RUNNER_TEMP/flutter/bin/flutter" test tool/essai/film_test.dart
