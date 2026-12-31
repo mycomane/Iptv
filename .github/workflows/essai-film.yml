@@ -12,7 +12,7 @@ jobs:
       - run: |
           sudo apt-get update -qq && sudo apt-get install -qq -y ffmpeg > /dev/null
           # Chaque canal a sa note, par coups d'un quart de seconde.
-          g='lt(mod(t,1),0.25)'
+          g='lt(mod(t\,1)\,0.25)'
           s="aevalsrc=exprs=0.2*sin(2*PI*400*t)*$g|0.2*sin(2*PI*600*t)*$g|0.2*sin(2*PI*1000*t)*$g|0.2*sin(2*PI*80*t)*$g|0.2*sin(2*PI*1500*t)*$g|0.2*sin(2*PI*2200*t)*$g:c=5.1:s=48000"
           x="log-level=0:open-gop=1:keyint=120:min-keyint=24:bframes=4:scenecut=0"
           make() { ffmpeg -v error -y -f lavfi -i "testsrc2=size=$2:rate=24000/1001" -f lavfi -i "$s" -t 30 "${@:3}" -c:a aac -b:a 384k "$1.mkv"; }

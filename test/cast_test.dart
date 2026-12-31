@@ -370,7 +370,7 @@ void main() {
     final lines = '${sounds.stdout}'.trim().split('\n');
     expect(lines.last.trim(), '2');
     final times = [
-      for (final line in lines.take(lines.length - 1))
+      for (final line in lines.where((l) => l.contains('.')))
         ?double.tryParse(line.split(',').first),
     ];
     expect(times.length, closeTo(40 * 48000 / 1024, 8));
