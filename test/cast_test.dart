@@ -278,8 +278,8 @@ void main() {
     (
       'HEVC aux images qui débordent',
       '-pix_fmt yuv420p10le -c:v libx265 -preset superfast -x265-params '
-          'log-level=0:open-gop=1:keyint=120:min-keyint=24:bframes=4 -c:a aac '
-          '-color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc',
+          'log-level=0:open-gop=1:keyint=120:min-keyint=24:bframes=4:'
+          'colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc -c:a aac',
     ),
   ]) {
     test('un film $name arrive entier, avec une seule connexion', () async {

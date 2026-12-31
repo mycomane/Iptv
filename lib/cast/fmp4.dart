@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'hevc.dart';
 import 'mkv.dart';
 
 /// Une image ou un son prêt pour la télé. Les temps sont dans l'unité de la
@@ -43,6 +44,14 @@ class Mp4Track {
       _ => ('', '', ''),
     };
     if (box == '') return null;
+    // L'image a raison sur l'en-tête du fichier.
+    if (box == 'hvc1') {
+      if (hevcColors(t.private) case (final colors, final full)) {
+        t
+          ..colors = colors
+          ..fullRange = full;
+      }
+    }
     final entry = _box(box, [
       ...List.filled(6, 0), 0, 1, //
       ...List.filled(16, 0),
