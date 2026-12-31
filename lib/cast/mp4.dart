@@ -103,6 +103,16 @@ class Mp4File implements FilmFile {
       };
       track.private =
           _box(inside, 'avcC') ?? _box(inside, 'hvcC') ?? Uint8List(0);
+      final colr = _box(inside, 'colr');
+      if (colr != null &&
+          colr.length >= 11 &&
+          String.fromCharCodes(colr, 0, 4) == 'nclx') {
+        track
+          ..colors = [
+            for (final i in [5, 7, 9]) colr[i],
+          ]
+          ..fullRange = colr[10] & 0x80 != 0;
+      }
     } else {
       track
         ..channels = fields.getUint16(16)

@@ -101,6 +101,14 @@ class MkvTrack {
   int height = 0;
   double rate = 0;
 
+  /// Images par seconde, si le fichier le dit.
+  double pace = 0;
+
+  /// Couleurs selon la norme : primaires, courbe, matrice. La courbe 16 est le
+  /// HDR10, la 18 le HLG.
+  List<int> colors = [2, 2, 2];
+  bool fullRange = false;
+
   /// Avance à retirer des temps, en secondes.
   double delay = 0;
   int channels = 2;
@@ -252,6 +260,9 @@ class MkvFile implements FilmFile {
             track.codec = String.fromCharCodes(p.data).replaceAll('\x00', '');
           case 0x22B59C:
             track.language = String.fromCharCodes(p.data);
+          case 0x23E383:
+            final length = _uint(p.data);
+            if (track.video && length > 0) track.pace = 1e9 / length;
           case 0x56AA:
             track.delay = _uint(p.data) / 1e9;
           case 0x63A2:
@@ -260,6 +271,7 @@ class MkvFile implements FilmFile {
             for (final v in _children(p.data)) {
               if (v.id == 0xB0) track.width = _uint(v.data);
               if (v.id == 0xBA) track.height = _uint(v.data);
+              if (v.id == 0x55B0) _readColors(track, v.data);
             }
           case 0xE1:
             for (final a in _children(p.data)) {
@@ -271,6 +283,15 @@ class MkvFile implements FilmFile {
         }
       }
       tracks.add(track);
+    }
+  }
+
+  static void _readColors(MkvTrack track, Uint8List body) {
+    for (final c in _children(body)) {
+      if (c.id == 0x55BB) track.colors[0] = _uint(c.data);
+      if (c.id == 0x55BA) track.colors[1] = _uint(c.data);
+      if (c.id == 0x55B1) track.colors[2] = _uint(c.data);
+      if (c.id == 0x55B9) track.fullRange = _uint(c.data) == 2;
     }
   }
 

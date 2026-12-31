@@ -278,7 +278,8 @@ void main() {
     (
       'HEVC aux images qui débordent',
       '-pix_fmt yuv420p10le -c:v libx265 -preset superfast -x265-params '
-          'log-level=0:open-gop=1:keyint=120:min-keyint=24:bframes=4 -c:a aac',
+          'log-level=0:open-gop=1:keyint=120:min-keyint=24:bframes=4 -c:a aac '
+          '-color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc',
     ),
   ]) {
     test('un film $name arrive entier, avec une seule connexion', () async {
@@ -310,6 +311,9 @@ void main() {
           expect(a, closeTo(b, 0.002));
         }
       }
+      final master = String.fromCharCodes(await _bytes(feed.uri));
+      expect(master, contains('FRAME-RATE=23.976'), skip: name == 'MP4');
+      expect(master.contains('VIDEO-RANGE=PQ'), name.contains('débordent'));
       // Chaque morceau commence où finit celui d'avant.
       final starts = <int>[], ends = <int>[];
       for (var i = 0; i < feed.count; i++) {

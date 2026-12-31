@@ -86,7 +86,12 @@ class FilmCaster extends CastControl {
   }
 
   @override
-  String get diagnosis => [
+  String get diagnosis => _lastDiagnosis ?? _diagnosis;
+
+  /// Gardé après un échec : le film est déjà fermé.
+  String? _lastDiagnosis;
+
+  String get _diagnosis => [
     if (_feed case final feed?)
       tr(
         'Morceaux pris ${feed.taken} sur ${feed.count} · '
@@ -94,6 +99,7 @@ class FilmCaster extends CastControl {
         'Chunks taken ${feed.taken} of ${feed.count} · '
             '${feed.reserve.round()} s ahead',
       ),
+    if (!started) ?_feed?.format,
     if (_freezes > 0) tr('gels : $_freezes', 'freezes: $_freezes'),
     ?target?.detail,
   ].join('\n');
@@ -122,7 +128,7 @@ class FilmCaster extends CastControl {
     if (!active()) return;
     this.target = target;
     state = CastState.waiting;
-    error = _status = _httpCode = null;
+    error = _status = _httpCode = _lastDiagnosis = null;
     _freezes = 0;
     _position = from.inMilliseconds / 1000;
     _length = length.inMilliseconds / 1000;
@@ -232,6 +238,7 @@ class FilmCaster extends CastControl {
 
   void _fail(String message) {
     error = message;
+    _lastDiagnosis = _diagnosis;
     _second?.cancel();
     onEvent?.call('$message\n$diagnosis');
     unawaited(target?.stop());

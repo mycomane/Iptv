@@ -50,6 +50,13 @@ class Mp4Track {
       0, 0x48, 0, 0, 0, 0x48, 0, 0, 0, 0, 0, 0, 0, 1,
       ...List.filled(32, 0), 0, 0x18, 0xFF, 0xFF,
       ..._box(config, t.private),
+      // Sans ça, une télé peut montrer un film HDR délavé, ou le refuser.
+      if (t.colors.any((c) => c != 2))
+        ..._box('colr', [
+          ...ascii.encode('nclx'),
+          for (final c in t.colors) ..._u16(c),
+          t.fullRange ? 0x80 : 0,
+        ]),
     ]);
     return Mp4Track._(t, 1, 90000, codec, entry);
   }

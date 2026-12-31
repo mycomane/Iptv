@@ -324,6 +324,19 @@ class FilmFeed {
     _wake = null;
   }
 
+  static String _range(MkvTrack video) => switch (video.colors[1]) {
+    16 => 'PQ',
+    18 => 'HLG',
+    _ => 'SDR',
+  };
+
+  /// Ce que la télé reçoit, pour comprendre un refus.
+  String get format => [
+    '${_tracks.first.source.width}x${_tracks.first.source.height}',
+    _tracks.first.source.colors[1] == 2 ? '?' : _range(_tracks.first.source),
+    ..._tracks.map((t) => t.codec),
+  ].join(' ');
+
   String get _master {
     final video = _tracks.first.source;
     return [
@@ -332,6 +345,9 @@ class FilmFeed {
       '#EXT-X-INDEPENDENT-SEGMENTS',
       '#EXT-X-STREAM-INF:BANDWIDTH=20000000,'
           'RESOLUTION=${video.width}x${video.height},'
+          '${video.pace > 0 ? 'FRAME-RATE=${video.pace.toStringAsFixed(3)},' : ''}'
+          // Mieux vaut se taire que de se tromper.
+          '${video.colors[1] == 2 ? '' : 'VIDEO-RANGE=${_range(video)},'}'
           'CODECS="${_tracks.map((t) => t.codec).join(',')}"',
       'morceaux.m3u8',
       '',
