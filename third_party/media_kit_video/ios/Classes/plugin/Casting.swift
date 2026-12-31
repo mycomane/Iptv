@@ -33,6 +33,9 @@ final class Casting: NSObject {
   private var wanted = false
   private weak var button: AirPlayButton?
 
+  private var stereo: StereoSound?
+  private let mixing = DispatchQueue(label: "trivue.son")
+
   func attach(registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(
       name: "trivue/cast", binaryMessenger: registrar.messenger())
@@ -52,7 +55,7 @@ final class Casting: NSObject {
       name: UIApplication.didBecomeActiveNotification, object: nil)
   }
 
-  private func handle(_ call: FlutterMethodCall, _ result: FlutterResult) {
+  private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
     switch call.method {
     case "browse":
       browse(call.arguments as? Bool ?? false)
@@ -90,6 +93,26 @@ final class Casting: NSObject {
       wanted = false
       player?.pause()
       result(nil)
+    case "mix-open":
+      guard let sound = call.arguments as? [String: Any],
+        let setup = sound["setup"] as? FlutterStandardTypedData,
+        let rate = sound["rate"] as? Int,
+        let channels = sound["channels"] as? Int
+      else { return result(false) }
+      mixing.async {
+        self.stereo = StereoSound(
+          setup: setup.data, rate: Double(rate), channels: channels)
+        let ready = self.stereo != nil
+        DispatchQueue.main.async { result(ready) }
+      }
+    case "mix":
+      let sounds = call.arguments as? [FlutterStandardTypedData] ?? []
+      mixing.async {
+        let mixed = self.stereo?.mix(sounds.map(\.data))
+        DispatchQueue.main.async {
+          result(mixed?.map { FlutterStandardTypedData(bytes: $0) })
+        }
+      }
     case "stop":
       stop()
       result(nil)
@@ -365,11 +388,12 @@ extension Casting: NetServiceBrowserDelegate, NetServiceDelegate {
     let record = service.txtRecordData().map(
       NetService.dictionary(fromTXTRecord:))
     let name = record?["fn"].flatMap { String(data: $0, encoding: .utf8) }
+    let model = record?["md"].flatMap { String(data: $0, encoding: .utf8) }
     channel?.invokeMethod(
       "found",
       arguments: [
         "id": service.name, "name": name ?? service.name, "host": host,
-        "port": service.port,
+        "port": service.port, "model": model ?? "",
       ] as [String: Any])
   }
 

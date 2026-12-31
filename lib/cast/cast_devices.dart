@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 
 import 'cast_target.dart';
 import 'google_cast.dart';
+import 'sound_mixer.dart';
+
+typedef Chromecast = ({String name, String host, int port, String model});
 
 /// Les télés autour de l'iPhone. La partie iOS est dans Casting.swift.
 class CastDevices extends ChangeNotifier {
@@ -15,13 +18,13 @@ class CastDevices extends ChangeNotifier {
 
   static bool get supported => defaultTargetPlatform == TargetPlatform.iOS;
 
-  final _chromecasts = <String, ({String name, String host, int port})>{};
+  final _chromecasts = <String, Chromecast>{};
 
   /// Télé AirPlay choisie dans la liste d'Apple.
   String? airPlay;
   _AirPlay? _playing;
 
-  List<({String name, String host, int port})> get chromecasts =>
+  List<Chromecast> get chromecasts =>
       _chromecasts.values.toList()..sort((a, b) => a.name.compareTo(b.name));
 
   Future<void> look() async {
@@ -39,8 +42,8 @@ class CastDevices extends ChangeNotifier {
   /// Garde l'appli éveillée en arrière-plan : c'est elle qui sert la vidéo.
   Future<void> stayAwake(bool on) => _call<void>('awake', on);
 
-  CastTarget chromecast(({String name, String host, int port}) tv) =>
-      GoogleCast(tv.host, port: tv.port, name: tv.name);
+  CastTarget chromecast(Chromecast tv) =>
+      GoogleCast(tv.host, port: tv.port, name: tv.name, model: tv.model);
 
   CastTarget airPlayTarget() => _playing = _AirPlay(name: airPlay ?? 'AirPlay');
 
@@ -60,6 +63,7 @@ class CastDevices extends ChangeNotifier {
           name: tv['name']! as String,
           host: tv['host']! as String,
           port: tv['port']! as int,
+          model: tv['model'] as String? ?? '',
         );
         notifyListeners();
       case ('lost', final String id):
@@ -118,4 +122,25 @@ class _AirPlay extends CastTarget {
     onState = null;
     return CastDevices._call<void>('stop');
   }
+}
+
+/// La conversion du son, faite par iOS.
+class AppleMixer implements SoundMixer {
+  const AppleMixer();
+
+  @override
+  Future<bool> open(Uint8List setup, int rate, int channels) async =>
+      await CastDevices._call<bool>('mix-open', {
+        'setup': setup,
+        'rate': rate,
+        'channels': channels,
+      }) ??
+      false;
+
+  @override
+  Future<List<Uint8List>?> mix(List<Uint8List> sounds) async =>
+      (await CastDevices._call<List<Object?>>(
+        'mix',
+        sounds,
+      ))?.cast<Uint8List>();
 }

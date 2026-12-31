@@ -16,9 +16,12 @@ enum CastState {
 
 /// Une télé à qui on donne l'adresse d'une vidéo.
 abstract class CastTarget {
-  CastTarget({required this.name});
+  CastTarget({required this.name, this.model = ''});
 
   final String name;
+
+  /// Le modèle, quand la télé le dit : certaines ne lisent pas le 4K.
+  final String model;
 
   /// En attendant l'image, la télé montre une note de musique.
   bool get showsMusic => false;

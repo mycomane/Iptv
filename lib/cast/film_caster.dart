@@ -9,6 +9,7 @@ import 'cast_target.dart';
 import 'caster.dart';
 import 'film_feed.dart';
 import 'mkv.dart';
+import 'sound_mixer.dart';
 
 /// Envoie un film ou un épisode à une télé. L'iPhone le reçoit du fournisseur,
 /// avec sa seule connexion, et le sert à la télé sur le Wi-Fi.
@@ -18,12 +19,14 @@ class FilmCaster extends CastControl {
     this.awake,
     this.onEvent,
     this.onFinished,
+    this.mixer,
   });
 
   final Future<String?> Function() host;
   final Future<void> Function(bool on)? awake;
   final void Function(String message)? onEvent;
   final void Function()? onFinished;
+  final SoundMixer? mixer;
 
   /// Le temps que le fournisseur oublie la connexion du lecteur.
   static const _releaseDelay = Duration(seconds: 1);
@@ -99,7 +102,10 @@ class FilmCaster extends CastControl {
         'Chunks taken ${feed.taken} of ${feed.count} · '
             '${feed.reserve.round()} s ahead',
       ),
-    if (!started) ?_feed?.format,
+    if (!started) ...[
+      ?_feed?.format,
+      if (target case final t? when t.model.isNotEmpty) t.model,
+    ],
     if (_freezes > 0) tr('gels : $_freezes', 'freezes: $_freezes'),
     ?target?.detail,
   ].join('\n');
@@ -166,6 +172,7 @@ class FilmCaster extends CastControl {
         relay.uri,
         address,
         audio: audio,
+        mixer: mixer,
       ).timeout(_patience);
     } on MkvException catch (e) {
       if (!active()) return;
@@ -292,5 +299,6 @@ class FilmCaster extends CastControl {
     awake: (on) => CastDevices.instance.stayAwake(on),
     onEvent: onEvent,
     onFinished: onFinished,
+    mixer: const AppleMixer(),
   );
 }

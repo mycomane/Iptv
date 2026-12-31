@@ -9,7 +9,7 @@ import 'cast_target.dart';
 /// Pilote un Chromecast, ou une télé qui en a un intégré, avec son lecteur
 /// d'origine. Même langage que les applis de Google, sans leur trousse.
 class GoogleCast extends CastTarget {
-  GoogleCast(this.host, {this.port = 8009, required super.name});
+  GoogleCast(this.host, {this.port = 8009, required super.name, super.model});
 
   final String host;
   final int port;

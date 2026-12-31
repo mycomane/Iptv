@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'fmp4.dart';
 import 'mkv.dart';
 import 'mp4.dart';
+import 'sound_mixer.dart';
 
 /// Offre un film en HLS sur le Wi-Fi de la maison, pour une télé.
 ///
@@ -13,7 +14,7 @@ import 'mp4.dart';
 /// Il lit [source], le relais local : le fournisseur ne voit que lui, avec
 /// une seule connexion, et la télé ne reçoit jamais l'adresse de l'abonnement.
 class FilmFeed {
-  FilmFeed._(this._server, this._host, this._file);
+  FilmFeed._(this._server, this._host, this._file, this._mixer);
 
   /// Un morceau commence sur une image complète et dure au moins ceci.
   static const _seconds = 6.0;
@@ -24,6 +25,7 @@ class FilmFeed {
   final HttpServer _server;
   final String _host;
   final RemoteFile _file;
+  final SoundMixer? _mixer;
   final String _token = List.generate(
     16,
     (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
@@ -35,6 +37,14 @@ class FilmFeed {
 
   /// Premier son de la piste, en secondes.
   double _soundStart = 0;
+
+  /// Le son converti en stéréo, s'il le faut.
+  ({Uint8List setup, int rate, int channels, MkvTrack stereo})? _folded;
+
+  /// Où en est la conversion, en sons depuis le début de la piste.
+  int _mixFrom = 0;
+  int _mixIn = -1;
+  int _mixOut = 0;
 
   /// Où commence chaque morceau.
   final _starts = <MkvCue>[];
@@ -78,10 +88,11 @@ class FilmFeed {
     Uri source,
     String host, {
     int audio = 0,
+    SoundMixer? mixer,
   }) async {
     final server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
     final file = RemoteFile(source);
-    final feed = FilmFeed._(server, host, file);
+    final feed = FilmFeed._(server, host, file, mixer);
     try {
       await feed._prepare(audio);
     } on Object {
@@ -137,7 +148,16 @@ class FilmFeed {
       if (sound == null) throw MkvException('son ${chosen.codec}');
       await for (final block in film.blocks()) {
         if (block.track != sound.number) continue;
-        final track = Mp4Track.audio(sound, block.frames.first);
+        final folded = Mp4Track.folded(sound);
+        if (folded != null &&
+            await _mixer?.open(folded.setup, folded.rate, folded.channels) ==
+                true) {
+          _folded = folded;
+        }
+        final track = Mp4Track.audio(
+          _folded?.stereo ?? sound,
+          block.frames.first,
+        );
         if (track == null) throw MkvException('son ${sound.codec}');
         _soundStart = block.time;
         _tracks.add(track);
@@ -250,7 +270,9 @@ class FilmFeed {
       Mp4Track.fragment(i, [
         _pictures(video, pictures, end),
         if (sound != null && soundTime != null)
-          _sounds(sound, sounds, soundTime),
+          _folded == null
+              ? _sounds(sound, sounds, soundTime)
+              : await _mixed(sound, sounds, soundTime),
       ]),
       rest,
     );
@@ -305,6 +327,46 @@ class FilmFeed {
     );
   }
 
+  /// Les mêmes sons, ramenés à deux canaux.
+  Future<(Mp4Track, int, List<Sample>)> _mixed(
+    Mp4Track track,
+    List<Uint8List> sounds,
+    double time,
+  ) async {
+    final folded = _folded!;
+    final length = track.frameLength;
+    final index = ((time - _soundStart) * track.timescale / length).round();
+    // Un saut dans le film : le fil est rompu, la conversion recommence.
+    if (index != _mixIn) {
+      await _mixer!.open(folded.setup, folded.rate, folded.channels);
+      _mixFrom = index;
+      _mixOut = 0;
+    }
+    _mixIn = -1;
+    final mixed = await _mixer!.mix(sounds);
+    if (mixed == null) throw const MkvException('son 5.1');
+    _mixIn = index + sounds.length;
+    final first = _mixFrom + _mixOut;
+    // Les deux premiers après un départ ne contiennent que le retard.
+    var skip = max(0, 2 - _mixOut);
+    _mixOut += mixed.length;
+    int start(int skip) =>
+        (_soundStart * track.timescale).round() +
+        (first + skip) * length -
+        SoundMixer.delay;
+    while (start(skip) < 0) {
+      skip++;
+    }
+    return (
+      track,
+      start(skip),
+      [
+        for (final s in mixed.skip(skip))
+          (data: s, duration: length, shift: 0, key: true),
+      ],
+    );
+  }
+
   Future<Uint8List?> _take(int i) async {
     taken = i + 1;
     // Une télé demande parfois deux morceaux de suite. Plus loin que ça, elle a
@@ -342,7 +404,10 @@ class FilmFeed {
     '${_tracks.first.source.width}x${_tracks.first.source.height}',
     _tracks.first.source.colors[1] == 2 ? '?' : _range(_tracks.first.source),
     ..._tracks.map((t) => t.codec),
-    if (_tracks.length > 1) '${_tracks[1].source.channels} ch',
+    if (_folded case final folded?)
+      '${folded.channels} > 2 ch'
+    else if (_tracks.length > 1)
+      '${_tracks[1].source.channels} ch',
   ].join(' ');
 
   String get _master {

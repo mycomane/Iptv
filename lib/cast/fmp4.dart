@@ -136,6 +136,35 @@ class Mp4Track {
     return Mp4Track._(t, 2, rate, codec, entry, frameLength: length);
   }
 
+  /// Ce qu'il faut pour convertir [t] en stéréo. Nul si c'est inutile ou si ce
+  /// son n'est pas de l'AAC ordinaire.
+  static ({Uint8List setup, int rate, int channels, MkvTrack stereo})? folded(
+    MkvTrack t,
+  ) {
+    if (!t.codec.startsWith('A_AAC')) return null;
+    final setup = t.private.length >= 2
+        ? t.private
+        : Uint8List.fromList(_aac(t.rate.round(), t.channels));
+    final index = (setup[0] & 7) << 1 | setup[1] >> 7;
+    final code = setup[1] >> 3 & 15;
+    if (setup[0] >> 3 != 2 || index >= _rates.length) return null;
+    if (code < 3 || code > 7) return null;
+    final rate = _rates[index];
+    return (
+      // Sans l'en-tête de la boîte ni sa version.
+      setup: Uint8List.fromList(_esds(setup).sublist(12)),
+      rate: rate,
+      channels: code == 7 ? 8 : code,
+      stereo: MkvTrack()
+        ..number = t.number
+        ..type = t.type
+        ..codec = 'A_AAC'
+        ..language = t.language
+        ..rate = rate.toDouble()
+        ..channels = 2,
+    );
+  }
+
   static const _rates = [
     96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, //
     11025, 8000, 7350,

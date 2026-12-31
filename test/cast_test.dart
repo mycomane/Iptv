@@ -14,6 +14,7 @@ import 'package:iptv/cast/caster.dart';
 import 'package:iptv/cast/film_caster.dart';
 import 'package:iptv/cast/film_feed.dart';
 import 'package:iptv/cast/google_cast.dart';
+import 'package:iptv/cast/sound_mixer.dart';
 import 'package:iptv/playback/file_relay.dart';
 import 'package:iptv/cast/ts_segmenter.dart';
 
@@ -349,6 +350,45 @@ void main() {
     film.deleteSync();
   }, skip: !hasFfmpeg);
 
+  test('un film qui n’a que du son 5.1 part en stéréo, sans trou', () async {
+    final film = await _mkv(
+      '-c:v libx264 -preset ultrafast -bf 2 -c:a aac -ac 6',
+    );
+    final server = await FakeXtreamServer.start()
+      ..file = film.readAsBytesSync();
+    final relay = await FileRelay.start(_film(server));
+    final mixer = _FakeMixer();
+    final feed = await FilmFeed.start(relay.uri, '127.0.0.1', mixer: mixer);
+    expect(feed.format, endsWith('6 > 2 ch'));
+    final all = await _run('ffmpeg', '-v warning -i ${feed.uri} -f null -');
+    expect(all.stderr, isEmpty);
+    final sounds = await _run(
+      'ffprobe',
+      '-v error -select_streams a:0 -show_entries stream=channels'
+          ':packet=pts_time -of csv=p=0 ${feed.uri}',
+    );
+    final lines = '${sounds.stdout}'.trim().split('\n');
+    expect(lines.last.trim(), '2');
+    final times = [
+      for (final line in lines.take(lines.length - 1))
+        ?double.tryParse(line.split(',').first),
+    ];
+    expect(times.length, closeTo(40 * 48000 / 1024, 8));
+    for (var i = 1; i < times.length; i++) {
+      expect(times[i] - times[i - 1], closeTo(1024 / 48000, 0.0001));
+    }
+    expect(mixer.opened, lessThan(5));
+    // Un saut recommence la conversion au bon endroit.
+    final before = mixer.opened;
+    await _bytes(feed.uri.resolve('5.m4s'));
+    await _bytes(feed.uri.resolve('1.m4s'));
+    expect(mixer.opened, greaterThan(before));
+    await feed.close();
+    await relay.close();
+    await server.stop();
+    film.deleteSync();
+  }, skip: !hasFfmpeg);
+
   test('un film sur la télé : reprise, saut, fausse fin, suite', () async {
     final film = await _mkv('-c:v libx264 -preset ultrafast -c:a aac');
     final server = await FakeXtreamServer.start()
@@ -562,6 +602,30 @@ Future<File> _mkv(String codecs) async {
   );
   expect(made.exitCode, 0, reason: '${made.stderr}');
   return file;
+}
+
+/// Rend du silence en stéréo, avec le retard d'un vrai encodeur.
+class _FakeMixer implements SoundMixer {
+  int opened = 0;
+  int _late = 0;
+
+  @override
+  Future<bool> open(Uint8List setup, int rate, int channels) async {
+    expect((setup.first, rate, channels), (3, 48000, 6));
+    opened++;
+    _late = 1;
+    return true;
+  }
+
+  @override
+  Future<List<Uint8List>?> mix(List<Uint8List> sounds) async {
+    final count = sounds.length - _late;
+    _late = 0;
+    return List.filled(
+      count,
+      Uint8List.fromList([0x21, 0x10, 0x04, 0x60, 0x8C, 0x1C]),
+    );
+  }
 }
 
 class _FakeChromecast {
