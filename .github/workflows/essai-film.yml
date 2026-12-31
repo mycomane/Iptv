@@ -56,4 +56,5 @@ jobs:
       - run: |
           (cd films && python3 -m http.server 8000 > /dev/null 2>&1 &)
           sleep 2
+          until curl -s -m 5 -o /dev/null http://127.0.0.1:8000/; do sleep 1; done
           ./joueur six-h264 deux-h264 six-4k deux-4k
