@@ -3,6 +3,7 @@
 @Timeout(Duration(minutes: 2))
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -14,6 +15,8 @@ import 'package:iptv/cast/caster.dart';
 import 'package:iptv/cast/film_caster.dart';
 import 'package:iptv/cast/film_feed.dart';
 import 'package:iptv/cast/google_cast.dart';
+import 'package:iptv/cast/h264.dart';
+import 'package:iptv/cast/mkv.dart';
 import 'package:iptv/cast/sound_mixer.dart';
 import 'package:iptv/playback/file_relay.dart';
 import 'package:iptv/cast/ts_segmenter.dart';
@@ -418,6 +421,145 @@ void main() {
     }, skip: !hasFfmpeg);
   }
 
+  test('un vieux Chromecast reçoit le vrai niveau d’un film HD', () async {
+    for (final (rate, level) in [('24000/1001', 41), ('50', 42)]) {
+      final film = File(
+        '${Directory.systemTemp.createTempSync('film').path}/f.mkv',
+      );
+      final made = await _run(
+        'ffmpeg',
+        '-v error -y -f lavfi -i testsrc=size=1920x1080:rate=$rate -f lavfi '
+            '-i sine -t 14 -g 48 -c:v libx264 -preset ultrafast '
+            '-x264-params level=4.2 -pix_fmt yuv420p '
+            '-c:a aac ${film.path}',
+      );
+      expect(made.exitCode, 0, reason: '${made.stderr}');
+      final server = await FakeXtreamServer.start()
+        ..file = film.readAsBytesSync();
+      final relay = await FileRelay.start(_film(server));
+      final feed = await FilmFeed.start(relay.uri, '127.0.0.1');
+      expect(
+        feed.format,
+        contains(level == 41 ? '24 i/s avc1.42c029' : '50 i/s avc1.42c02a'),
+      );
+      for (var pass = 0; pass < 2; pass++) {
+        final seen = await _run(
+          'ffprobe',
+          '-v error -select_streams v -show_entries stream=level '
+              '-of csv=p=0 ${feed.uri}',
+        );
+        expect('${seen.stdout}'.trim().split('\n').first, startsWith('$level'));
+        final all = await _run(
+          'ffmpeg',
+          '-v warning -xerror -i ${feed.uri} -f null -',
+        );
+        expect(all.stderr, isEmpty);
+        if (pass == 0) feed.change();
+      }
+      await feed.close();
+      await relay.close();
+      await server.stop();
+      film.deleteSync();
+    }
+  }, skip: !hasFfmpeg);
+
+  test('les réglages répétés dans une image sont corrigés aussi', () {
+    final track = MkvTrack()
+      ..codec = 'V_MPEG4/ISO/AVC'
+      ..private = Uint8List.fromList([
+        1,
+        100,
+        0,
+        41,
+        0xFF,
+        ...List.filled(9, 0),
+      ]);
+    final data = Uint8List.fromList([
+      0, 0, 0, 2, 9, 0xF0, //
+      0, 0, 0, 5, 0x67, 100, 0, 42, 1, //
+      0, 0, 0, 5, 0x65, 100, 0, 42, 1,
+    ]);
+    final eased = easePicture(track, data);
+    expect(eased[13], 41);
+    expect(eased.sublist(15), data.sublist(15));
+    expect(data[13], 42);
+  });
+
+  test('un film repris au milieu y est prêt avant la télé', () async {
+    final film = await _mkv('-c:v libx264 -preset ultrafast -c:a aac');
+    final server = await FakeXtreamServer.start()
+      ..file = film.readAsBytesSync();
+    final relay = await FileRelay.start(_film(server));
+    final feed = await FilmFeed.start(relay.uri, '127.0.0.1', from: 25)
+      ..patient = true;
+    await feed.ready(seconds: 8);
+    expect(feed.taken, 0);
+    expect(feed.reserve, inInclusiveRange(8, 18));
+    // Rien n'a été lu du début, sauf l'en-tête du film.
+    final before = feed.opened;
+    final late = await _bytes(feed.uri.resolve('4.m4s'));
+    expect(feed.opened, before);
+    expect(_span(late).$1 / 90000, closeTo(24, 1.5));
+    await feed.close();
+    await relay.close();
+    await server.stop();
+    film.deleteSync();
+  }, skip: !hasFfmpeg);
+
+  test('la télé patiente quand le morceau tarde', () async {
+    for (final ts in [false, true]) {
+      final film = await _mkv('-c:v libx264 -preset ultrafast -c:a aac');
+      final server = await FakeXtreamServer.start()
+        ..file = film.readAsBytesSync();
+      // Un fournisseur qui se tait cinq secondes au milieu du film.
+      final slow = await _SlowRelay.start(_film(server));
+      final feed = await FilmFeed.start(slow.uri, '127.0.0.1')
+        ..patient = true;
+      if (ts) feed.change();
+      await feed.ready(seconds: 1);
+      final clock = Stopwatch()..start();
+      final client = HttpClient();
+      final response = await (await client.getUrl(
+        feed.uri.resolve(ts ? '5.ts' : '5.m4s'),
+      )).close();
+      expect(clock.elapsed, lessThan(const Duration(seconds: 3)));
+      final out = BytesBuilder();
+      var quiet = Duration.zero;
+      var last = clock.elapsed;
+      await for (final chunk in response) {
+        out.add(chunk);
+        if (clock.elapsed - last > quiet) quiet = clock.elapsed - last;
+        last = clock.elapsed;
+      }
+      client.close();
+      expect(clock.elapsed, greaterThan(const Duration(seconds: 4)));
+      expect(quiet, lessThan(const Duration(seconds: 3)));
+      final bytes = out.takeBytes();
+      final file = File('${film.path}.part')
+        ..writeAsBytesSync([
+          if (!ts) ...await _bytes(feed.uri.resolve('debut.mp4')),
+          ...bytes,
+        ]);
+      final all = await _run(
+        'ffmpeg',
+        '-v warning -xerror -i ${file.path} -f null -',
+      );
+      expect(all.stderr, isEmpty);
+      await feed.close();
+      await slow.close();
+      await server.stop();
+      film.deleteSync();
+    }
+  }, skip: !hasFfmpeg);
+
+  test('un vieux Chromecast ne lit pas le HEVC, et on le dit', () {
+    final old = GoogleCast('h', name: 'a', model: 'Chromecast');
+    final tv = GoogleCast('h', name: 'b', model: 'BRAVIA 4K');
+    expect(old.refuses('3840x2160 SDR hvc1.2.4.L150.90'), isTrue);
+    expect(old.refuses('1920x1080 ? avc1.640029'), isFalse);
+    expect(tv.refuses('3840x2160 SDR hvc1.2.4.L150.90'), isFalse);
+  });
+
   test('un Chromecast qui refuse le film le reçoit autrement', () async {
     final film = await _mkv('-c:v libx264 -preset ultrafast -c:a aac');
     final server = await FakeXtreamServer.start()
@@ -722,6 +864,55 @@ class _FakeMixer implements SoundMixer {
       Uint8List.fromList([0x21, 0x10, 0x04, 0x60, 0x8C, 0x1C]),
     );
   }
+}
+
+/// Passe le film tel quel, mais se tait un moment sur demande.
+class _SlowRelay {
+  _SlowRelay._(this._server, this._source);
+
+  final HttpServer _server;
+  final Uri _source;
+
+  Uri get uri => Uri.parse('http://127.0.0.1:${_server.port}/film');
+
+  static Future<_SlowRelay> start(Uri source) async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final slow = _SlowRelay._(server, source);
+    server.listen((r) => unawaited(slow._serve(r).catchError((Object _) {})));
+    return slow;
+  }
+
+  Future<void> _serve(HttpRequest request) async {
+    final client = HttpClient();
+    final asked = await client.getUrl(_source);
+    final range = request.headers.value('range');
+    if (range != null) asked.headers.set('range', range);
+    final from = await asked.close();
+    request.response.statusCode = from.statusCode;
+    for (final name in ['content-range', 'content-length', 'content-type']) {
+      final value = from.headers.value(name);
+      if (value != null) request.response.headers.set(name, value);
+    }
+    final start = int.parse(
+      RegExp(r'bytes=(\d+)').firstMatch(range ?? '')?[1] ?? '0',
+    );
+    final half =
+        int.parse(from.headers.value('content-range')!.split('/').last) ~/ 2;
+    final all = BytesBuilder();
+    await from.forEach(all.add);
+    final bytes = all.takeBytes();
+    final first = start < half ? half - start : bytes.length;
+    request.response.add(bytes.sublist(0, first));
+    if (first < bytes.length) {
+      await request.response.flush();
+      await Future<void>.delayed(const Duration(seconds: 6));
+      request.response.add(bytes.sublist(first));
+    }
+    await request.response.close();
+    client.close();
+  }
+
+  Future<void> close() => _server.close(force: true);
 }
 
 class _FakeChromecast {

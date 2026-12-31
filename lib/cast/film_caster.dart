@@ -137,7 +137,7 @@ class FilmCaster extends CastControl {
     state = CastState.waiting;
     error = _status = _httpCode = _lastDiagnosis = null;
     _freezes = 0;
-    _changed = false;
+    _changed = _retried = false;
     _title = title;
     _position = from.inMilliseconds / 1000;
     _length = length.inMilliseconds / 1000;
@@ -175,6 +175,7 @@ class FilmCaster extends CastControl {
         relay.uri,
         address,
         audio: audio,
+        from: _position,
         mixer: mixer,
       ).timeout(_patience);
     } on MkvException catch (e) {
@@ -198,6 +199,22 @@ class FilmCaster extends CastControl {
     if (_likesTs.contains(target.name) && feed.canChange) feed.change();
     _feed = feed;
     if (feed.duration > 0) _length = feed.duration;
+    if (target.refuses(feed.format)) {
+      return _fail(
+        tr(
+          'Ce modèle de Chromecast ne lit pas le 4K ni le HEVC.\n'
+              'Choisis une version HD de ce titre, ou une autre télé.',
+          'This Chromecast model can’t play 4K or HEVC.\n'
+              'Choose an HD version of this title, or another TV.',
+        ),
+      );
+    }
+    // Un Chromecast abandonne vite un morceau qui tarde.
+    if (target.changes) {
+      feed.patient = true;
+      await feed.ready();
+      if (!active()) return;
+    }
     target.onState = (state) {
       if (active()) _onState(target, state);
     };
@@ -208,6 +225,9 @@ class FilmCaster extends CastControl {
   static final _likesTs = <String>{};
   bool _changed = false;
 
+  /// Redemandé tel quel, une fois, quand la télé a manqué de temps.
+  bool _retried = false;
+
   /// La télé refuse le film dès le départ : on le lui offre emballé comme une
   /// chaîne en direct, que tous les Chromecast lisent.
   Future<void> _change(CastTarget target, FilmFeed feed) async {
@@ -217,8 +237,12 @@ class FilmCaster extends CastControl {
     target.onState = null;
     await Future<void>.delayed(const Duration(seconds: 2));
     if (run != _run || !identical(feed, _feed)) return;
-    feed.change();
-    _changed = true;
+    if (feed.canChange) {
+      feed.change();
+      _changed = true;
+    }
+    await feed.ready();
+    if (run != _run) return;
     target
       ..detail = null
       ..onState = onState;
@@ -229,7 +253,10 @@ class FilmCaster extends CastControl {
     switch (next) {
       case CastState.failed:
         if (_feed case final feed?
-            when !started && target.changes && feed.canChange) {
+            when !started &&
+                target.changes &&
+                (feed.canChange || !_retried && target.late)) {
+          _retried = !feed.canChange;
           unawaited(_change(target, feed));
           return;
         }

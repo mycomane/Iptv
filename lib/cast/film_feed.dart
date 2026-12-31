@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'cast_target.dart';
 import 'fmp4.dart';
+import 'h264.dart';
 import 'mkv.dart';
 import 'mp4.dart';
 import 'sound_mixer.dart';
@@ -57,6 +58,20 @@ class FilmFeed {
 
   /// Prochain morceau que la télé voudra.
   int _wanted = 0;
+
+  /// Où la télé commence. Préparé avant qu'elle le demande, et gardé même si
+  /// elle regarde d'abord ailleurs.
+  int _first = 0;
+  bool _begun = false;
+
+  /// Images par seconde, mesurées; zéro si on ne sait pas.
+  double _pace = 0;
+  bool _eased = false;
+
+  /// La télé abandonne si rien n'arrive pendant quelques secondes : on la fait
+  /// patienter avec du vide pendant que son morceau se prépare.
+  bool patient = false;
+  static const _silence = Duration(seconds: 2);
   int taken = 0;
   bool _closed = false;
   Completer<void>? _wake;
@@ -106,6 +121,7 @@ class FilmFeed {
     Uri source,
     String host, {
     int audio = 0,
+    double from = 0,
     SoundMixer? mixer,
   }) async {
     final server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
@@ -113,6 +129,7 @@ class FilmFeed {
     final feed = FilmFeed._(server, host, file, mixer);
     try {
       await feed._prepare(audio);
+      feed._begin(from);
     } on Object {
       await feed.close();
       rethrow;
@@ -120,6 +137,26 @@ class FilmFeed {
     server.listen((r) => unawaited(feed._serve(r).catchError((Object _) {})));
     unawaited(feed._produce().catchError((Object _) {}));
     return feed;
+  }
+
+  void _begin(double from) {
+    final after = _starts.indexWhere((s) => s.time > from);
+    _wanted = _first = max(0, (after < 0 ? count : after) - 1);
+  }
+
+  /// Attend que la télé puisse commencer sans attendre à son tour.
+  Future<void> ready({
+    double seconds = 15,
+    Duration patience = const Duration(seconds: 45),
+  }) async {
+    final clock = Stopwatch()..start();
+    while (!_closed &&
+        reserve < seconds &&
+        _readyBytes < _maxAhead &&
+        !_ready.containsKey(count - 1) &&
+        clock.elapsed < patience) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
   }
 
   Future<void> close() async {
@@ -142,11 +179,11 @@ class FilmFeed {
         ? await Mp4File.open(_file)
         : await MkvFile.open(_file);
     final picture = film.tracks.where((t) => t.video).firstOrNull;
-    final video = picture == null ? null : Mp4Track.video(picture);
+    var video = picture == null ? null : Mp4Track.video(picture);
     if (video == null) {
       throw MkvException('image ${picture?.codec ?? 'absente'}');
     }
-    _tracks.add(video);
+    final times = <double>[];
     final sounds = film.tracks.where((t) => t.audio).toList();
     if (sounds.isNotEmpty) {
       final chosen = sounds[audio < sounds.length ? audio : 0];
@@ -164,8 +201,11 @@ class FilmFeed {
               .firstOrNull ??
           able.firstOrNull;
       if (sound == null) throw MkvException('son ${chosen.codec}');
+      Mp4Track? ready;
       await for (final block in film.blocks()) {
-        if (block.track != sound.number) continue;
+        if (block.track == picture!.number) times.add(block.time);
+        if (ready != null && times.length >= _measured) break;
+        if (ready != null || block.track != sound.number) continue;
         final folded = Mp4Track.folded(sound);
         // Un vrai son d'abord : mieux vaut le 5.1 tel quel que rien.
         if (folded != null &&
@@ -180,10 +220,16 @@ class FilmFeed {
         );
         if (track == null) throw MkvException('son ${sound.codec}');
         _soundStart = block.time;
-        _tracks.add(track);
-        break;
+        ready = track;
       }
+      if (ready != null) _tracks.add(ready);
     }
+    _pace = _measure(times);
+    if (easeLevel(picture!, _pace)) {
+      _eased = true;
+      video = Mp4Track.video(picture)!;
+    }
+    _tracks.insert(0, video);
     _header = Mp4Track.header(_tracks);
     for (final cue in film.cues) {
       if (_starts.isEmpty || cue.time - _starts.last.time >= _seconds) {
@@ -191,6 +237,17 @@ class FilmFeed {
       }
     }
     film.duration = max(film.duration, _starts.last.time + 1);
+  }
+
+  static const _measured = 30;
+
+  /// Les dernières images lues ne sont pas toutes là : elles ne comptent pas.
+  static double _measure(List<double> times) {
+    if (times.length < _measured) return 0;
+    times.sort();
+    const last = _measured - 6;
+    final seconds = times[last] - times[0];
+    return seconds > 0 ? last / seconds : 0;
   }
 
   int get _readyBytes => _ready.values.fold(0, (sum, b) => sum + b.length);
@@ -316,7 +373,7 @@ class FilmFeed {
       [
         for (final (i, p) in pictures.indexed)
           (
-            data: p.$3,
+            data: _eased && p.$2 ? easePicture(track.source, p.$3) : p.$3,
             duration:
                 (i + 1 < decoded.length ? decoded[i + 1] : last) - decoded[i],
             shift: shown[i] - decoded[i],
@@ -398,7 +455,12 @@ class FilmFeed {
       }
     }
     _wanted = [i, ..._waiting.keys].reduce(min);
-    _ready.removeWhere((n, _) => n < _wanted - 1 || n > _wanted + 40);
+    if (i >= _first) _begun = true;
+    _ready.removeWhere(
+      (n, _) =>
+          (n < _wanted - 1 || n > _wanted + 40) &&
+          (_begun || n < _first || n > _first + 2),
+    );
     if (_ready[i] case final bytes?) {
       _continue();
       return bytes;
@@ -425,6 +487,7 @@ class FilmFeed {
     if (_ts != null) 'TS',
     '${_tracks.first.source.width}x${_tracks.first.source.height}',
     _tracks.first.source.colors[1] == 2 ? '?' : _range(_tracks.first.source),
+    if (_pace > 0) '${_pace.round()} i/s',
     ..._tracks.map((t) => t.codec),
     if (_folded case final folded?)
       '${folded.channels} > 2 ch'
@@ -503,13 +566,42 @@ class FilmFeed {
     if (number < 0 || number >= count || ts != (_ts != null)) {
       return _missing(response);
     }
-    final bytes = await _take(number);
-    if (bytes == null) return _missing(response);
-    await _send(request, ts ? 'video/mp2t' : 'video/mp4', bytes);
+    final type = ts ? 'video/mp2t' : 'video/mp4';
+    final taking = _take(number);
+    if (patient && request.method == 'GET') {
+      await Future.any([taking, Future<void>.delayed(_silence)]);
+      if (!_ready.containsKey(number)) {
+        response
+          ..bufferOutput = false
+          ..headers.set('Content-Type', type);
+        var here = false;
+        final done = taking.then((_) => here = true);
+        while (!here) {
+          response.add(ts ? _emptyPacket : _emptyBox);
+          await Future.any([done, Future<void>.delayed(_silence)]);
+        }
+      }
+    }
+    final bytes = await taking;
+    if (response.bufferOutput) {
+      if (bytes == null) return _missing(response);
+      await _send(request, type, bytes);
+    } else {
+      if (bytes != null) response.add(bytes);
+      await response.close();
+    }
     // La suite se prépare pendant que la télé joue celui-ci.
     if (_wanted == number) _wanted = number + 1;
     _continue();
   }
+
+  /// Du vide que les lecteurs sautent : une boîte « free », un paquet nul.
+  static final _emptyBox = Uint8List.fromList([
+    0, 0, 0, 8, 0x66, 0x72, 0x65, 0x65, //
+  ]);
+  static final _emptyPacket = Uint8List(188)
+    ..fillRange(0, 188, 0xFF)
+    ..setAll(0, [0x47, 0x1F, 0xFF, 0x10]);
 
   static Future<void> _missing(HttpResponse response) {
     response.statusCode = HttpStatus.notFound;

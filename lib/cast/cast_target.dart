@@ -29,6 +29,12 @@ abstract class CastTarget {
   /// Peut refuser un emballage et accepter l'autre.
   bool get changes => false;
 
+  /// Ne lira jamais ce [format].
+  bool refuses(String format) => false;
+
+  /// A abandonné faute de recevoir la vidéo à temps.
+  bool get late => false;
+
   /// La même liste de morceaux, sans dire qu'elle ne fait que s'allonger.
   static const plainList = 'direct.m3u8';
 
