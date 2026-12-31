@@ -151,7 +151,7 @@ class FilmFeed {
   /// Prépare les morceaux dans l'ordre à partir de celui que la télé veut.
   Future<void> _produce() async {
     StreamIterator<MkvBlock>? blocks;
-    MkvBlock? held;
+    var held = <MkvBlock>[];
     var at = -1;
     while (!_closed) {
       var next = _wanted;
@@ -167,7 +167,7 @@ class FilmFeed {
         if (blocks == null || at != next) {
           unawaited(blocks?.cancel());
           blocks = StreamIterator(_film.blocks(_starts[next].offset));
-          held = null;
+          held = [];
         }
         final (bytes, rest) = await _segment(next, blocks, held);
         if (_closed) return;
@@ -185,11 +185,11 @@ class FilmFeed {
     }
   }
 
-  /// Le morceau [i], et l'image qui commence le suivant.
-  Future<(Uint8List, MkvBlock?)> _segment(
+  /// Le morceau [i], et ce qu'on a déjà lu du suivant : [first] pour lui.
+  Future<(Uint8List, List<MkvBlock>)> _segment(
     int i,
     StreamIterator<MkvBlock> blocks,
-    MkvBlock? first,
+    List<MkvBlock> first,
   ) async {
     const early = 0.0005;
     final from = _starts[i].time - early;
@@ -199,16 +199,33 @@ class FilmFeed {
     final pictures = <(double, bool, Uint8List)>[];
     final sounds = <Uint8List>[];
     double? soundTime;
-    MkvBlock? rest;
+    final rest = <MkvBlock>[];
     // Le son est rangé comme dans le fichier : rien n'est perdu ni répété.
-    var started = first != null || i == 0;
-    if (first != null) pictures.add((first.time, true, first.frames.first));
-    while (await blocks.moveNext()) {
-      final block = blocks.current;
+    var started = first.isNotEmpty || i == 0;
+    final again = first.iterator;
+    while (true) {
+      final MkvBlock block;
+      if (again.moveNext()) {
+        block = again.current;
+      } else if (await blocks.moveNext()) {
+        block = blocks.current;
+      } else {
+        break;
+      }
+      if (rest.isNotEmpty) {
+        // Des images rangées après l'image complète se montrent avant elle :
+        // sans elles, on ne sait pas où ce morceau finit.
+        rest.add(block);
+        if (block.track == video.source.number &&
+            block.time > rest.first.time) {
+          break;
+        }
+        continue;
+      }
       if (block.track == video.source.number) {
         if (block.key && block.time >= until) {
-          rest = block;
-          break;
+          rest.add(block);
+          continue;
         }
         if (!started && block.key && block.time >= from) started = true;
         if (started) pictures.add((block.time, block.key, block.frames.first));
@@ -218,7 +235,10 @@ class FilmFeed {
       }
     }
     if (pictures.isEmpty) throw const MkvException('morceau vide');
-    final end = rest?.time ?? max(duration, pictures.last.$1 + 0.04);
+    final after = rest.where((b) => b.track == video.source.number);
+    final end = after.isEmpty
+        ? max(duration, pictures.last.$1 + 0.04)
+        : after.map((b) => b.time).reduce(min);
     return (
       Mp4Track.fragment(i, [
         _pictures(video, pictures, end),

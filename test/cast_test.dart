@@ -275,6 +275,11 @@ void main() {
       '-c:v libx265 -preset ultrafast -x265-params log-level=0 -c:a ac3',
     ),
     ('E-AC-3', '-c:v libx264 -preset ultrafast -c:a eac3'),
+    (
+      'HEVC aux images qui débordent',
+      '-pix_fmt yuv420p10le -c:v libx265 -preset superfast -x265-params '
+          'log-level=0:open-gop=1:keyint=120:min-keyint=24:bframes=4 -c:a aac',
+    ),
   ]) {
     test('un film $name arrive entier, avec une seule connexion', () async {
       final film = await _mkv(codecs);
@@ -305,8 +310,18 @@ void main() {
           expect(a, closeTo(b, 0.002));
         }
       }
+      // Chaque morceau commence où finit celui d'avant.
+      final starts = <int>[], ends = <int>[];
+      for (var i = 0; i < feed.count; i++) {
+        final (start, end) = _span(await _bytes(feed.uri.resolve('$i.m4s')));
+        starts.add(start);
+        ends.add(end);
+      }
+      for (var i = 1; i < starts.length; i++) {
+        expect(starts[i], ends[i - 1]);
+      }
       expect(server.peakLive, 1);
-      expect(feed.opened, lessThan(8));
+      expect(feed.opened, lessThan(16));
       await feed.close();
       await relay.close();
       await server.stop();
@@ -493,6 +508,28 @@ Uri _film(FakeXtreamServer server) => Uri.parse(
 
 Future<ProcessResult> _run(String program, String args) =>
     Process.run(program, args.split(' '));
+
+Future<Uint8List> _bytes(Uri uri) async {
+  final client = HttpClient();
+  final response = await (await client.getUrl(uri)).close();
+  final out = BytesBuilder();
+  await response.forEach(out.add);
+  client.close();
+  return out.takeBytes();
+}
+
+/// Début et fin de l'image d'un morceau, selon ses boîtes.
+(int, int) _span(Uint8List bytes) {
+  final view = ByteData.sublistView(bytes);
+  final text = String.fromCharCodes(bytes.take(4096));
+  final start = view.getUint64(text.indexOf('tfdt') + 8);
+  final table = text.indexOf('trun');
+  var end = start;
+  for (var i = 0; i < view.getUint32(table + 8); i++) {
+    end += view.getUint32(table + 16 + i * 16);
+  }
+  return (start, end);
+}
 
 Future<File> _mkv(String codecs) async {
   final file = File(
