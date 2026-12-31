@@ -6,6 +6,7 @@ import AVFoundation
 final class StereoSound {
   private let decoder: AVAudioConverter
   private let encoder: AVAudioConverter
+  private let source: AVAudioFormat
   private let many: AVAudioFormat
   private let two: AVAudioFormat
   private let coded: AVAudioFormat
@@ -41,6 +42,7 @@ final class StereoSound {
     decoder.magicCookie = setup
     decoder.primeMethod = .none
     encoder.bitRate = 192_000
+    self.source = source
     self.many = many
     self.two = two
     self.coded = coded
@@ -70,7 +72,7 @@ final class StereoSound {
       let part = packets[next..<next + count]
       next += count
       let bytes = AVAudioCompressedBuffer(
-        format: self.decoder.inputFormat, packetCapacity: UInt32(count),
+        format: self.source, packetCapacity: UInt32(count),
         maximumPacketSize: max(1, part.map(\.count).max() ?? 1))
       var at = 0
       for (i, packet) in part.enumerated() {
