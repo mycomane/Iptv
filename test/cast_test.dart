@@ -611,6 +611,47 @@ void main() {
     expect(tv.refuses('3840x2160 SDR hvc1.2.4.L150.90'), isFalse);
   });
 
+  test('un film HEVC : sans annonce d’abord, puis avec', () async {
+    final film = await _mkv(
+      '-pix_fmt yuv420p10le -c:v libx265 -preset ultrafast -x265-params '
+      'log-level=0:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc '
+      '-c:a aac',
+    );
+    final server = await FakeXtreamServer.start()
+      ..file = film.readAsBytesSync();
+    Future<String> list(Map<String, dynamic> media) async => utf8.decode(
+      await _bytes(Uri.parse(media['contentId'] as String)),
+    );
+    for (final (refusals, end, told) in [
+      (0, '/film-sobre.m3u8', isFalse),
+      (1, '/film.m3u8', isTrue),
+    ]) {
+      final tv = await _FakeChromecast.start()
+        ..refusals = refusals;
+      final caster = FilmCaster(host: () async => '127.0.0.1');
+      await caster.start(
+        GoogleCast(
+          '127.0.0.1',
+          port: tv.port,
+          name: 'HEVC $refusals',
+          model: 'BRAVIA 4K',
+        ),
+        _film(server),
+        'Film',
+        from: Duration.zero,
+        length: Duration.zero,
+      );
+      await tv.until(() => caster.state == CastState.playing);
+      expect(caster.error, isNull);
+      expect(tv.loaded!['contentId'], endsWith(end));
+      expect((await list(tv.loaded!)).contains('VIDEO-RANGE=PQ'), told);
+      await caster.stop();
+      await tv.close();
+    }
+    await server.stop();
+    film.deleteSync();
+  }, skip: !hasFfmpeg);
+
   test('un Chromecast qui refuse le Dolby reçoit un son converti', () async {
     final film = await _mkv('-c:v libx264 -preset ultrafast -c:a eac3 -ac 6');
     final server = await FakeXtreamServer.start()

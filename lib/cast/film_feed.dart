@@ -104,19 +104,32 @@ class FilmFeed {
           : max(duration, _starts[i].time + 1)) -
       _starts[i].time;
 
-  Uri get uri => Uri.parse(
-    'http://$_host:${_server.port}/$_token/'
-    '${_ts == null ? 'film.m3u8' : CastTarget.tsList}',
-  );
+  Uri get uri => Uri.parse('http://$_host:${_server.port}/$_token/$_entry');
+
+  String get _entry {
+    if (_ts != null) return CastTarget.tsList;
+    return _quiet ? CastTarget.quietList : 'film.m3u8';
+  }
+
+  /// Le lecteur d'Apple refuse un film HDR qui n'est pas annoncé. Un Chromecast
+  /// peut faire l'inverse : il juge l'annonce sans essayer le film.
+  bool _quiet = false;
+
+  /// Une image HEVC ne passe pas dans l'emballage des chaînes en direct.
+  bool get hevc => !TsMuxer.takes(_tracks.first);
 
   /// L'emballage des chaînes en direct, pour les télés qui refusent l'autre.
   TsMuxer? _ts;
 
   /// Vrai si le film peut encore être emballé autrement.
-  bool get canChange => _ts == null && TsMuxer.takes(_tracks.first);
+  bool get canChange => hevc ? _quiet : _ts == null;
 
-  /// Change d'emballage : [uri] n'est plus la même.
+  /// Change d'emballage, ou d'annonce en HEVC : [uri] n'est plus la même.
   void change() {
+    if (hevc) {
+      _quiet = false;
+      return;
+    }
     _ts = TsMuxer(_tracks.first, _tracks.elementAtOrNull(1));
     _ready.clear();
     _continue();
@@ -131,6 +144,7 @@ class FilmFeed {
     int audio = 0,
     double from = 0,
     bool simple = false,
+    bool quiet = false,
     SoundMixer? mixer,
   }) async {
     final server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
@@ -138,6 +152,7 @@ class FilmFeed {
     final feed = FilmFeed._(server, host, file, mixer);
     try {
       await feed._prepare(audio, simple);
+      feed._quiet = quiet && feed.hevc;
       feed._begin(from);
     } on Object {
       await feed.close();
@@ -508,6 +523,7 @@ class FilmFeed {
   /// Ce que la télé reçoit, pour comprendre un refus.
   String get format => [
     if (_ts != null) 'TS',
+    if (_quiet) 'sobre',
     '${_tracks.first.source.width}x${_tracks.first.source.height}',
     _tracks.first.source.colors[1] == 2 ? '?' : _range(_tracks.first.source),
     if (_pace > 0) '${_pace.round()}${_thinned ? ' > 30' : ''} i/s',
@@ -518,7 +534,7 @@ class FilmFeed {
       '${_tracks[1].source.channels} ch',
   ].join(' ');
 
-  String get _master {
+  String _master({required bool quiet}) {
     final video = _tracks.first.source;
     return [
       '#EXTM3U',
@@ -526,9 +542,9 @@ class FilmFeed {
       '#EXT-X-INDEPENDENT-SEGMENTS',
       '#EXT-X-STREAM-INF:BANDWIDTH=20000000,'
           'RESOLUTION=${video.width}x${video.height},'
-          '${video.pace > 0 ? 'FRAME-RATE=${video.pace.toStringAsFixed(3)},' : ''}'
+          '${video.pace > 0 && !quiet ? 'FRAME-RATE=${video.pace.toStringAsFixed(3)},' : ''}'
           // Mieux vaut se taire que de se tromper.
-          '${video.colors[1] == 2 ? '' : 'VIDEO-RANGE=${_range(video)},'}'
+          '${video.colors[1] == 2 || quiet ? '' : 'VIDEO-RANGE=${_range(video)},'}'
           'CODECS="${_tracks.map((t) => t.codec).join(',')}"',
       'morceaux.m3u8',
       '',
@@ -567,8 +583,13 @@ class FilmFeed {
     }
     const playlist = 'application/vnd.apple.mpegurl';
     switch (path.last) {
-      case 'film.m3u8':
-        return _send(request, playlist, Uint8List.fromList(_master.codeUnits));
+      case 'film.m3u8' || CastTarget.quietList:
+        final quiet = path.last == CastTarget.quietList;
+        return _send(
+          request,
+          playlist,
+          Uint8List.fromList(_master(quiet: quiet).codeUnits),
+        );
       case 'morceaux.m3u8':
         return _send(
           request,

@@ -186,6 +186,7 @@ class FilmCaster extends CastControl {
         audio: audio,
         from: _position,
         simple: target.plainSound || _simple.contains(target.name),
+        quiet: target.changes,
         mixer: mixer,
       ).timeout(_patience);
     } on MkvException catch (e) {
@@ -206,7 +207,9 @@ class FilmCaster extends CastControl {
       );
     }
     if (!active()) return feed.close();
-    if (_likesTs.contains(target.name) && feed.canChange) feed.change();
+    if (_likesOther.contains((target.name, feed.hevc)) && feed.canChange) {
+      feed.change();
+    }
     _feed = feed;
     if (feed.duration > 0) _length = feed.duration;
     if (target.refuses(feed.format)) {
@@ -234,15 +237,16 @@ class FilmCaster extends CastControl {
   /// Télés qui ont refusé un son Dolby.
   static final _simple = <String>{};
 
-  /// Télés qui ont refusé l'emballage habituel, puis pris l'autre.
-  static final _likesTs = <String>{};
+  /// Télés qui ont refusé l'emballage habituel, puis pris l'autre; en HEVC ou non.
+  static final _likesOther = <(String, bool)>{};
   bool _changed = false;
 
   /// Redemandé tel quel, une fois, quand la télé a manqué de temps.
   bool _retried = false;
 
   /// La télé refuse le film dès le départ : on le lui offre emballé comme une
-  /// chaîne en direct, que tous les Chromecast lisent.
+  /// chaîne en direct, que tous les Chromecast lisent. En HEVC, c'est l'annonce
+  /// qui change.
   Future<void> _change(CastTarget target, FilmFeed feed) async {
     final run = _run;
     final onState = target.onState;
@@ -265,6 +269,10 @@ class FilmCaster extends CastControl {
   void _onState(CastTarget target, CastState next) {
     switch (next) {
       case CastState.failed:
+        // Chaque refus compte pour comprendre : le dernier cache les autres.
+        if (!started) {
+          onEvent?.call('${tr('Refus de la télé', 'Refused by the TV')}\n$_diagnosis');
+        }
         // Son Dolby refusé, peut-être : tout reprendre avec un son converti.
         if (!started &&
             target.changes &&
@@ -304,7 +312,7 @@ class FilmCaster extends CastControl {
     }
     if (next == CastState.playing) {
       started = true;
-      if (_changed) _likesTs.add(target.name);
+      if (_changed) _likesOther.add((target.name, _feed?.hevc ?? false));
     }
     state = next;
     notifyListeners();

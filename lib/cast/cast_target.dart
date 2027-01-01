@@ -44,6 +44,9 @@ abstract class CastTarget {
   /// Un film emballé comme une chaîne en direct.
   static const tsList = 'film-ts.m3u8';
 
+  /// Un film HEVC dont on ne dit ni les couleurs ni le rythme.
+  static const quietList = 'film-sobre.m3u8';
+
   void Function(CastState state)? onState;
 
   /// Ce que la télé dit d'une erreur.
