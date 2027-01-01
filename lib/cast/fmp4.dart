@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'hevc.dart';
 import 'mkv.dart';
+import 'sound_mixer.dart';
 
 /// Une image ou un son prêt pour la télé. Les temps sont dans l'unité de la
 /// piste.
@@ -136,11 +137,52 @@ class Mp4Track {
     return Mp4Track._(t, 2, rate, codec, entry, frameLength: length);
   }
 
-  /// Ce qu'il faut pour convertir [t] en stéréo. Nul si c'est inutile ou si ce
-  /// son n'est pas de l'AAC ordinaire.
-  static ({Uint8List setup, int rate, int channels, MkvTrack stereo})? folded(
-    MkvTrack t,
-  ) {
+  /// Une piste AAC à deux canaux, à la place de [t].
+  static MkvTrack stereo(MkvTrack t, int rate) => MkvTrack()
+    ..number = t.number
+    ..type = t.type
+    ..codec = 'A_AAC'
+    ..language = t.language
+    ..rate = rate.toDouble()
+    ..channels = 2;
+
+  /// Ce qu'il faut pour convertir un son Dolby en stéréo; [first] est le premier
+  /// de la piste. Nul si ce n'en est pas, ou s'il est trop inhabituel.
+  static SoundKind? dolby(MkvTrack t, Uint8List first) {
+    final track = t.codec.startsWith('A_AAC') ? null : audio(t, first);
+    if (track == null) return null;
+    final int acmod, lfe;
+    if (t.codec == 'A_AC3') {
+      final bits = _Bits(first, 48);
+      acmod = bits.take(3);
+      if (acmod & 1 != 0 && acmod != 1) bits.take(2);
+      if (acmod & 4 != 0) bits.take(2);
+      if (acmod == 2) bits.take(2);
+      lfe = bits.take(1);
+    } else {
+      final bits = _Bits(first, 36);
+      acmod = bits.take(3);
+      lfe = bits.take(1);
+    }
+    final channels = switch ((acmod, lfe)) {
+      (1, 0) => 1,
+      (2, 0) => 2,
+      (7, _) => 5 + lfe,
+      _ => 0,
+    };
+    if (channels == 0) return null;
+    return (
+      kind: track.codec,
+      setup: Uint8List(0),
+      rate: track.timescale,
+      channels: channels,
+      frames: track.frameLength,
+    );
+  }
+
+  /// Ce qu'il faut pour convertir un son AAC en stéréo. Nul si c'est inutile ou
+  /// si ce n'est pas de l'AAC ordinaire.
+  static SoundKind? folded(MkvTrack t) {
     if (!t.codec.startsWith('A_AAC')) return null;
     final setup = t.private.length >= 2
         ? t.private
@@ -151,17 +193,12 @@ class Mp4Track {
     if (code < 3 || code > 7) return null;
     final rate = _rates[index];
     return (
+      kind: 'aac',
       // Sans l'en-tête de la boîte ni sa version.
       setup: Uint8List.fromList(_esds(setup).sublist(12)),
       rate: rate,
       channels: code == 7 ? 8 : code,
-      stereo: MkvTrack()
-        ..number = t.number
-        ..type = t.type
-        ..codec = 'A_AAC'
-        ..language = t.language
-        ..rate = rate.toDouble()
-        ..channels = 2,
+      frames: 1024,
     );
   }
 

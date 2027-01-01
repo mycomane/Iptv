@@ -1,0 +1,62 @@
+# Temporaire : un film 4K 10 bits au son 5.1, converti puis joué par Apple.
+name: Essai film
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  films:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -qq -y ffmpeg > /dev/null
+          # Chaque canal a sa note, par coups d'un quart de seconde.
+          g='lt(mod(t\,1)\,0.25)'
+          s="aevalsrc=exprs=0.2*sin(2*PI*400*t)*$g|0.2*sin(2*PI*600*t)*$g|0.2*sin(2*PI*1000*t)*$g|0.2*sin(2*PI*80*t)*$g|0.2*sin(2*PI*1500*t)*$g|0.2*sin(2*PI*2200*t)*$g:c=5.1:s=48000"
+          x="log-level=0:open-gop=1:keyint=120:min-keyint=24:bframes=4:scenecut=0"
+          make() { ffmpeg -v error -y -f lavfi -i "testsrc2=size=1280x720:rate=24000/1001" -f lavfi -i "$s" -t 30 -pix_fmt yuv420p -c:v libx264 -preset veryfast -g 48 "${@:2}" "$1.mkv"; }
+          make aac -c:a aac -b:a 384k
+          make ac3 -c:a ac3 -b:a 448k
+          make eac3 -c:a eac3 -b:a 384k
+          make ac3d -c:a ac3 -b:a 192k -af pan='stereo|c0=c0|c1=c1'
+          make eac3d -c:a eac3 -b:a 192k -af pan='stereo|c0=c0|c1=c1'
+          ls -l
+      - uses: actions/upload-artifact@v4
+        with: { name: sources, path: "*.mkv", retention-days: 1 }
+  jouer:
+    needs: films
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: sources }
+      - run: |
+          swiftc -O third_party/media_kit_video/ios/Classes/plugin/StereoSound.swift tool/essai/main.swift -o stereo
+          swiftc tool/essai/joueur.swift -o joueur
+          git clone -q --depth 1 -b 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          F="$RUNNER_TEMP/flutter/bin/flutter"; $F pub get > /dev/null
+          set +e
+          printf '#!/bin/bash\nexec "%s/stereo" 2>> "%s/err.log"\n' "$PWD" "$PWD" > son.sh; chmod +x son.sh
+          for n in aac ac3 eac3 ac3d eac3d; do
+            F="$PWD/$n.mkv" D="$PWD/films/deux-$n" M="$PWD/son.sh" "$RUNNER_TEMP/flutter/bin/flutter" test tool/essai/film_test.dart
+          done
+          F="$PWD/eac3.mkv" D="$PWD/films/saut-eac3" SAUT=1 M="$PWD/son.sh" "$RUNNER_TEMP/flutter/bin/flutter" test tool/essai/film_test.dart
+      - if: always()
+        run: |
+          grep -v '^ *$' err.log | cut -c1-300 | head -60; sleep 20
+          for f in $(ls ~/Library/Logs/DiagnosticReports/stereo* | head -1); do
+            python3 -c 'import json,sys
+          d=json.loads(open(sys.argv[1]).read().split("\n",1)[1])
+          print("PLANTE",d.get("exception"),d.get("asi"),str(d.get("lastExceptionBacktrace"))[:300])
+          for x in d["threads"][d["faultingThread"]]["frames"][:18]: print("PLANTE",x.get("symbol"),x.get("sourceLine"))' "$f"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: films, path: films, retention-days: 1 }
+      - run: |
+          (cd films && python3 -m http.server 8000 > /dev/null 2>&1 &)
+          sleep 2
+          until curl -s -m 5 -o /dev/null http://127.0.0.1:8000/; do sleep 1; done
+          ./joueur deux-ac3 deux-eac3 deux-eac3d

@@ -129,11 +129,13 @@ class AppleMixer implements SoundMixer {
   const AppleMixer();
 
   @override
-  Future<bool> open(Uint8List setup, int rate, int channels) async =>
+  Future<bool> open(SoundKind sound) async =>
       await CastDevices._call<bool>('mix-open', {
-        'setup': setup,
-        'rate': rate,
-        'channels': channels,
+        'kind': sound.kind,
+        'setup': sound.setup,
+        'rate': sound.rate,
+        'channels': sound.channels,
+        'frames': sound.frames,
       }) ??
       false;
 

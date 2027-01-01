@@ -463,6 +463,57 @@ void main() {
     }
   }, skip: !hasFfmpeg);
 
+  for (final (name, options) in [
+    ('pyramide', 'bframes=3:b-adapt=0:b-pyramid=normal'),
+    ('simple', 'bframes=3:b-adapt=0:b-pyramid=none'),
+    ('variable', 'bframes=3:b-adapt=1:open-gop=1'),
+  ]) {
+    test('50 images par seconde ramenées vers 25, $name', () async {
+      final film = File(
+        '${Directory.systemTemp.createTempSync('film').path}/f.mkv',
+      );
+      final made = await _run(
+        'ffmpeg',
+        '-v error -y -f lavfi -i testsrc2=size=1920x1080:rate=50 -f lavfi '
+            '-i sine -t 14 -g 96 -c:v libx264 -preset ultrafast -pix_fmt yuv420p '
+            '-x264-params level=4.2:scenecut=0:$options -c:a aac ${film.path}',
+      );
+      expect(made.exitCode, 0, reason: '${made.stderr}');
+      final server = await FakeXtreamServer.start()
+        ..file = film.readAsBytesSync();
+      final relay = await FileRelay.start(_film(server));
+      final feed = await FilmFeed.start(relay.uri, '127.0.0.1', simple: true);
+      expect(feed.format, contains('50 > 30 i/s avc1.'));
+      expect(feed.format, contains('29 mp4a'));
+      for (var pass = 0; pass < 2; pass++) {
+        final all = await _run(
+          'ffmpeg',
+          '-v warning -xerror -i ${feed.uri} -fps_mode passthrough '
+              '-enc_time_base 1:90000 -f null -',
+        );
+        expect(all.stderr, isEmpty);
+        final seen = await _run(
+          'ffprobe',
+          '-v error -select_streams v:0 -show_entries packet=pts_time '
+              '-of csv=p=0 ${feed.uri}',
+        );
+        final times = [
+          for (final l in '${seen.stdout}'.split('\n'))
+            ?double.tryParse(l.split(',').first),
+        ]..sort();
+        expect(times.length / 14, inInclusiveRange(24, 34));
+        for (var i = 1; i < times.length; i++) {
+          expect(times[i] - times[i - 1], inInclusiveRange(0.015, 0.065));
+        }
+        if (pass == 0) feed.change();
+      }
+      await feed.close();
+      await relay.close();
+      await server.stop();
+      film.deleteSync();
+    }, skip: !hasFfmpeg);
+  }
+
   test('les réglages répétés dans une image sont corrigés aussi', () {
     final track = MkvTrack()
       ..codec = 'V_MPEG4/ISO/AVC'
@@ -560,6 +611,40 @@ void main() {
     expect(tv.refuses('3840x2160 SDR hvc1.2.4.L150.90'), isFalse);
   });
 
+  test('un Chromecast qui refuse le Dolby reçoit un son converti', () async {
+    final film = await _mkv('-c:v libx264 -preset ultrafast -c:a eac3 -ac 6');
+    final server = await FakeXtreamServer.start()
+      ..file = film.readAsBytesSync();
+    for (final (model, loads) in [('BRAVIA', 2), ('Chromecast', 1)]) {
+      final tv = await _FakeChromecast.start()
+        ..refusals = loads - 1;
+      final mixer = _FakeMixer();
+      final caster = FilmCaster(host: () async => '127.0.0.1', mixer: mixer);
+      await caster.start(
+        GoogleCast(
+          '127.0.0.1',
+          port: tv.port,
+          name: 'Dolby $model',
+          model: model,
+        ),
+        _film(server),
+        'Film',
+        from: const Duration(seconds: 12),
+        length: Duration.zero,
+      );
+      await tv.until(() => caster.state == CastState.playing);
+      expect(caster.error, isNull);
+      expect(mixer.opened, greaterThan(0));
+      expect(tv.from, 12);
+      expect(tv.loaded!['contentId'], endsWith('/film.m3u8'));
+      expect(tv.log.where((t) => t == 'LOAD'), hasLength(loads));
+      await caster.stop();
+      await tv.close();
+    }
+    await server.stop();
+    film.deleteSync();
+  }, skip: !hasFfmpeg);
+
   test('un Chromecast qui refuse le film le reçoit autrement', () async {
     final film = await _mkv('-c:v libx264 -preset ultrafast -c:a aac');
     final server = await FakeXtreamServer.start()
@@ -587,44 +672,55 @@ void main() {
     film.deleteSync();
   }, skip: !hasFfmpeg);
 
-  test('un film qui n’a que du son 5.1 part en stéréo, sans trou', () async {
-    final film = await _mkv(
-      '-c:v libx264 -preset ultrafast -bf 2 -c:a aac -ac 6',
-    );
-    final server = await FakeXtreamServer.start()
-      ..file = film.readAsBytesSync();
-    final relay = await FileRelay.start(_film(server));
-    final mixer = _FakeMixer();
-    final feed = await FilmFeed.start(relay.uri, '127.0.0.1', mixer: mixer);
-    expect(feed.format, endsWith('6 > 2 ch'));
-    final all = await _run('ffmpeg', '-v warning -i ${feed.uri} -f null -');
-    expect(all.stderr, isEmpty);
-    final sounds = await _run(
-      'ffprobe',
-      '-v error -select_streams a:0 -show_entries stream=channels'
-          ':packet=pts_time -of csv=p=0 ${feed.uri}',
-    );
-    final lines = '${sounds.stdout}'.trim().split('\n');
-    expect(lines.last.trim(), '2');
-    final times = [
-      for (final line in lines.where((l) => l.contains('.')))
-        ?double.tryParse(line.split(',').first),
-    ];
-    expect(times.length, closeTo(40 * 48000 / 1024, 8));
-    for (var i = 1; i < times.length; i++) {
-      expect(times[i] - times[i - 1], closeTo(1024 / 48000, 0.0001));
-    }
-    expect(mixer.opened, lessThan(5));
-    // Un saut recommence la conversion au bon endroit.
-    final before = mixer.opened;
-    await _bytes(feed.uri.resolve('5.m4s'));
-    await _bytes(feed.uri.resolve('1.m4s'));
-    expect(mixer.opened, greaterThan(before));
-    await feed.close();
-    await relay.close();
-    await server.stop();
-    film.deleteSync();
-  }, skip: !hasFfmpeg);
+  for (final (name, kind) in [
+    ('aac', ''),
+    ('ac3', 'ac-3 '),
+    ('eac3', 'ec-3 '),
+  ]) {
+    test('un film en $name 5.1 part en stéréo, sans trou', () async {
+      final film = await _mkv(
+        '-c:v libx264 -preset ultrafast -bf 2 -c:a $name -ac 6',
+      );
+      final server = await FakeXtreamServer.start()
+        ..file = film.readAsBytesSync();
+      final relay = await FileRelay.start(_film(server));
+      final mixer = _FakeMixer();
+      final feed = await FilmFeed.start(
+        relay.uri,
+        '127.0.0.1',
+        simple: true,
+        mixer: mixer,
+      );
+      expect(feed.format, endsWith('mp4a.40.2 ${kind}6 > 2 ch'));
+      final all = await _run('ffmpeg', '-v warning -i ${feed.uri} -f null -');
+      expect(all.stderr, isEmpty);
+      final sounds = await _run(
+        'ffprobe',
+        '-v error -select_streams a:0 -show_entries stream=channels'
+            ':packet=pts_time -of csv=p=0 ${feed.uri}',
+      );
+      final lines = '${sounds.stdout}'.trim().split('\n');
+      expect(lines.last.trim(), '2');
+      final times = [
+        for (final line in lines.where((l) => l.contains('.')))
+          ?double.tryParse(line.split(',').first),
+      ];
+      expect(times.length, closeTo(40 * 48000 / 1024, 8));
+      for (var i = 1; i < times.length; i++) {
+        expect(times[i] - times[i - 1], closeTo(1024 / 48000, 0.0001));
+      }
+      expect(mixer.opened, lessThan(5));
+      // Un saut recommence la conversion au bon endroit.
+      final before = mixer.opened;
+      await _bytes(feed.uri.resolve('5.m4s'));
+      await _bytes(feed.uri.resolve('1.m4s'));
+      expect(mixer.opened, greaterThan(before));
+      await feed.close();
+      await relay.close();
+      await server.stop();
+      film.deleteSync();
+    }, skip: !hasFfmpeg);
+  }
 
   test('un film sur la télé : reprise, saut, fausse fin, suite', () async {
     final film = await _mkv('-c:v libx264 -preset ultrafast -c:a aac');
@@ -845,19 +941,30 @@ Future<File> _mkv(String codecs) async {
 class _FakeMixer implements SoundMixer {
   int opened = 0;
   int _late = 0;
+  int _left = 0;
+  late SoundKind sound;
 
   @override
-  Future<bool> open(Uint8List setup, int rate, int channels) async {
-    expect((setup.first, rate, channels), (3, 48000, 6));
+  Future<bool> open(SoundKind sound) async {
+    expect((sound.rate, sound.channels), (48000, 6));
+    if (sound.kind == 'aac') {
+      expect((sound.setup.first, sound.frames), (3, 1024));
+    } else {
+      expect((sound.setup.length, sound.frames), (0, 1536));
+    }
+    this.sound = sound;
     opened++;
     _late = 1;
+    _left = 0;
     return true;
   }
 
   @override
   Future<List<Uint8List>?> mix(List<Uint8List> sounds) async {
     if (sounds.length < 2) return [];
-    final count = sounds.length - _late;
+    final all = _left + sounds.length * sound.frames;
+    _left = all % 1024;
+    final count = all ~/ 1024 - _late;
     _late = 0;
     return List.filled(
       count,
@@ -925,6 +1032,7 @@ class _FakeChromecast {
   Map<String, dynamic>? loaded;
   bool refuses = false;
   bool onlyTs = false;
+  int refusals = 0;
   num? from;
   int media = 6;
   late void Function(num at) finish;
@@ -1012,7 +1120,7 @@ class _FakeChromecast {
                 ],
               },
             });
-          case 'LOAD' when refuses:
+          case 'LOAD' when refuses || refusals-- > 0:
             send('media', {'type': 'LOAD_FAILED'});
           case 'LOAD'
               when onlyTs && m['media']['hlsVideoSegmentFormat'] != 'mpeg2_ts':

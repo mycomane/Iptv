@@ -95,13 +95,16 @@ final class Casting: NSObject {
       result(nil)
     case "mix-open":
       guard let sound = call.arguments as? [String: Any],
+        let kind = sound["kind"] as? String,
         let setup = sound["setup"] as? FlutterStandardTypedData,
         let rate = sound["rate"] as? Int,
-        let channels = sound["channels"] as? Int
+        let channels = sound["channels"] as? Int,
+        let frames = sound["frames"] as? Int
       else { return result(false) }
       mixing.async {
         self.stereo = StereoSound(
-          setup: setup.data, rate: Double(rate), channels: channels)
+          kind: kind, setup: setup.data, rate: Double(rate),
+          channels: channels, frames: frames)
         let ready = self.stereo != nil
         DispatchQueue.main.async { result(ready) }
       }

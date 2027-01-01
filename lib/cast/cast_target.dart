@@ -32,6 +32,9 @@ abstract class CastTarget {
   /// Ne lira jamais ce [format].
   bool refuses(String format) => false;
 
+  /// Ne lit pas le son Dolby : il faut le convertir.
+  bool get plainSound => false;
+
   /// A abandonné faute de recevoir la vidéo à temps.
   bool get late => false;
 

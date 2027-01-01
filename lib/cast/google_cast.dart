@@ -55,8 +55,12 @@ class GoogleCast extends CastTarget {
   /// Les trois premiers modèles s'appellent tous « Chromecast » et ne lisent que
   /// le H.264 en HD. Les suivants ont un autre nom.
   @override
-  bool refuses(String format) =>
-      model == 'Chromecast' && format.contains('hvc1');
+  bool refuses(String format) => plainSound && format.contains('hvc1');
+
+  /// Ceux-là ne décodent pas le Dolby : ils le passent à la télé, qui le refuse
+  /// souvent.
+  @override
+  bool get plainSound => model == 'Chromecast';
 
   /// Google numérote ses erreurs de réseau de 300 à 399.
   @override

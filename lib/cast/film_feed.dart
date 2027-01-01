@@ -42,7 +42,11 @@ class FilmFeed {
   double _soundStart = 0;
 
   /// Le son converti en stéréo, s'il le faut.
-  ({Uint8List setup, int rate, int channels, MkvTrack stereo})? _folded;
+  SoundKind? _folded;
+
+  /// La télé reçoit un son Dolby.
+  bool get dolby => _folded == null && _dolby;
+  bool _dolby = false;
 
   /// Où en est la conversion, en sons depuis le début de la piste.
   int _mixFrom = 0;
@@ -67,6 +71,9 @@ class FilmFeed {
   /// Images par seconde, mesurées; zéro si on ne sait pas.
   double _pace = 0;
   bool _eased = false;
+
+  /// Des images sont retirées pour une télé trop lente.
+  bool _thinned = false;
 
   /// La télé abandonne si rien n'arrive pendant quelques secondes : on la fait
   /// patienter avec du vide pendant que son morceau se prépare.
@@ -115,20 +122,22 @@ class FilmFeed {
     _continue();
   }
 
-  /// [audio] est le rang de la piste de son voulue. Lance [MkvException] si le
+  /// [audio] est le rang de la piste de son voulue; [simple] convient aux
+  /// vieux Chromecast : pas de Dolby, pas plus de 30 images par seconde. Lance [MkvException] si le
   /// film ne peut pas passer.
   static Future<FilmFeed> start(
     Uri source,
     String host, {
     int audio = 0,
     double from = 0,
+    bool simple = false,
     SoundMixer? mixer,
   }) async {
     final server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
     final file = RemoteFile(source);
     final feed = FilmFeed._(server, host, file, mixer);
     try {
-      await feed._prepare(audio);
+      await feed._prepare(audio, simple);
       feed._begin(from);
     } on Object {
       await feed.close();
@@ -173,7 +182,7 @@ class FilmFeed {
     await _server.close(force: true);
   }
 
-  Future<void> _prepare(int audio) async {
+  Future<void> _prepare(int audio, bool simple) async {
     final head = await _file.peek(0, 12);
     final film = _film = Mp4File.recognizes(head)
         ? await Mp4File.open(_file)
@@ -196,6 +205,10 @@ class FilmFeed {
       // Un Chromecast refuse souvent l'AAC à plus de deux canaux.
       final sound =
           able
+              .where((t) => simple && t.language == chosen.language)
+              .where((t) => t.channels <= 2 && t.codec.startsWith('A_AAC'))
+              .firstOrNull ??
+          able
               .where((t) => t.language == chosen.language)
               .where((t) => t.channels <= 2 || !t.codec.startsWith('A_AAC'))
               .firstOrNull ??
@@ -206,16 +219,19 @@ class FilmFeed {
         if (block.track == picture!.number) times.add(block.time);
         if (ready != null && times.length >= _measured) break;
         if (ready != null || block.track != sound.number) continue;
-        final folded = Mp4Track.folded(sound);
+        final dolby = Mp4Track.dolby(sound, block.frames.first);
+        _dolby = dolby != null;
+        final folded = simple && _dolby ? dolby : Mp4Track.folded(sound);
         // Un vrai son d'abord : mieux vaut le 5.1 tel quel que rien.
         if (folded != null &&
-            await _mixer?.open(folded.setup, folded.rate, folded.channels) ==
-                true &&
+            await _mixer?.open(folded) == true &&
             await _mixer?.mix(block.frames) != null) {
           _folded = folded;
         }
         final track = Mp4Track.audio(
-          _folded?.stereo ?? sound,
+          folded != null && _folded != null
+              ? Mp4Track.stereo(sound, folded.rate)
+              : sound,
           block.frames.first,
         );
         if (track == null) throw MkvException('son ${sound.codec}');
@@ -225,7 +241,8 @@ class FilmFeed {
       if (ready != null) _tracks.add(ready);
     }
     _pace = _measure(times);
-    if (easeLevel(picture!, _pace)) {
+    _thinned = simple && tooFast(picture!, _pace);
+    if (easeLevel(picture!, _pace, thinned: _thinned)) {
       _eased = true;
       video = Mp4Track.video(picture)!;
     }
@@ -347,7 +364,11 @@ class FilmFeed {
         ? max(duration, pictures.last.$1 + 0.04)
         : after.map((b) => b.time).reduce(min);
     final parts = [
-      _pictures(video, pictures, end),
+      _pictures(
+        video,
+        _thinned ? thinOut(video.source, pictures) : pictures,
+        end,
+      ),
       if (sound != null && soundTime != null)
         _folded == null
             ? _sounds(sound, sounds, soundTime)
@@ -413,10 +434,11 @@ class FilmFeed {
   ) async {
     final folded = _folded!;
     final length = track.frameLength;
-    final index = ((time - _soundStart) * track.timescale / length).round();
+    final index = ((time - _soundStart) * track.timescale / folded.frames)
+        .round();
     // Un saut dans le film : le fil est rompu, la conversion recommence.
     if (index != _mixIn) {
-      await _mixer!.open(folded.setup, folded.rate, folded.channels);
+      await _mixer!.open(folded);
       _mixFrom = index;
       _mixOut = 0;
     }
@@ -424,13 +446,14 @@ class FilmFeed {
     final mixed = await _mixer!.mix(sounds);
     if (mixed == null) throw const MkvException('son 5.1');
     _mixIn = index + sounds.length;
-    final first = _mixFrom + _mixOut;
+    final first = _mixFrom * folded.frames + _mixOut * length;
     // Les deux premiers après un départ ne contiennent que le retard.
     var skip = max(0, 2 - _mixOut);
     _mixOut += mixed.length;
     int start(int skip) =>
         (_soundStart * track.timescale).round() +
-        (first + skip) * length -
+        first +
+        skip * length -
         SoundMixer.delay;
     while (start(skip) < 0) {
       skip++;
@@ -487,10 +510,10 @@ class FilmFeed {
     if (_ts != null) 'TS',
     '${_tracks.first.source.width}x${_tracks.first.source.height}',
     _tracks.first.source.colors[1] == 2 ? '?' : _range(_tracks.first.source),
-    if (_pace > 0) '${_pace.round()} i/s',
+    if (_pace > 0) '${_pace.round()}${_thinned ? ' > 30' : ''} i/s',
     ..._tracks.map((t) => t.codec),
     if (_folded case final folded?)
-      '${folded.channels} > 2 ch'
+      '${folded.kind == 'aac' ? '' : '${folded.kind} '}${folded.channels} > 2 ch'
     else if (_tracks.length > 1)
       '${_tracks[1].source.channels} ch',
   ].join(' ');

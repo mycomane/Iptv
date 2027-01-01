@@ -1,7 +1,7 @@
-// Ajout de Trivue : un son AAC à plusieurs canaux, ramené à deux.
+// Ajout de Trivue : un son AAC ou Dolby, ramené à de l'AAC à deux canaux.
 import AVFoundation
 
-/// Bien des télés refusent l'AAC 5.1. Garde le fil d'un appel à l'autre : les
+/// Bien des télés refusent l'AAC 5.1, et les vieux Chromecast, le Dolby. Garde le fil d'un appel à l'autre : les
 /// sons qui sortent se suivent, avec le retard habituel d'un encodeur AAC.
 final class StereoSound {
   private let decoder: AVAudioConverter
@@ -10,12 +10,16 @@ final class StereoSound {
   private let many: AVAudioFormat
   private let two: AVAudioFormat
   private let coded: AVAudioFormat
+  private let frames: Int
 
-  /// [setup] décrit le son, comme dans un fichier MP4 (« esds »).
-  init?(setup: Data, rate: Double, channels: Int) {
+  /// [kind] est « aac », « ac-3 » ou « ec-3 »; [setup] décrit un son AAC, comme
+  /// dans un fichier MP4 (« esds »); [frames] est la durée d'un son, en
+  /// échantillons.
+  init?(kind: String, setup: Data, rate: Double, channels: Int, frames: Int) {
     // L'ordre des canaux de la norme AAC : centre, gauche, droite, arrières,
     // puis les graves.
     let layouts: [Int: AudioChannelLayoutTag] = [
+      1: kAudioChannelLayoutTag_Mono, 2: kAudioChannelLayoutTag_Stereo,
       3: kAudioChannelLayoutTag_AAC_3_0, 4: kAudioChannelLayoutTag_AAC_4_0,
       5: kAudioChannelLayoutTag_AAC_5_0, 6: kAudioChannelLayoutTag_AAC_5_1,
       8: kAudioChannelLayoutTag_AAC_7_1,
@@ -23,25 +27,41 @@ final class StereoSound {
     guard let tag = layouts[channels],
       let layout = AVAudioChannelLayout(layoutTag: tag)
     else { return nil }
+    // Le Dolby range autrement : gauche, centre, droite, arrières, graves. Apple
+    // remet dans l'ordre demandé.
+    let dolby: [Int: AudioChannelLayoutTag] = [
+      1: kAudioChannelLayoutTag_Mono, 2: kAudioChannelLayoutTag_Stereo,
+      5: kAudioChannelLayoutTag_MPEG_5_0_C, 6: kAudioChannelLayoutTag_MPEG_5_1_C,
+    ]
+    let kinds = ["ac-3": kAudioFormatAC3, "ec-3": kAudioFormatEnhancedAC3]
+    var given = layout
+    if kinds[kind] != nil {
+      guard let tag = dolby[channels], let own = AVAudioChannelLayout(layoutTag: tag)
+      else { return nil }
+      given = own
+    }
     var from = AudioStreamBasicDescription(
-      mSampleRate: rate, mFormatID: kAudioFormatMPEG4AAC, mFormatFlags: 0,
-      mBytesPerPacket: 0, mFramesPerPacket: 1024, mBytesPerFrame: 0,
+      mSampleRate: rate, mFormatID: kinds[kind] ?? kAudioFormatMPEG4AAC,
+      mFormatFlags: 0, mBytesPerPacket: 0, mFramesPerPacket: UInt32(frames), mBytesPerFrame: 0,
       mChannelsPerFrame: UInt32(channels), mBitsPerChannel: 0, mReserved: 0)
     var to = from
+    to.mFormatID = kAudioFormatMPEG4AAC
+    to.mFramesPerPacket = 1024
     to.mChannelsPerFrame = 2
     let many = AVAudioFormat(
       commonFormat: .pcmFormatFloat32, sampleRate: rate, interleaved: false,
       channelLayout: layout)
     guard
       let two = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2),
-      let source = AVAudioFormat(streamDescription: &from, channelLayout: layout),
+      let source = AVAudioFormat(streamDescription: &from, channelLayout: given),
       let coded = AVAudioFormat(streamDescription: &to),
       let decoder = AVAudioConverter(from: source, to: many),
       let encoder = AVAudioConverter(from: two, to: coded)
     else { return nil }
-    decoder.magicCookie = setup
+    if !setup.isEmpty { decoder.magicCookie = setup }
     decoder.primeMethod = .none
     encoder.bitRate = 192_000
+    self.frames = frames
     self.source = source
     self.many = many
     self.two = two
@@ -59,7 +79,7 @@ final class StereoSound {
   private func decode(_ packets: [Data]) -> AVAudioPCMBuffer? {
     guard
       let out = AVAudioPCMBuffer(
-        pcmFormat: many, frameCapacity: UInt32(packets.count + 4) * 1024)
+        pcmFormat: many, frameCapacity: UInt32((packets.count + 4) * frames))
     else { return nil }
     var next = 0
     var error: NSError?
@@ -143,6 +163,13 @@ final class StereoSound {
     guard let all = sound.floatChannelData, let sides = part.floatChannelData
     else { return }
     let channels = Int(sound.format.channelCount)
+    if channels < 3 {
+      for i in 0..<Int(part.frameLength) {
+        sides[0][i] = all[0][from + i]
+        sides[1][i] = all[channels - 1][from + i]
+      }
+      return
+    }
     let last = channels == 6 || channels == 8 ? channels - 1 : channels
     for i in 0..<Int(part.frameLength) {
       let center = all[0][from + i] * 0.7071

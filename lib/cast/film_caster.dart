@@ -45,6 +45,7 @@ class FilmCaster extends CastControl {
   int _run = 0;
   int _freezes = 0;
   String _title = '';
+  late Future<void> Function() _restart;
 
   /// La télé montre l'image : [position] veut dire quelque chose.
   bool started = false;
@@ -123,6 +124,14 @@ class FilmCaster extends CastControl {
   }) async {
     final run = ++_run;
     bool active() => run == _run;
+    _restart = () => start(
+      target,
+      source,
+      title,
+      from: _duration(_position),
+      length: length,
+      audio: audio,
+    );
     started = false;
     // Même télé : elle reste prise pour l'épisode suivant.
     if (identical(target, this.target)) {
@@ -176,6 +185,7 @@ class FilmCaster extends CastControl {
         address,
         audio: audio,
         from: _position,
+        simple: target.plainSound || _simple.contains(target.name),
         mixer: mixer,
       ).timeout(_patience);
     } on MkvException catch (e) {
@@ -221,6 +231,9 @@ class FilmCaster extends CastControl {
     await target.load(feed.uri, title, from: _position);
   }
 
+  /// Télés qui ont refusé un son Dolby.
+  static final _simple = <String>{};
+
   /// Télés qui ont refusé l'emballage habituel, puis pris l'autre.
   static final _likesTs = <String>{};
   bool _changed = false;
@@ -252,6 +265,15 @@ class FilmCaster extends CastControl {
   void _onState(CastTarget target, CastState next) {
     switch (next) {
       case CastState.failed:
+        // Son Dolby refusé, peut-être : tout reprendre avec un son converti.
+        if (!started &&
+            target.changes &&
+            mixer != null &&
+            (_feed?.dolby ?? false) &&
+            _simple.add(target.name)) {
+          unawaited(_restart());
+          return;
+        }
         if (_feed case final feed?
             when !started &&
                 target.changes &&
