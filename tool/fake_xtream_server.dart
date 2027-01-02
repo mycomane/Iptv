@@ -195,6 +195,9 @@ class FakeXtreamServer {
       ['trending', ...] => {
         'results': [for (var i = 0; i < 12; i++) title(i)],
       },
+      ['discover', _] => {
+        'results': [for (var i = 20; i > 8; i--) title(i)],
+      },
       ['search', _] => {
         'results': [
           title(

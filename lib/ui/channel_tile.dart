@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../catalog/catalog.dart';
+import '../favorites/channel_history.dart';
 import '../favorites/favorites.dart';
 import '../xtream/client.dart';
 import '../xtream/models.dart';
@@ -22,19 +23,33 @@ Future<void> playChannel(
   Favorites favorites,
 ) async {
   if (!await mayWatch(context) || !context.mounted) return;
-  await Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => SectionTheme(
-        Section.live,
-        child: PlayerScreen(
-          channel: channel,
-          client: client,
-          catalog: catalog,
-          favorites: favorites,
+  final history = ChannelHistory.instance..opened(channel);
+  // Une minute à la fois : la télé qu'on éteint ne dit pas qu'elle a fini.
+  final minutes = Timer.periodic(const Duration(minutes: 1), (_) {
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state == null ||
+        state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.inactive) {
+      history.watched(channel);
+    }
+  });
+  try {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SectionTheme(
+          Section.live,
+          child: PlayerScreen(
+            channel: channel,
+            client: client,
+            catalog: catalog,
+            favorites: favorites,
+          ),
         ),
       ),
-    ),
-  );
+    );
+  } finally {
+    minutes.cancel();
+  }
 }
 
 /// Ligne d'une chaîne : un clic la joue, un appui long l'ajoute aux favoris ou

@@ -5,23 +5,38 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../vod/models.dart';
+import '../vod/my_list.dart';
 import '../vod/vod_sync.dart';
 import '../vod/watching.dart';
 import '../xtream/models.dart';
-import 'focus_tile.dart';
+import 'category_list.dart';
 import 'panes.dart';
-import 'section.dart';
 import 'poster_grid.dart';
+import 'rows.dart';
+import 'saved_row.dart';
 import 'search_screen.dart';
+import 'section.dart';
 import 'title_actions.dart';
 import 'touch.dart';
+import 'trend_rows.dart';
 
-/// Films ou séries : ce qu'on a commencé, puis les catégories en affiches.
+/// Films ou séries : les tendances, ce qu'on a commencé, Ma liste, puis les
+/// catégories en affiches.
 class VodScreen extends StatefulWidget {
-  const VodScreen({super.key, required this.sync, required this.actions});
+  const VodScreen({
+    super.key,
+    required this.sync,
+    required this.actions,
+    required this.started,
+    required this.saved,
+  });
 
   final VodSync sync;
   final TitleActions actions;
+
+  /// Ce que l'accueil sait déjà, pour que l'écran s'ouvre complet.
+  final List<Progress> started;
+  final List<SavedTitle> saved;
 
   @override
   State<VodScreen> createState() => _VodScreenState();
@@ -30,15 +45,15 @@ class VodScreen extends StatefulWidget {
 class _VodScreenState extends State<VodScreen> {
   late final TitleKind _kind = widget.sync.kind;
   late final _actions = widget.actions;
-  final _continueFocus = FocusNode(debugLabel: 'continuer');
-  StreamSubscription<List<Progress>>? _progress;
-  List<Progress>? _started;
+  final _featuredFocus = FocusNode(debugLabel: 'en vedette');
+  final _scroll = KeptScroll();
+  late final List<StreamSubscription<Object?>> _watched;
+  late List<Progress> _started = widget.started;
+  late List<SavedTitle> _saved = widget.saved;
   List<LiveCategory> _categories = const [];
   DateTime? _shownList;
 
-  /// `null` avec [_opened] : « Continuer à regarder ».
   LiveCategory? _selected;
-  bool _opened = false;
   List<VodTitle>? _titles;
   FocusNode? _openedFocus;
 
@@ -46,8 +61,16 @@ class _VodScreenState extends State<VodScreen> {
   void initState() {
     super.initState();
     widget.sync.addListener(_onSync);
-    _actions.news.addListener(_onNews);
-    _progress = _actions.watching.continuing(_kind).listen(_onProgress);
+    _actions.news.addListener(_redraw);
+    _actions.trends.addListener(_redraw);
+    _watched = [
+      _actions.watching
+          .continuing(_kind)
+          .listen((started) => setState(() => _started = started)),
+      _actions.myList
+          .of(_kind)
+          .listen((saved) => setState(() => _saved = saved)),
+    ];
     unawaited(widget.sync.refreshIfOld());
     _onSync();
   }
@@ -55,20 +78,21 @@ class _VodScreenState extends State<VodScreen> {
   @override
   void dispose() {
     widget.sync.removeListener(_onSync);
-    _actions.news.removeListener(_onNews);
-    unawaited(_progress?.cancel());
-    _continueFocus.dispose();
+    _actions.news.removeListener(_redraw);
+    _actions.trends.removeListener(_redraw);
+    for (final subscription in _watched) {
+      unawaited(subscription.cancel());
+    }
+    _scroll.dispose();
+    _featuredFocus.dispose();
     super.dispose();
   }
 
-  void _onNews() => setState(() {});
+  void _redraw() => setState(() {});
 
-  void _onProgress(List<Progress> started) {
-    final first = _started == null;
-    setState(() => _started = started);
-    if (first && started.isNotEmpty && !_opened) _openContinue();
-    if (started.isEmpty && _opened && _selected == null) _close();
-  }
+  /// Quelque chose à montrer avant les catégories.
+  bool get _hasFeatured =>
+      _actions.trends.trends.enabled || _started.isNotEmpty || _saved.isNotEmpty;
 
   /// Une nouvelle liste est arrivée : on relit ce qui est affiché.
   void _onSync() {
@@ -95,7 +119,6 @@ class _VodScreenState extends State<VodScreen> {
   void _select(LiveCategory category) {
     setState(() {
       _selected = category;
-      _opened = true;
       _titles = null;
       _openedFocus = FocusManager.instance.primaryFocus;
     });
@@ -103,16 +126,7 @@ class _VodScreenState extends State<VodScreen> {
     unawaited(_actions.watching.setHomeCategory(_kind, category.name));
   }
 
-  void _openContinue() => setState(() {
-    _selected = null;
-    _opened = true;
-    _openedFocus = _continueFocus;
-  });
-
-  void _close() => setState(() {
-    _selected = null;
-    _opened = false;
-  });
+  void _close() => setState(() => _selected = null);
 
   void _push(Widget screen) => unawaited(
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen)),
@@ -137,17 +151,24 @@ class _VodScreenState extends State<VodScreen> {
   );
 
   @override
-  Widget build(BuildContext context) => SplitView(
-    left: _leftPane(),
-    right: _opened ? _rightPane : null,
-    placeholder: tr('Choisis une catégorie.', 'Choose a category.'),
-    leaveFromRight: _selected == null,
-    onClose: _close,
-  );
+  Widget build(BuildContext context) {
+    final wide = SplitView.isWide(context);
+    final selected = _selected;
+    return SplitView(
+      left: _leftPane(wide),
+      right: selected != null
+          ? (onBack) => _titlesPane(selected, onBack)
+          : wide && _hasFeatured
+          ? (_) => _featuredPane()
+          : null,
+      placeholder: tr('Choisis une catégorie.', 'Choose a category.'),
+      leaveFromRight: selected == null,
+      onClose: _close,
+    );
+  }
 
-  Widget _leftPane() {
+  Widget _leftPane(bool wide) {
     final sync = widget.sync;
-    final started = _started ?? const [];
     return Pane(
       title: _kind == TitleKind.movie
           ? tr('Films', 'Movies')
@@ -165,13 +186,11 @@ class _VodScreenState extends State<VodScreen> {
       ],
       body: Column(
         children: [
-          if (started.isNotEmpty)
-            FocusTile(
-              label: tr('Continuer à regarder', 'Continue watching'),
-              leading: const Icon(Icons.play_circle),
-              focusNode: _continueFocus,
-              selected: _opened && _selected == null,
-              onPressed: _openContinue,
+          if (wide && _hasFeatured)
+            FeaturedTile(
+              focusNode: _featuredFocus,
+              selected: _selected == null,
+              onPressed: _close,
             ),
           Expanded(
             child: sync.refreshedAt == null
@@ -187,14 +206,14 @@ class _VodScreenState extends State<VodScreen> {
                           onRetry: sync.refresh,
                         )
                       : const SizedBox.shrink()
-                : ListView.builder(
-                    itemCount: _categories.length,
-                    itemBuilder: (_, i) => FocusTile(
-                      label: _categories[i].name,
-                      autofocus: i == 0 && !_opened,
-                      selected: _categories[i].id == _selected?.id,
-                      onPressed: () => _select(_categories[i]),
-                    ),
+                : CategoryList(
+                    controller: _scroll,
+                    // Sur un téléphone, tout se suit dans la même page.
+                    featured: !wide && _hasFeatured ? _featured() : null,
+                    categories: _categories,
+                    selected: _selected,
+                    autofocus: !_hasFeatured,
+                    onPressed: _select,
                   ),
           ),
         ],
@@ -202,27 +221,44 @@ class _VodScreenState extends State<VodScreen> {
     );
   }
 
-  Widget _rightPane(VoidCallback? onBack) {
-    final leading = onBack == null ? null : BackButton(onPressed: onBack);
-    final selected = _selected;
-    if (selected == null) {
-      final started = _actions.news.first(_started ?? const []);
-      return Pane(
-        key: const ValueKey('continuer'),
-        title: tr('Continuer à regarder', 'Continue watching'),
-        leading: leading,
-        body: PosterGrid(
-          count: started.length,
-          opened: _openedFocus,
-          poster: (i) => _actions.started(context, started[i]),
+  /// Tendances, continuer à regarder, Ma liste.
+  Widget _featured({FocusNode? opened}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      TrendRows(actions: _actions, kinds: [_kind], opened: opened),
+      if (_started.isNotEmpty)
+        PosterRow(
+          title: tr('Continuer à regarder', 'Continue watching'),
+          posters: [
+            for (final p in _actions.news.first(_started))
+              (p.item.groupKey, _actions.started(context, p)),
+          ],
+          opened: opened,
         ),
-      );
-    }
+      if (_saved.isNotEmpty)
+        SavedRow(
+          title: tr('Ma liste', 'My List'),
+          saved: _saved,
+          actions: _actions,
+          opened: opened,
+        ),
+    ],
+  );
+
+  Widget _featuredPane() => RowScreen(
+    child: SingleChildScrollView(
+      key: const ValueKey('en vedette'),
+      padding: const EdgeInsets.only(bottom: 24),
+      child: _featured(opened: _featuredFocus),
+    ),
+  );
+
+  Widget _titlesPane(LiveCategory selected, VoidCallback? onBack) {
     final titles = _titles;
     return Pane(
       key: ValueKey(selected.id),
       title: selected.name,
-      leading: leading,
+      leading: onBack == null ? null : BackButton(onPressed: onBack),
       body: titles == null
           ? const SizedBox.shrink()
           : PosterGrid(

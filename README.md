@@ -77,9 +77,17 @@ de l'usager. Elle survit donc à un changement de fournisseur.
 
 ## L'accueil
 
-`HomeScreen` se dessine à partir de la copie locale. Les rangées de séries et de
+`HomeScreen` se dessine à partir de la copie locale : les tendances, les titres
+commencés, les chaînes favorites, puis le reste. Les rangées de séries et de
 films montrent la dernière catégorie ouverte dans chaque section. `NowPlaying`
 demande le guide des favoris un à la fois, et jamais pendant la lecture.
+
+Les trois sections s'ouvrent dans le même ordre : tendances, continuer à
+regarder, Ma liste, puis les catégories. Les outils et la connexion sont dans
+`SettingsScreen`, chacun avec une phrase qui dit à quoi il sert.
+
+Personne ne publie la popularité des chaînes : `ChannelHistory` compte donc les
+minutes passées devant chacune, sur l'appareil seulement (`channels.json`).
 
 ## Les mises à jour
 
@@ -92,8 +100,10 @@ lisible sans compte. L'APK doit porter la même signature que l'installé.
 
 ## Les tendances
 
-`Trends` lit le classement de la semaine de TMDB avec la clé gratuite de l'usager
-(icône « Tendances » de l'accueil), gardée dans le stockage sécurisé et jamais
+`Trends` lit le classement de TMDB, du jour ou de la semaine, avec la clé gratuite
+de l'usager (Paramètres, « Tendances »). TMDB n'a pas de classement du mois : on
+prend alors les plus populaires de ce qui est sorti depuis trente jours. Chaque
+période est demandée seulement quand on la regarde. La clé est gardée dans le stockage sécurisé et jamais
 dans le dépôt. `VodCatalog.available` ne retient que les titres de la copie
 locale : même nom, en français ou en anglais, et même année à un an près. Les versions
 dans une autre langue sont écartées, selon leur nom ou leur catégorie.

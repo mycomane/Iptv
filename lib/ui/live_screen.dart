@@ -4,18 +4,25 @@ import 'package:material_ui/material_ui.dart';
 
 import '../catalog/catalog.dart';
 import '../catalog/catalog_sync.dart';
+import '../favorites/channel_history.dart';
 import '../favorites/favorites.dart';
+import '../favorites/now_playing.dart';
 import '../xtream/client.dart';
 import '../xtream/models.dart';
+import 'category_list.dart';
+import 'channel_card.dart';
 import 'channel_tile.dart';
-import 'focus_tile.dart';
+import 'favorites_row.dart';
+import 'film_screen.dart';
 import 'panes.dart';
-import 'section.dart';
+import 'rows.dart';
 import 'search_screen.dart';
+import 'section.dart';
 import 'touch.dart';
+import 'trend_rows.dart';
 
-/// Catégories et chaînes en direct : côte à côte sur la télé, l'une après l'autre
-/// sur l'iPhone. Tout vient de l'appareil, jamais du serveur.
+/// Les chaînes les plus regardées, les dernières et Ma liste, puis les
+/// catégories. Tout vient de l'appareil, jamais du serveur.
 class LiveScreen extends StatefulWidget {
   const LiveScreen({
     super.key,
@@ -23,12 +30,14 @@ class LiveScreen extends StatefulWidget {
     required this.catalog,
     required this.sync,
     required this.favorites,
+    required this.nowPlaying,
   });
 
   final XtreamClient client;
   final Catalog catalog;
   final CatalogSync sync;
   final Favorites favorites;
+  final NowPlaying nowPlaying;
 
   @override
   State<LiveScreen> createState() => _LiveScreenState();
@@ -36,6 +45,9 @@ class LiveScreen extends StatefulWidget {
 
 class _LiveScreenState extends State<LiveScreen> {
   late final _categories = widget.catalog.categories();
+  final _history = ChannelHistory.instance;
+  final _featuredFocus = FocusNode(debugLabel: 'en vedette');
+  final _scroll = KeptScroll();
   LiveCategory? _selected;
 
   /// Ligne ouverte dans la colonne de gauche.
@@ -59,21 +71,119 @@ class _LiveScreenState extends State<LiveScreen> {
   );
 
   @override
-  Widget build(BuildContext context) {
-    return SplitView(
-      left: _categoryPane(),
-      right: _selected != null
-          ? (onBack) => BackToOpened(
-              opened: _openedFocus,
-              child: _channelPane(_selected!, onBack),
+  void dispose() {
+    _scroll.dispose();
+    _featuredFocus.dispose();
+    super.dispose();
+  }
+
+  /// Quelque chose à montrer avant les catégories.
+  bool get _hasFeatured =>
+      !_history.isEmpty || widget.favorites.items.isNotEmpty;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_history, widget.favorites]),
+    builder: (context, _) {
+      final wide = SplitView.isWide(context);
+      return SplitView(
+        left: _categoryPane(wide),
+        right: _selected != null
+            ? (onBack) => BackToOpened(
+                opened: _openedFocus,
+                child: _channelPane(_selected!, onBack),
+              )
+            : wide && _hasFeatured
+            ? (_) => _featuredPane()
+            : null,
+        placeholder: tr('Choisis une catégorie.', 'Choose a category.'),
+        leaveFromRight: _selected == null,
+        onClose: () => _select(null),
+      );
+    },
+  );
+
+  /// Les plus regardées, les dernières, Ma liste.
+  Widget _featured({FocusNode? opened}) {
+    final most = _history.most();
+    final recent = _history.recent();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (recent.isNotEmpty) ...[
+          WindowHeader(
+            title: tr('Tes plus regardées', 'Your most watched'),
+            window: _history.window,
+            onChosen: _history.choose,
+          ),
+          if (most.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
+              child: Text(
+                tr(
+                  'Rien à montrer pour cette période.',
+                  'Nothing to show for this period.',
+                ),
+              ),
             )
-          : null,
-      placeholder: tr('Choisis une catégorie.', 'Choose a category.'),
-      onClose: () => _select(null),
+          else
+            _watchedRow(
+              key: ValueKey(_history.window),
+              channels: [
+                for (final m in most) (channel: m.channel, note: spoken(m.time)),
+              ],
+              opened: opened,
+            ),
+          _watchedRow(
+            title: tr('Continuer à regarder', 'Continue watching'),
+            channels: [
+              for (final r in recent) (channel: r.channel, note: ageOf(r.at)),
+            ],
+            opened: opened,
+          ),
+        ],
+        if (widget.favorites.items.isNotEmpty)
+          LabeledRow(
+            title: tr('Ma liste', 'My List'),
+            height: ChannelCard.size.height,
+            child: FavoritesRow(
+              favorites: widget.favorites,
+              nowPlaying: widget.nowPlaying,
+              catalog: widget.catalog,
+              client: widget.client,
+              padding: rowSide,
+              opened: opened,
+            ),
+          ),
+      ],
     );
   }
 
-  Widget _categoryPane() => ListenableBuilder(
+  Widget _watchedRow({
+    Key? key,
+    String? title,
+    required List<({LiveChannel channel, String note})> channels,
+    required FocusNode? opened,
+  }) => WatchedChannelsRow(
+    key: key,
+    title: title,
+    channels: channels,
+    history: _history,
+    catalog: widget.catalog,
+    client: widget.client,
+    favorites: widget.favorites,
+    opened: opened,
+  );
+
+  Widget _featuredPane() => RowScreen(
+    child: SingleChildScrollView(
+      key: const ValueKey('en vedette'),
+      padding: const EdgeInsets.only(bottom: 24),
+      child: _featured(opened: _featuredFocus),
+    ),
+  );
+
+  Widget _categoryPane(bool wide) => ListenableBuilder(
     listenable: widget.sync,
     builder: (context, _) => Pane(
       title: tr('En direct', 'Live'),
@@ -89,14 +199,29 @@ class _LiveScreenState extends State<LiveScreen> {
         ),
       ],
       body: widget.sync.hasCatalog
-          ? _list(
-              _categories,
-              (category, first) => FocusTile(
-                label: category.name,
-                autofocus: first,
-                selected: category.id == _selected?.id,
-                onPressed: () => _select(category),
-              ),
+          ? Column(
+              children: [
+                if (wide && _hasFeatured)
+                  FeaturedTile(
+                    focusNode: _featuredFocus,
+                    selected: _selected == null,
+                    onPressed: () => _select(null),
+                  ),
+                Expanded(
+                  child: StreamBuilder(
+                    stream: _categories,
+                    builder: (_, snapshot) => CategoryList(
+                      controller: _scroll,
+                      // Sur un téléphone, tout se suit dans la même page.
+                      featured: !wide && _hasFeatured ? _featured() : null,
+                      categories: snapshot.data ?? const [],
+                      selected: _selected,
+                      autofocus: !_hasFeatured,
+                      onPressed: _select,
+                    ),
+                  ),
+                ),
+              ],
             )
           : widget.sync.ready
           ? FirstLoad(

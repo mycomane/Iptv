@@ -27,7 +27,12 @@ import 'package:media_kit/media_kit.dart';
 /// pour montrer les boutons du lecteur en touchant l'image, `+` pour
 /// descendre dans la page, `!` devant un texte pour y garder le doigt, ou rien.
 const _walk = [
-  ('accueil', 'Chaînes'),
+  ('accueil', 'Mois'),
+  ('accueil-mois', '+'),
+  ('accueil-bas', 'Paramètres'),
+  ('parametres', 'Connexion'),
+  ('connexion', 'Annuler'),
+  ('accueil-revenu', 'Chaînes'),
   ('chaines', 'Sports'),
   ('sports', 'CA: Test Sports HD'),
   ('direct', '.'),
@@ -40,7 +45,8 @@ const _walk = [
   ('tele-attente', ''),
   ('tele2-attente', 'Revenir sur l’iPhone'),
   ('tele-retour', '<'),
-  ('retour', '<'),
+  ('retour', '!CA: Test Sports HD'),
+  ('favori', '<'),
   ('retour2', '<'),
   ('accueil2', 'Films'),
   ('films', 'Catégorie 10'),
@@ -64,7 +70,8 @@ const _walk = [
   ('fiche4', '<'),
   ('affiches3', '<'),
   ('films2', '<'),
-  ('accueil3', 'Séries'),
+  ('accueil3', '+'),
+  ('accueil3-bas', 'Séries'),
   ('series', 'Catégorie 20'),
   ('affiches4', 'numéro 55'),
   ('serie', '+'),
@@ -126,14 +133,16 @@ final _shopWalk = [
   ('serie-vue', '<'),
   ('affiches6', '<'),
   ('series4', '<'),
-  ('accueil-vu', tr('Équipe favorite', 'Favorite team')),
+  ('accueil-vu', tr('Paramètres', 'Settings')),
+  ('parametres', tr('Équipe favorite', 'Favorite team')),
   ('equipe', '<'),
-  ('accueil4', tr('Mon compte', 'My account')),
+  ('parametres2', tr('Mon compte', 'My account')),
   ('compte', '<'),
-  ('accueil5', tr('Trivue à vie', 'Trivue for life')),
+  ('parametres3', tr('Trivue à vie', 'Trivue for life')),
   ('achat', tr('Acheter Trivue à vie', 'Buy Trivue for life')),
-  ('accueil6', tr('Trivue à vie', 'Trivue for life')),
+  ('parametres4', tr('Trivue à vie', 'Trivue for life')),
   ('merci', tr('Terminé', 'Done')),
+  ('parametres5', '<'),
   ('accueil7', tr('Chaînes', 'Channels')),
   ('chaines2', 'Sports'),
   ('sports2', 'CA: Test Sports HD'),
@@ -202,9 +211,12 @@ Future<void> _run() async {
     }
     if (step.isEmpty) continue;
     if (step == '+') {
-      final page = _find((w) => w is SingleChildScrollView);
-      Scrollable.of(_inside(page!)).position
-          .moveTo(Scrollable.of(_inside(page)).position.pixels + 560);
+      final page = _find(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      );
+      if (page case StatefulElement(state: final ScrollableState scrolled)) {
+        await scrolled.position.moveTo(scrolled.position.pixels + 560);
+      }
       continue;
     }
     if (step == '<') {
@@ -230,6 +242,11 @@ Future<void> _run() async {
       _tapImage();
       await Future<void>.delayed(const Duration(seconds: 1));
       target = _named(name);
+    }
+    if (target != null) {
+      await Scrollable.ensureVisible(target, alignment: 0.5);
+      // Le temps de dessiner la page à sa nouvelle place.
+      await Future<void>.delayed(const Duration(milliseconds: 300));
     }
     final box = target?.renderObject;
     if (box is RenderBox) {
@@ -257,6 +274,7 @@ Future<void> _picture() async {
 }
 
 Element? _named(String step) =>
+    _button(step) ??
     _find((w) => w is Text && w.data == step) ??
     _find((w) => w is Tooltip && w.message == step) ??
     _find((w) => w is Text && (w.data ?? '').contains(step));
@@ -266,15 +284,21 @@ void _tapImage() {
   _tap((view.physicalSize / view.devicePixelRatio).center(Offset.zero));
 }
 
-/// Un élément à l'intérieur de la zone qui défile.
-Element _inside(Element page) {
-  var at = page;
-  while (Scrollable.maybeOf(at) == null || at.widget is! Column) {
-    late Element child;
-    at.visitChildren((e) => child = e);
-    at = child;
+/// Le bouton de ce nom, et non un titre de rangée qui dirait la même chose.
+Element? _button(String label) {
+  Element? found;
+  void visit(Element element) {
+    final widget = element.widget;
+    if (widget is Text &&
+        widget.data == label &&
+        element.findAncestorWidgetOfExactType<FilledButton>() != null) {
+      found = element;
+    }
+    element.debugVisitOnstageChildren(visit);
   }
-  return at;
+
+  WidgetsBinding.instance.rootElement?.visitChildren(visit);
+  return found;
 }
 
 /// Un magasin qui accepte tout.

@@ -30,9 +30,12 @@ class SplitView extends StatelessWidget {
 
   static const _wide = 700.0;
 
+  static bool isWide(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= _wide;
+
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= _wide;
+    final wide = isWide(context);
     final right = this.right;
     return PopScope(
       canPop: right == null || (wide && leaveFromRight),
@@ -88,6 +91,20 @@ class BackToOpened extends StatelessWidget {
     },
     child: child,
   );
+}
+
+/// Retrouve sa place quand la liste revient à l'écran.
+class KeptScroll extends ScrollController {
+  double _last = 0;
+
+  @override
+  double get initialScrollOffset => _last;
+
+  @override
+  void detach(ScrollPosition position) {
+    if (position.hasPixels) _last = position.pixels;
+    super.detach(position);
+  }
 }
 
 /// Bouton rond d'un en-tête, au focus bien visible.

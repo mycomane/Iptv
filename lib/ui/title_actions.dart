@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../sheet/title_sheets.dart';
+import '../trends/trending.dart';
 import '../vod/models.dart';
 import '../vod/my_list.dart';
 import '../vod/new_episodes.dart';
@@ -29,6 +30,7 @@ class TitleActions {
     required this.myList,
     required this.news,
     required this.sheets,
+    required this.trends,
   });
 
   final XtreamClient client;
@@ -40,6 +42,7 @@ class TitleActions {
   String? _badge(VodTitle title) =>
       news.has(title) ? tr('Nouvel épisode', 'New episode') : null;
   final TitleSheets sheets;
+  final Trending trends;
 
   Poster poster(BuildContext context, VodTitle title) => (
     title: title.name,

@@ -1,0 +1,30 @@
+# Temporaire : analyse et tests de la nouvelle page d'accueil.
+name: Essai accueil
+on:
+  push:
+    branches: [essai-accueil]
+permissions:
+  contents: read
+concurrency:
+  group: essai-accueil
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -qq -y ffmpeg libsqlite3-dev > /dev/null
+          git clone -q --depth 1 -b 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get > /dev/null
+      - name: Analyse
+        run: flutter analyze lib test tool || echo "ANALYSE EN ÉCHEC"
+      - name: Format
+        run: dart format --output=show lib/trends lib/ui lib/favorites test/navigation_test.dart test/trends_test.dart test/channel_history_test.dart tool/iphone_demo.dart -o write > /dev/null; git diff > format.patch; git diff --stat
+      - name: Tests
+        run: flutter test --reporter expanded
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: format, path: format.patch, retention-days: 1 }
