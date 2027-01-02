@@ -13,7 +13,7 @@ import 'category_list.dart';
 import 'panes.dart';
 import 'poster_grid.dart';
 import 'rows.dart';
-import 'saved_row.dart';
+import 'saved_titles_row.dart';
 import 'search_screen.dart';
 import 'section.dart';
 import 'title_actions.dart';
@@ -236,7 +236,7 @@ class _VodScreenState extends State<VodScreen> {
           opened: opened,
         ),
       if (_saved.isNotEmpty)
-        SavedRow(
+        SavedTitlesRow(
           title: tr('Ma liste', 'My List'),
           saved: _saved,
           actions: _actions,

@@ -2,8 +2,8 @@ import '../lang.dart';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../vod/models.dart';
 import '../vod/my_list.dart';
+import '../vod/watching.dart';
 import 'movable_row.dart';
 import 'panes.dart';
 import 'poster_grid.dart';
@@ -11,8 +11,8 @@ import 'rows.dart';
 import 'title_actions.dart';
 
 /// « Ma liste » : les films ou les séries gardés, dans l'ordre choisi.
-class SavedRow extends StatelessWidget {
-  const SavedRow({
+class SavedTitlesRow extends StatelessWidget {
+  const SavedTitlesRow({
     super.key,
     required this.title,
     required this.saved,

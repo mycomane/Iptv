@@ -36,7 +36,7 @@ import 'live_screen.dart';
 import 'panes.dart';
 import 'rows.dart';
 import 'search_screen.dart';
-import 'saved_row.dart';
+import 'saved_titles_row.dart';
 import 'section.dart';
 import 'settings_screen.dart';
 import 'shop_screen.dart';
@@ -666,7 +666,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             if (_saved[kind] case final saved? when saved.isNotEmpty)
               SectionTheme(
                 Section.of(kind),
-                child: SavedRow(
+                child: SavedTitlesRow(
                   title: tr(
                     'Ma liste · ${kindName(kind)}',
                     'My List · ${kindName(kind)}',
