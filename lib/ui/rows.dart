@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'panes.dart';
 import 'poster_grid.dart';
 
 /// Marge de chaque côté d'une rangée.
@@ -120,7 +121,8 @@ class LabeledRow extends StatelessWidget {
     required this.child,
   });
 
-  final String title;
+  /// Nul quand un grand titre juste au-dessus le dit déjà.
+  final String? title;
   final double height;
   final Widget child;
 
@@ -145,31 +147,34 @@ class LabeledRow extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 14, 24, 8),
-          child: Row(
-            spacing: 10,
-            children: [
-              // La couleur de la section.
-              Container(
-                width: 4,
-                height: 18,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary,
-                  borderRadius: BorderRadius.circular(2),
+        if (title case final title?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 14, 24, 8),
+            child: Row(
+              spacing: 10,
+              children: [
+                // La couleur de la section.
+                Container(
+                  width: 4,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primary,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
-              ),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium,
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ),
+              ],
+            ),
+          )
+        else
+          const SizedBox(height: 12),
         SizedBox(height: height, child: child),
       ],
     ),
@@ -182,14 +187,16 @@ class PosterRow extends StatelessWidget {
     super.key,
     required this.title,
     required this.posters,
-    this.autofocus = false,
+    this.opened,
   });
 
-  final String title;
+  final String? title;
 
   /// Chaque affiche avec ce qui la distingue des autres.
   final List<(String, Poster)> posters;
-  final bool autofocus;
+
+  /// Où mène la flèche gauche, au bout de la rangée.
+  final FocusNode? opened;
 
   @override
   Widget build(BuildContext context) => LabeledRow(
@@ -203,7 +210,10 @@ class PosterRow extends StatelessWidget {
       itemBuilder: (_, i) => SizedBox(
         key: ValueKey(posters[i].$1),
         width: PosterTile.size.width,
-        child: PosterTile(posters[i].$2, autofocus: autofocus && i == 0),
+        child: BackToOpened(
+          opened: i == 0 ? opened : null,
+          child: PosterTile(posters[i].$2),
+        ),
       ),
     ),
   );

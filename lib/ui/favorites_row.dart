@@ -10,9 +10,10 @@ import '../favorites/favorites.dart';
 import '../favorites/now_playing.dart';
 import '../xtream/client.dart';
 import '../xtream/models.dart';
+import 'channel_card.dart';
 import 'channel_tile.dart';
 import 'movable_row.dart';
-import 'pressable.dart';
+import 'panes.dart';
 import 'search_screen.dart';
 import 'touch.dart';
 
@@ -26,16 +27,17 @@ class FavoritesRow extends StatelessWidget {
     required this.catalog,
     required this.client,
     required this.padding,
+    this.opened,
   });
-
-  static const height = 128.0;
-  static const _width = 172.0;
 
   final Favorites favorites;
   final NowPlaying nowPlaying;
   final Catalog catalog;
   final XtreamClient client;
   final EdgeInsets padding;
+
+  /// Où mène la flèche gauche, au bout de la rangée.
+  final FocusNode? opened;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -44,99 +46,62 @@ class FavoritesRow extends StatelessWidget {
       final items = favorites.items;
       return MovableRow(
         ids: [for (final f in items) f.id],
-        width: _width,
+        width: ChannelCard.size.width,
         gap: 12,
         padding: padding,
         nameOf: (i) => items[i].channel.name,
         removeLabel: tr('Retirer de Ma liste', 'Remove from My List'),
-        card: (i, actions) => _card(context, items[i], i, actions),
+        card: (i, actions) => BackToOpened(
+          // Une carte qu'on déplace garde les flèches pour elle.
+          opened: i == 0 && actions.drop == null ? opened : null,
+          child: _card(context, items[i], actions),
+        ),
         onMove: (from, to) => favorites.move(items[from], to),
         onRemove: (i) => favorites.remove(items[i]),
       );
     },
   );
 
-  Widget _card(
-    BuildContext context,
-    Favorite favorite,
-    int index,
-    MovableCard actions,
-  ) => Pressable(
-    autofocus: index == 0,
-    onPressed:
-        actions.drop ??
-        () {
-          switch (favorite.state) {
-            case FavoriteState.ready:
-              playChannel(
-                context,
-                favorite.channel,
-                client,
-                catalog,
-                favorites,
-              );
-            case FavoriteState.lost:
-              unawaited(_pick(context, favorite));
-            case FavoriteState.waiting:
-          }
+  Widget _card(BuildContext context, Favorite favorite, MovableCard actions) =>
+      ChannelCard(
+        onPressed:
+            actions.drop ??
+            () {
+              switch (favorite.state) {
+                case FavoriteState.ready:
+                  playChannel(
+                    context,
+                    favorite.channel,
+                    client,
+                    catalog,
+                    favorites,
+                  );
+                case FavoriteState.lost:
+                  unawaited(_pick(context, favorite));
+                case FavoriteState.waiting:
+              }
+            },
+        onLongPress: actions.onLongPress,
+        name: favorite.channel.name,
+        logo: favorite.channel.logo,
+        note: switch (favorite.state) {
+          FavoriteState.ready => nowPlaying.of(favorite.channel.streamId),
+          FavoriteState.waiting => tr(
+            'En attente de la liste…',
+            'Waiting for the list…',
+          ),
+          FavoriteState.lost =>
+            touchOnly
+                ? tr(
+                    'Introuvable. Touche pour choisir.',
+                    'Not found. Tap to choose.',
+                  )
+                : tr(
+                    'Introuvable. OK pour choisir.',
+                    'Not found. Press OK to choose.',
+                  ),
         },
-    onLongPress: actions.onLongPress,
-    builder: (context, focused) {
-      final ThemeData(colorScheme: colors, textTheme: texts) = Theme.of(
-        context,
       );
-      final foreground = focused ? colors.surface : colors.onSurface;
-      final now = switch (favorite.state) {
-        FavoriteState.ready => nowPlaying.of(favorite.channel.streamId),
-        FavoriteState.waiting => tr(
-          'En attente de la liste…',
-          'Waiting for the list…',
-        ),
-        FavoriteState.lost =>
-          touchOnly
-              ? tr(
-                  'Introuvable. Touche pour choisir.',
-                  'Not found. Tap to choose.',
-                )
-              : tr(
-                  'Introuvable. OK pour choisir.',
-                  'Not found. Press OK to choose.',
-                ),
-      };
-      return Container(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-        decoration: BoxDecoration(
-          color: focused ? colors.onSurface : colors.surfaceContainer,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Column(
-          children: [
-            Expanded(
-              child: IconTheme.merge(
-                data: IconThemeData(color: foreground),
-                child: ChannelLogo(favorite.channel.logo, large: true),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              favorite.channel.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: texts.titleSmall?.copyWith(color: foreground),
-            ),
-            Text(
-              now ?? '',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: texts.bodySmall?.copyWith(
-                color: foreground.withValues(alpha: 0.7),
-              ),
-            ),
-          ],
-        ),
-      );
-    },
-  );
 
   Future<void> _pick(BuildContext context, Favorite favorite) async {
     final channel = await Navigator.of(context).push(

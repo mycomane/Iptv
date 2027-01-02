@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:iptv/catalog/catalog.dart';
 import 'package:iptv/catalog/database.dart';
+import 'package:iptv/favorites/channel_history.dart';
 import 'package:iptv/favorites/library_database.dart';
 import 'package:iptv/hockey/hockey.dart';
 import 'package:iptv/lang.dart';
@@ -27,6 +28,7 @@ import 'package:iptv/ui/touch.dart';
 import 'package:iptv/update/updates.dart';
 import 'package:iptv/ui/home_screen.dart';
 import 'package:iptv/ui/opening.dart';
+import 'package:iptv/ui/profile_screen.dart';
 import 'package:iptv/version.dart';
 import 'package:iptv/vod/models.dart';
 import 'package:iptv/vod/watching.dart';
@@ -156,6 +158,11 @@ void main() {
 
   Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
     await tester.sendKeyEvent(key);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openSettings(WidgetTester tester) async {
+    await tester.tap(find.byIcon(Icons.settings));
     await tester.pumpAndSettle();
   }
 
@@ -319,6 +326,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await openSettings(tester);
     await tester.tap(find.byIcon(Icons.devices));
     await tester.pumpAndSettle();
     expect(_focusedText(tester), 'Créer un code');
@@ -375,6 +383,76 @@ void main() {
       TargetPlatform.android,
     }),
   );
+
+  testWidgets(
+    'téléphone : les chaînes regardées passent avant les catégories',
+    (tester) async {
+      androidTouch = true;
+      addTearDown(() => androidTouch = false);
+      tester.view
+        ..physicalSize = const Size(393, 852)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      addTearDown(ChannelHistory.instance.clear);
+      ChannelHistory.instance
+        ..opened(const LiveChannel(streamId: 2, name: 'Sports B'))
+        ..opened(const LiveChannel(streamId: 3, name: 'Nouvelles A'));
+      await tester.pumpWidget(
+        IptvApp(
+          store: _MemoryStore(),
+          catalog: catalog,
+          library: library,
+          initialProfile: profile,
+          createClient: _FakeClient.new,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Chaînes'));
+      await tester.pumpAndSettle();
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      double left(String text) => tester.getTopLeft(find.text(text)).dx;
+      expect(top('Continuer à regarder'), lessThan(top('Catégories')));
+      // La dernière regardée d'abord.
+      expect(left('Nouvelles A'), lessThan(left('Sports B')));
+      expect(find.text('à l’instant'), findsNWidgets(2));
+      await tester.tap(find.text('Sports'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sports A'), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Continuer à regarder'), findsOneWidget);
+    },
+  );
+
+  testWidgets('téléphone : une seule icône, et la connexion dans Paramètres', (
+    tester,
+  ) async {
+    androidTouch = true;
+    addTearDown(() => androidTouch = false);
+    tester.view
+      ..physicalSize = const Size(393, 852)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      IptvApp(
+        store: _MemoryStore(),
+        catalog: catalog,
+        library: library,
+        initialProfile: profile,
+        createClient: _FakeClient.new,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(IconButton), findsOneWidget);
+    await openSettings(tester);
+    for (final label in ['Tendances', 'Journal des gels', 'Connexion']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.textContaining('mot de passe'), findsOneWidget);
+    await tester.tap(find.text('Connexion'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileScreen), findsOneWidget);
+  });
 
   testWidgets(
     'iPhone : le lecteur tourne avec le téléphone, une flèche pour sortir',
@@ -473,6 +551,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await openSettings(tester);
     await tester.tap(find.byIcon(Icons.search));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'nouv');
@@ -550,6 +629,7 @@ void main() {
 
     await open();
     expect(find.text('Sports B'), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.arrowDown);
     expect(_focusedText(tester), 'Sports A');
     expect(find.text('Émission 1'), findsOneWidget);
     await press(tester, LogicalKeyboardKey.arrowRight);
@@ -628,8 +708,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Nouvel épisode'), findsOneWidget);
-    expect(_focusedText(tester), 'Titre 1');
-    await press(tester, LogicalKeyboardKey.arrowUp);
     await press(tester, LogicalKeyboardKey.arrowRight);
     await press(tester, LogicalKeyboardKey.select);
     expect(find.text('Continuer à regarder'), findsWidgets);
@@ -705,7 +783,9 @@ void main() {
     expect(find.text('Continuer à regarder · Films'), findsOneWidget);
     expect(find.text('Un film'), findsWidgets);
     expect(find.textContaining('Version $appVersion'), findsOneWidget);
-    // L'accueil s'ouvre sur ce qu'on regardait.
+    // L'accueil s'ouvre tout en haut; ce qu'on regardait est juste dessous.
+    expect(_focusedText(tester), 'Chaînes');
+    await press(tester, LogicalKeyboardKey.arrowDown);
     expect(_focusedText(tester), 'Titre 1');
     expect(find.text('S1 É2 · 30 min'), findsOneWidget);
     await press(tester, LogicalKeyboardKey.arrowRight);
@@ -716,10 +796,12 @@ void main() {
     expect(_focusedText(tester), 'Séries');
     await press(tester, LogicalKeyboardKey.select);
     expect(find.text('S1 É2 · 30 min'), findsOneWidget);
+    expect(_focusedText(tester), 'En vedette');
+    await press(tester, LogicalKeyboardKey.arrowRight);
     expect(_focusedText(tester), 'Titre 1');
 
     await press(tester, LogicalKeyboardKey.arrowLeft);
-    expect(_focusedText(tester), 'Continuer à regarder');
+    expect(_focusedText(tester), 'En vedette');
     await press(tester, LogicalKeyboardKey.arrowDown);
     await press(tester, LogicalKeyboardKey.select);
     await press(tester, LogicalKeyboardKey.arrowRight);
@@ -918,10 +1000,11 @@ void main() {
     expect(find.byType(HomeScreen), findsOneWidget);
   });
 
-  testWidgets('tendances : la clé, la rangée, le choix de la version', (
+  testWidgets('tendances : la clé, la rangée, la période, la version', (
     tester,
   ) async {
     tvScreen(tester);
+    final asked = <String>{};
     const versions = ['FR - Le Grand Film (2026)', 'EN - Le Grand Film (2026)'];
     await tester.runAsync(
       () => catalog.vod.replace(
@@ -947,28 +1030,39 @@ void main() {
         initialProfile: profile,
         createClient: _FakeClient.new,
         createTrends: () => Trends(
-          httpClient: MockClient(
-            (request) async => http.Response(
+          httpClient: MockClient((request) async {
+            asked.add(request.url.path);
+            return http.Response(
               '{"results": [{"id": 1, "title": "Absent",'
               '"release_date": "2026-12-01"}, {"id": 2,'
               '"title": "Le Grand Film", "release_date": "2026-12-01"}]}',
               200,
-            ),
-          ),
+            );
+          }),
           file: () async => throw const FileSystemException(),
           store: _MemoryTrendsKey(),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('Tendances de la semaine'), findsNothing);
+    expect(find.text('Tendances'), findsNothing);
+    await openSettings(tester);
     await tester.tap(find.byIcon(Icons.trending_up));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'a1' * 16);
     await tester.tap(find.text('Enregistrer'));
     await tester.pumpAndSettle();
-    expect(find.text('Films · Tendances de la semaine'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Tendances'), findsOneWidget);
+    // Le bouton, puis la rangée.
+    expect(find.text('Films'), findsNWidgets(2));
     expect(find.text('Absent'), findsNothing);
+    expect(asked, isNot(contains('/3/discover/movie')));
+    await tester.tap(find.text('Mois'));
+    await tester.pumpAndSettle();
+    expect(asked, contains('/3/discover/movie'));
+    expect(find.text('2 versions'), findsOneWidget);
     await tester.ensureVisible(find.text('2 versions'));
     await tester.tap(find.text('2 versions'));
     await tester.pumpAndSettle();

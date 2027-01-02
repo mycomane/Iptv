@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:iptv/catalog/catalog.dart';
 import 'package:iptv/catalog/database.dart';
 import 'package:iptv/trends/trend.dart';
+import 'package:iptv/trends/trend_window.dart';
 import 'package:iptv/trends/trends.dart';
 import 'package:iptv/vod/models.dart';
 import 'package:iptv/xtream/models.dart';
@@ -29,6 +30,7 @@ void main() {
   late _MemoryKey store;
   late DateTime now;
   late int calls;
+  late List<Uri> asked;
   late bool broken;
 
   setUp(() {
@@ -36,6 +38,7 @@ void main() {
     store = _MemoryKey();
     now = DateTime(2026, 12, 26);
     calls = 0;
+    asked = [];
     broken = false;
   });
   tearDown(() => dir.deleteSync(recursive: true));
@@ -43,12 +46,13 @@ void main() {
   Trends open() => Trends(
     httpClient: MockClient((request) async {
       calls++;
+      asked.add(request.url);
       final query = request.url.queryParameters;
       if (query['api_key'] != good) return http.Response('{}', 401);
       if (broken) return http.Response('', 500);
       final french = query['language'] == 'fr-CA';
       final page = int.parse(query['page']!);
-      final movie = request.url.path == '/3/trending/movie/week';
+      final movie = request.url.path.contains('/movie');
       return http.Response.bytes(
         utf8.encode(
           jsonEncode({
@@ -113,6 +117,70 @@ void main() {
     expect(reopened.of(TitleKind.movie), isEmpty);
     expect(store.key, isNull);
     reopened.dispose();
+  });
+
+  test('jour, semaine, mois : demandés quand on les regarde', () async {
+    store.key = good;
+    final trends = open();
+    await trends.refreshIfOld();
+    expect(trends.window, TrendWindow.week);
+    expect(asked.map((u) => u.path).toSet(), {
+      '/3/trending/movie/week',
+      '/3/trending/tv/week',
+    });
+    asked.clear();
+    trends.choose(TrendWindow.month);
+    expect(trends.loading, isTrue);
+    expect(trends.of(TitleKind.movie), isEmpty);
+    while (trends.loading) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(trends.of(TitleKind.movie), hasLength(5));
+    final movies = asked.firstWhere((u) => u.path == '/3/discover/movie');
+    expect(movies.queryParameters['sort_by'], 'popularity.desc');
+    expect(movies.queryParameters['release_date.gte'], '2026-11-26');
+    expect(movies.queryParameters['release_date.lte'], '2026-12-26');
+    final series = asked.firstWhere((u) => u.path == '/3/discover/tv');
+    expect(series.queryParameters['air_date.gte'], '2026-11-26');
+    await pumpEventQueue();
+    await trends.flush();
+    trends.dispose();
+
+    // La période choisie et son classement reviennent à l'ouverture.
+    asked.clear();
+    final reopened = open();
+    await reopened.refreshIfOld();
+    expect(reopened.window, TrendWindow.month);
+    expect(reopened.of(TitleKind.movie), hasLength(5));
+    // La semaine est encore là : rien à redemander.
+    reopened.choose(TrendWindow.week);
+    await pumpEventQueue();
+    expect(reopened.of(TitleKind.movie), hasLength(5));
+    expect(asked, isEmpty);
+    await reopened.flush();
+    reopened.dispose();
+  });
+
+  test('le classement gardé avant la 0.22 sert encore', () async {
+    store.key = good;
+    File('${dir.path}/trends.json').writeAsStringSync(
+      jsonEncode({
+        'at': now.millisecondsSinceEpoch,
+        'movie': [
+          {
+            'id': 7,
+            'names': ['Ancien'],
+            'released': null,
+          },
+        ],
+        'series': <Object>[],
+      }),
+    );
+    final trends = open();
+    await trends.refreshIfOld();
+    expect(calls, 0);
+    expect(trends.of(TitleKind.movie).single.name, 'Ancien');
+    trends.dispose();
   });
 
   test('seulement les titres offerts, avec leurs versions', () async {

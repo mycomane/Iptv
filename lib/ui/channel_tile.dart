@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../catalog/catalog.dart';
+import '../favorites/channel_history.dart';
 import '../favorites/favorites.dart';
 import '../xtream/client.dart';
 import '../xtream/models.dart';
@@ -22,6 +23,7 @@ Future<void> playChannel(
   Favorites favorites,
 ) async {
   if (!await mayWatch(context) || !context.mounted) return;
+  ChannelHistory.instance.opened(channel);
   await Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => SectionTheme(
