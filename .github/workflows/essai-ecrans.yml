@@ -1,0 +1,107 @@
+# Temporaire : photos de la nouvelle page d'accueil, version personnelle.
+name: Essai ecrans
+on:
+  push:
+    branches: [essai-accueil]
+    paths: [.github/workflows/essai-ecrans.yml, tool/essai_accueil.dart]
+permissions:
+  contents: read
+concurrency:
+  group: essai-ecrans
+  cancel-in-progress: true
+env:
+  FLUTTER: 3.50.4
+
+jobs:
+  telephone:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tele: [false, true]
+    env:
+      TELE: ${{ matrix.tele }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Démarrer le téléphone
+        run: |
+          sudo chmod 666 /dev/kvm
+          df -h / | tail -1
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          # avdmanager et l'émulateur n'ont pas le même dossier par défaut ici.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          bin="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image='system-images;android-34;google_apis;x86_64'
+          yes 2> /dev/null | "$bin/sdkmanager" --install "$image" emulator platform-tools > /dev/null
+          echo no | "$bin/avdmanager" create avd -n essai -k "$image" -d pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd essai -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect -memory 4096 \
+            -feature -HardwareDecoder > emulateur.log 2>&1 &
+          # -HardwareDecoder : sans la puce factice, l'appli essaie l'affichage
+          # direct, échoue, et doit passer d'elle-même au standard.
+          sleep 15
+          kill -0 $! || { cat emulateur.log; exit 1; }
+      - name: Installer Flutter
+        run: |
+          git clone -q --depth 1 -b "$FLUTTER" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" pub get
+      - name: Préparer la vidéo d'essai
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -qq -y ffmpeg > /dev/null
+          ffmpeg -v error -f lavfi -i testsrc=size=1280x720:rate=30 -f lavfi -i sine=440 -t 60 \
+            -c:v libx264 -preset veryfast -pix_fmt yuv420p -g 60 -b:v 2M -maxrate 2M -bufsize 2M \
+            -c:a aac -f mpegts essai.ts
+          ffmpeg -v error -i essai.ts -c copy -bsf:a aac_adtstoasc essai.mkv
+      - name: Compiler
+        run: |
+          # Le moteur vidéo raconte tout dans le journal, ici seulement.
+          sed -i 's/logLevel: MPVLogLevel.warn/logLevel: MPVLogLevel.v/; s/^  void _onLog(PlayerLog log) {/&\n    debugPrint("mpv ${log.level} ${log.prefix}: ${log.text.trim()}");/' \
+            lib/playback/playback_session.dart
+          grep -q 'debugPrint("mpv' lib/playback/playback_session.dart
+          if [ "$TELE" = true ]; then
+            sed -i 's/^    private fun isTouch(): Boolean {/&\n        if (Build.VERSION.SDK_INT > 0) return false/' \
+              android/app/src/main/kotlin/com/mycomane/iptv/MainActivity.kt
+            grep -q 'SDK_INT > 0) return false' android/app/src/main/kotlin/com/mycomane/iptv/MainActivity.kt
+            # Sans puce, le processeur décode, mais dans la couche de la télé.
+            real=third_party/media_kit_video/lib/src/video_controller/android_video_controller/real.dart
+            sed -i "s/if (await _channel.invokeMethod('Utils.IsEmulator') == true) {/if (direct) {/" $real
+            grep -q 'if (direct) {' $real
+          fi
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          flutter build apk --debug --target-platform android-x64 \
+            -t tool/essai_accueil.dart
+          tool/apk_simulateur.sh build/app/outputs/flutter-apk/app-debug.apk
+      - name: Démarrer le faux fournisseur
+        run: |
+          rate=$(( $(stat -c %s essai.ts) / 60 ))
+          dart compile exe tool/fake_xtream_server.dart -o serveur
+          nohup ./serveur essai.ts "$rate" 9300 40 essai.mkv 20 > serveur.log 2>&1 &
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' \
+            || { tail -40 emulateur.log; exit 1; }
+          adb root; sleep 3; adb wait-for-device
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          adb reverse tcp:9300 tcp:9300
+          if [ "$TELE" = true ]; then
+            adb shell wm size 1920x1080
+            adb shell wm density 320
+          fi
+      - name: Photographier les écrans
+        run: |
+          # Si le téléphone simulé s'éteint, adb l'attendrait pour toujours.
+          status=0
+          timeout 1500 tool/visite_android.sh ecrans || status=$?
+          cp emulateur.log ecrans/
+          [ $status = 0 ] || { tail -40 emulateur.log; free -m; }
+          exit $status
+      - name: Montrer
+        if: always()
+        run: |
+          for f in ecrans/*.png; do
+            w=420; [ "$TELE" = true ] && w=960
+            ffmpeg -v error -y -i "$f" -vf "scale=$w:-2" -q:v 6 /tmp/p.jpg || continue
+            echo "PHOTO $(basename "$f" .png)"
+            base64 -w 3000 /tmp/p.jpg | sed 's/^/B64 /'
+          done
