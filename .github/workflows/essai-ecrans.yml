@@ -77,6 +77,8 @@ jobs:
       - name: Démarrer le faux fournisseur
         run: |
           rate=$(( $(stat -c %s essai.ts) / 60 ))
+          sed -i "s#i.isEven ? 'http://127.0.0.1:\$port/poster.png' : ''#'http://127.0.0.1:\$port/art/affiche-f\$i.png'#; s#'cover': null#'cover': 'http://127.0.0.1:\$port/art/affiche-s\$i.png'#" tool/fake_xtream_server.dart
+          grep -c 'art/affiche-' tool/fake_xtream_server.dart
           dart compile exe tool/fake_xtream_server.dart -o serveur
           nohup ./serveur essai.ts "$rate" 9300 40 essai.mkv 20 > serveur.log 2>&1 &
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' \

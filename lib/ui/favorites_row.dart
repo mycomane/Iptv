@@ -62,46 +62,46 @@ class FavoritesRow extends StatelessWidget {
     },
   );
 
-  Widget _card(
-    BuildContext context,
-    Favorite favorite,
-    MovableCard actions,
-  ) => ChannelCard(
-    onPressed:
-        actions.drop ??
-        () {
-          switch (favorite.state) {
-            case FavoriteState.ready:
-              playChannel(
-                context,
-                favorite.channel,
-                client,
-                catalog,
-                favorites,
-              );
-            case FavoriteState.lost:
-              unawaited(_pick(context, favorite));
-            case FavoriteState.waiting:
-          }
+  Widget _card(BuildContext context, Favorite favorite, MovableCard actions) =>
+      ChannelCard(
+        onPressed:
+            actions.drop ??
+            () {
+              switch (favorite.state) {
+                case FavoriteState.ready:
+                  playChannel(
+                    context,
+                    favorite.channel,
+                    client,
+                    catalog,
+                    favorites,
+                  );
+                case FavoriteState.lost:
+                  unawaited(_pick(context, favorite));
+                case FavoriteState.waiting:
+              }
+            },
+        onLongPress: actions.onLongPress,
+        name: favorite.channel.name,
+        logo: favorite.channel.logo,
+        note: switch (favorite.state) {
+          FavoriteState.ready => nowPlaying.of(favorite.channel.streamId),
+          FavoriteState.waiting => tr(
+            'En attente de la liste…',
+            'Waiting for the list…',
+          ),
+          FavoriteState.lost =>
+            touchOnly
+                ? tr(
+                    'Introuvable. Touche pour choisir.',
+                    'Not found. Tap to choose.',
+                  )
+                : tr(
+                    'Introuvable. OK pour choisir.',
+                    'Not found. Press OK to choose.',
+                  ),
         },
-    onLongPress: actions.onLongPress,
-    name: favorite.channel.name,
-    logo: favorite.channel.logo,
-    note: switch (favorite.state) {
-      FavoriteState.ready => nowPlaying.of(favorite.channel.streamId),
-      FavoriteState.waiting => tr(
-        'En attente de la liste…',
-        'Waiting for the list…',
-      ),
-      FavoriteState.lost =>
-        touchOnly
-            ? tr('Introuvable. Touche pour choisir.', 'Not found. Tap to choose.')
-            : tr(
-                'Introuvable. OK pour choisir.',
-                'Not found. Press OK to choose.',
-              ),
-    },
-  );
+      );
 
   Future<void> _pick(BuildContext context, Favorite favorite) async {
     final channel = await Navigator.of(context).push(

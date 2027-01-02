@@ -20,6 +20,7 @@ class Trending extends ChangeNotifier {
   final VodCatalog _catalog;
   final _offered =
       <TitleKind, ({TrendWindow window, List<AvailableTrend> titles})>{};
+  final _listed = <TitleKind>{};
   bool _disposed = false;
 
   List<AvailableTrend> of(TitleKind kind) => _offered[kind]?.titles ?? const [];
@@ -27,6 +28,9 @@ class Trending extends ChangeNotifier {
   /// La période des titres montrés : celle d'avant, tant que la nouvelle est en
   /// route.
   TrendWindow? windowOf(TitleKind kind) => _offered[kind]?.window;
+
+  /// Le classement se compare à une liste : sans elle, rien à en dire encore.
+  bool shows(TitleKind kind) => trends.enabled && _listed.contains(kind);
 
   void _onTrends() {
     notifyListeners();
@@ -39,7 +43,9 @@ class Trending extends ChangeNotifier {
   Future<void> reload(TitleKind kind) async {
     final window = trends.window;
     final wanted = trends.of(kind);
-    if (wanted.isEmpty && trends.loading) return;
+    if (await _catalog.refreshedAt(kind) != null) _listed.add(kind);
+    if (_disposed) return;
+    if (wanted.isEmpty && trends.loading) return notifyListeners();
     final titles = await _catalog.available(kind, wanted, limit: _limit);
     // Un classement plus récent est arrivé entre-temps.
     if (_disposed ||

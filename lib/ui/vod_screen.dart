@@ -92,7 +92,9 @@ class _VodScreenState extends State<VodScreen> {
 
   /// Quelque chose à montrer avant les catégories.
   bool get _hasFeatured =>
-      _actions.trends.trends.enabled || _started.isNotEmpty || _saved.isNotEmpty;
+      _actions.trends.shows(_kind) ||
+      _started.isNotEmpty ||
+      _saved.isNotEmpty;
 
   /// Une nouvelle liste est arrivée : on relit ce qui est affiché.
   void _onSync() {

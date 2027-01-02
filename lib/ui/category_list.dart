@@ -60,9 +60,8 @@ class CategoryList extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(24, 22, 24, 10),
             child: Text(
               tr('Catégories', 'Categories'),
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
         ),

@@ -46,8 +46,7 @@ void main() {
     List<String> most(TrendWindow window) {
       history.choose(window);
       return [
-        for (final m in history.most())
-          '${m.channel.name} ${m.time.inMinutes}',
+        for (final m in history.most()) '${m.channel.name} ${m.time.inMinutes}',
       ];
     }
 

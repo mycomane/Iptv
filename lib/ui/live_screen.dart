@@ -130,14 +130,15 @@ class _LiveScreenState extends State<LiveScreen> {
             _watchedRow(
               key: ValueKey(_history.window),
               channels: [
-                for (final m in most) (channel: m.channel, note: spoken(m.time)),
+                for (final m in most)
+                  (channel: m.channel, note: spoken(m.time)),
               ],
               opened: opened,
             ),
           _watchedRow(
             title: tr('Continuer à regarder', 'Continue watching'),
             channels: [
-              for (final r in recent) (channel: r.channel, note: ageOf(r.at)),
+              for (final r in recent) (channel: r.channel, note: _agoOf(r.at)),
             ],
             opened: opened,
           ),
@@ -158,6 +159,11 @@ class _LiveScreenState extends State<LiveScreen> {
       ],
     );
   }
+
+  static String _agoOf(DateTime at) =>
+      DateTime.now().difference(at).inMinutes < 1
+      ? tr('à l’instant', 'just now')
+      : ageOf(at);
 
   Widget _watchedRow({
     Key? key,

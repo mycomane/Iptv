@@ -140,9 +140,7 @@ class ChannelHistory extends ChangeNotifier {
         ifAbsent: () => minutes,
       );
     }
-    final oldest = _day(
-      DateTime(now.year, now.month, now.day - _keptDays + 1),
-    );
+    final oldest = _day(DateTime(now.year, now.month, now.day - _keptDays + 1));
     for (final w in _channels.values) {
       w.minutes.removeWhere((day, _) => day.compareTo(oldest) < 0);
     }

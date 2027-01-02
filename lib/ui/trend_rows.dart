@@ -136,7 +136,7 @@ class TrendRows extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Trending(:trends) = actions.trends;
-    if (!trends.enabled) return const SizedBox.shrink();
+    if (!kinds.any(actions.trends.shows)) return const SizedBox.shrink();
     final shown = [
       for (final kind in kinds)
         if (actions.trends.of(kind).isNotEmpty) kind,
@@ -150,7 +150,9 @@ class TrendRows extends StatelessWidget {
           loading: trends.loading,
           onChosen: trends.choose,
         ),
-        if (shown.isEmpty && !trends.loading)
+        if (shown.isEmpty &&
+            !trends.loading &&
+            kinds.any((k) => actions.trends.windowOf(k) != null))
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
             child: Text(

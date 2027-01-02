@@ -384,45 +384,46 @@ void main() {
     }),
   );
 
-  testWidgets('téléphone : les chaînes regardées passent avant les catégories', (
-    tester,
-  ) async {
-    androidTouch = true;
-    addTearDown(() => androidTouch = false);
-    tester.view
-      ..physicalSize = const Size(393, 852)
-      ..devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    addTearDown(ChannelHistory.instance.clear);
-    ChannelHistory.instance
-      ..watched(const LiveChannel(streamId: 2, name: 'Sports B'))
-      ..opened(const LiveChannel(streamId: 3, name: 'Nouvelles A'));
-    await tester.pumpWidget(
-      IptvApp(
-        store: _MemoryStore(),
-        catalog: catalog,
-        library: library,
-        initialProfile: profile,
-        createClient: _FakeClient.new,
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Chaînes'));
-    await tester.pumpAndSettle();
-    double top(String text) => tester.getTopLeft(find.text(text)).dy;
-    expect(top('Tes plus regardées'), lessThan(top('Continuer à regarder')));
-    expect(top('Continuer à regarder'), lessThan(top('Catégories')));
-    // Une minute de Sports B; Nouvelles A s'est seulement ouverte.
-    expect(find.text('1 min'), findsOneWidget);
-    expect(find.text('Sports B'), findsNWidgets(2));
-    expect(find.text('Nouvelles A'), findsOneWidget);
-    await tester.tap(find.text('Sports'));
-    await tester.pumpAndSettle();
-    expect(find.text('Sports A'), findsOneWidget);
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
-    expect(find.text('Tes plus regardées'), findsOneWidget);
-  });
+  testWidgets(
+    'téléphone : les chaînes regardées passent avant les catégories',
+    (tester) async {
+      androidTouch = true;
+      addTearDown(() => androidTouch = false);
+      tester.view
+        ..physicalSize = const Size(393, 852)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      addTearDown(ChannelHistory.instance.clear);
+      ChannelHistory.instance
+        ..watched(const LiveChannel(streamId: 2, name: 'Sports B'))
+        ..opened(const LiveChannel(streamId: 3, name: 'Nouvelles A'));
+      await tester.pumpWidget(
+        IptvApp(
+          store: _MemoryStore(),
+          catalog: catalog,
+          library: library,
+          initialProfile: profile,
+          createClient: _FakeClient.new,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Chaînes'));
+      await tester.pumpAndSettle();
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      expect(top('Tes plus regardées'), lessThan(top('Continuer à regarder')));
+      expect(top('Continuer à regarder'), lessThan(top('Catégories')));
+      // Une minute de Sports B; Nouvelles A s'est seulement ouverte.
+      expect(find.text('1 min'), findsOneWidget);
+      expect(find.text('Sports B'), findsNWidgets(2));
+      expect(find.text('Nouvelles A'), findsOneWidget);
+      await tester.tap(find.text('Sports'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sports A'), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Tes plus regardées'), findsOneWidget);
+    },
+  );
 
   testWidgets('téléphone : une seule icône, et la connexion dans Paramètres', (
     tester,
