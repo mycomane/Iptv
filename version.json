@@ -1,9 +1,9 @@
 {
-  "version": "0.21.2",
-  "commit": "3b4634e539053eb0bd6413f19b2284bbbf33f8af",
-  "sha256": "cb0436d0acb16a5fd209ec51e34afbfbf2fea88fbb6c5107011bb82245c6ad1b",
+  "version": "0.22.0",
+  "commit": "0baf40c1c17c447c5b744250f0ea68cdfd1c7845",
+  "sha256": "39e93d9a22289cf2fc157080ac1bad529770a992d21f6af107acf2ff27a3ea23",
   "files": {
-    "arm64-v8a": "e77d0261f428e14f71a20c2f7e9caf2a0c4300dda7d86a62a6d8fca5bc25ce55"
+    "arm64-v8a": "d469b55eea0aada9be2c8ac7e75e45fed2c934af6b10a3f3c722ff4f11346bdc"
   },
-  "notes": "Images plus régulières sur les chaînes à 60 images par seconde."
+  "notes": "Nouvel accueil : tendances en haut, sections réorganisées, outils et connexion dans Paramètres."
 }
