@@ -395,7 +395,7 @@ void main() {
       addTearDown(tester.view.reset);
       addTearDown(ChannelHistory.instance.clear);
       ChannelHistory.instance
-        ..watched(const LiveChannel(streamId: 2, name: 'Sports B'))
+        ..opened(const LiveChannel(streamId: 2, name: 'Sports B'))
         ..opened(const LiveChannel(streamId: 3, name: 'Nouvelles A'));
       await tester.pumpWidget(
         IptvApp(
@@ -410,18 +410,17 @@ void main() {
       await tester.tap(find.text('Chaînes'));
       await tester.pumpAndSettle();
       double top(String text) => tester.getTopLeft(find.text(text)).dy;
-      expect(top('Tes plus regardées'), lessThan(top('Continuer à regarder')));
-      expect(top('Continuer à regarder'), lessThan(top('Catégories')));
-      // Une minute de Sports B; Nouvelles A s'est seulement ouverte.
-      expect(find.text('1 min'), findsOneWidget);
-      expect(find.text('Sports B'), findsNWidgets(2));
-      expect(find.text('Nouvelles A'), findsOneWidget);
-      await tester.tap(find.text('Sports'));
+      double left(String text) => tester.getTopLeft(find.text(text)).dx;
+    expect(top('Continuer à regarder'), lessThan(top('Catégories')));
+    // La dernière regardée d'abord.
+    expect(left('Nouvelles A'), lessThan(left('Sports B')));
+    expect(find.text('à l’instant'), findsNWidgets(2));
+    await tester.tap(find.text('Sports'));
       await tester.pumpAndSettle();
       expect(find.text('Sports A'), findsOneWidget);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
-      expect(find.text('Tes plus regardées'), findsOneWidget);
+      expect(find.text('Continuer à regarder'), findsOneWidget);
     },
   );
 

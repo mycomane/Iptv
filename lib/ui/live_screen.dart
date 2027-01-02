@@ -13,16 +13,14 @@ import 'category_list.dart';
 import 'channel_card.dart';
 import 'channel_tile.dart';
 import 'favorites_row.dart';
-import 'film_screen.dart';
 import 'panes.dart';
 import 'rows.dart';
 import 'search_screen.dart';
 import 'section.dart';
 import 'touch.dart';
-import 'trend_rows.dart';
 
-/// Les chaînes les plus regardées, les dernières et Ma liste, puis les
-/// catégories. Tout vient de l'appareil, jamais du serveur.
+/// Les dernières chaînes regardées et Ma liste, puis les catégories. Tout vient
+/// de l'appareil, jamais du serveur.
 class LiveScreen extends StatefulWidget {
   const LiveScreen({
     super.key,
@@ -103,46 +101,24 @@ class _LiveScreenState extends State<LiveScreen> {
     },
   );
 
-  /// Les plus regardées, les dernières, Ma liste.
+  /// Les dernières regardées, puis Ma liste.
   Widget _featured({FocusNode? opened}) {
-    final most = _history.most();
     final recent = _history.recent();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (recent.isNotEmpty) ...[
-          WindowHeader(
-            title: tr('Tes plus regardées', 'Your most watched'),
-            window: _history.window,
-            onChosen: _history.choose,
-          ),
-          if (most.isEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
-              child: Text(
-                tr(
-                  'Rien à montrer pour cette période.',
-                  'Nothing to show for this period.',
-                ),
-              ),
-            )
-          else
-            _watchedRow(
-              key: ValueKey(_history.window),
-              channels: [
-                for (final m in most)
-                  (channel: m.channel, note: spoken(m.time)),
-              ],
-              opened: opened,
-            ),
-          _watchedRow(
+        if (recent.isNotEmpty)
+          WatchedChannelsRow(
             title: tr('Continuer à regarder', 'Continue watching'),
             channels: [
               for (final r in recent) (channel: r.channel, note: _agoOf(r.at)),
             ],
+            history: _history,
+            catalog: widget.catalog,
+            client: widget.client,
+            favorites: widget.favorites,
             opened: opened,
           ),
-        ],
         if (widget.favorites.items.isNotEmpty)
           LabeledRow(
             title: tr('Ma liste', 'My List'),
@@ -164,22 +140,6 @@ class _LiveScreenState extends State<LiveScreen> {
       DateTime.now().difference(at).inMinutes < 1
       ? tr('à l’instant', 'just now')
       : ageOf(at);
-
-  Widget _watchedRow({
-    Key? key,
-    String? title,
-    required List<({LiveChannel channel, String note})> channels,
-    required FocusNode? opened,
-  }) => WatchedChannelsRow(
-    key: key,
-    title: title,
-    channels: channels,
-    history: _history,
-    catalog: widget.catalog,
-    client: widget.client,
-    favorites: widget.favorites,
-    opened: opened,
-  );
 
   Widget _featuredPane() => RowScreen(
     child: SingleChildScrollView(

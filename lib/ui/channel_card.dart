@@ -92,7 +92,7 @@ class WatchedChannelsRow extends StatelessWidget {
     this.opened,
   });
 
-  final String? title;
+  final String title;
   final List<({LiveChannel channel, String note})> channels;
   final ChannelHistory history;
   final Catalog catalog;

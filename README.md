@@ -82,12 +82,12 @@ commencés, les chaînes favorites, puis le reste. Les rangées de séries et de
 films montrent la dernière catégorie ouverte dans chaque section. `NowPlaying`
 demande le guide des favoris un à la fois, et jamais pendant la lecture.
 
-Les trois sections s'ouvrent dans le même ordre : tendances, continuer à
-regarder, Ma liste, puis les catégories. Les outils et la connexion sont dans
+Les sections s'ouvrent dans le même ordre : tendances (films et séries),
+continuer à regarder, Ma liste, puis les catégories. Les outils et la connexion sont dans
 `SettingsScreen`, chacun avec une phrase qui dit à quoi il sert.
 
-Personne ne publie la popularité des chaînes : `ChannelHistory` compte donc les
-minutes passées devant chacune, sur l'appareil seulement (`channels.json`).
+`ChannelHistory` retient les dernières chaînes regardées, sur l'appareil
+seulement (`channels.json`).
 
 ## Les mises à jour
 
